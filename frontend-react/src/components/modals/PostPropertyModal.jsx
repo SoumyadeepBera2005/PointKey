@@ -963,57 +963,6 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                   ============================================================== */}
               {currentStep === 1 && (
                 <div className="space-y-4">
-                  {/* Are you an Owner or a Builder? (Top Selection) */}
-                  <div className="p-3 sm:p-3.5 bg-white rounded-2xl border-2 border-[#d8cba9] shadow-2xs">
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
-                        <Building size={14} className="text-[#FF9A1F]" />
-                        <span>Are you an Owner or a Builder?</span> <span className="text-rose-500">*</span>
-                      </label>
-                      <span className="text-[10px] text-[#1f4d3f] font-black uppercase tracking-wider bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        {listerType === 'Builder' ? '🏗️ Builder Selected' : '🏠 Owner Selected'}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setListerType('Owner')}
-                        className={`p-3 rounded-xl border-2 font-black text-xs flex items-center gap-2.5 transition cursor-pointer ${
-                          listerType === 'Owner'
-                            ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-md ring-2 ring-[#1f4d3f]/25'
-                            : 'bg-slate-50 text-[#17324D] border-slate-200 hover:border-slate-400 hover:bg-slate-100'
-                        }`}
-                      >
-                        <span className="text-2xl">🏠</span>
-                        <div className="text-left">
-                          <span className="block text-xs font-extrabold leading-tight">Property Owner</span>
-                          <span className={`block text-[10px] font-medium leading-tight ${listerType === 'Owner' ? 'text-emerald-100' : 'text-slate-500'}`}>
-                            Individual Landlord
-                          </span>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setListerType('Builder')}
-                        className={`p-3 rounded-xl border-2 font-black text-xs flex items-center gap-2.5 transition cursor-pointer ${
-                          listerType === 'Builder'
-                            ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-md ring-2 ring-[#1f4d3f]/25'
-                            : 'bg-slate-50 text-[#17324D] border-slate-200 hover:border-slate-400 hover:bg-slate-100'
-                        }`}
-                      >
-                        <span className="text-2xl">🏗️</span>
-                        <div className="text-left">
-                          <span className="block text-xs font-extrabold leading-tight">Builder / Developer</span>
-                          <span className={`block text-[10px] font-medium leading-tight ${listerType === 'Builder' ? 'text-emerald-100' : 'text-slate-500'}`}>
-                            Real Estate Company
-                          </span>
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-
                   {/* 1. Property Type (Room, PG, Flat, Mess) */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
@@ -1511,7 +1460,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       </p>
                     </div>
                     <span className="px-2.5 py-1 rounded-full bg-white text-[#1f4d3f] border border-emerald-300 text-[10px] font-black uppercase">
-                      {listerType} Profile
+                      {ownerRole || listerType} Profile
                     </span>
                   </div>
 
@@ -1555,9 +1504,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                           type="button"
                           onClick={() => {
                             setOwnerRole(item.label);
-                            if (item.label === 'Owner' || item.label === 'Builder') {
-                              setListerType(item.label);
-                            }
+                            setListerType(item.label === 'Builder' ? 'Builder' : 'Owner');
                           }}
                           className={`p-2.5 rounded-xl border text-xs font-black transition cursor-pointer text-left ${
                             ownerRole === item.label

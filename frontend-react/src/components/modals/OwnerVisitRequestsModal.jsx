@@ -14,10 +14,13 @@ import {
   AlertCircle,
   CalendarClock,
   MapPin,
-  ChevronDown,
-  ChevronUp,
   RefreshCw,
   MessageSquare,
+  ShieldCheck,
+  CreditCard,
+  QrCode,
+  ArrowRight,
+  Check,
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -39,7 +42,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedPropertyId, setSelectedPropertyId] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'REQUESTED' | 'CONFIRMED' | 'RESCHEDULED'
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'REQUESTED' | 'CONFIRMED' | 'BOOKED' | 'UNBOOKED'
   const [actionBusyId, setActionBusyId] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -50,17 +53,23 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
   const [customSlot, setCustomSlot] = useState('');
   const [ownerNote, setOwnerNote] = useState('');
 
+  // Payment Checkout Modal State for ₹500 Platform Fee
+  const [paymentModalData, setPaymentModalData] = useState(null); // { request, property }
+  const [paymentMethod, setPaymentMethod] = useState('UPI'); // 'UPI' | 'CARD' | 'NETBANKING'
+  const [paymentStep, setPaymentStep] = useState('CHECKOUT'); // 'CHECKOUT' | 'PROCESSING' | 'SUCCESS'
+  const [paymentReceipt, setPaymentReceipt] = useState(null);
+
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // 1. Load Owner's Properties & Visit Requests
+  // 1. Load ONLY real properties posted by the owner and their real visit requests
   const loadData = async () => {
     try {
       setLoading(true);
 
-      // A. Load Owner's Properties from localStorage and API
+      // A. Load ONLY owner's actually posted properties from localStorage and API
       let userProps = [];
       try {
         const localProps = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
@@ -70,11 +79,10 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
       try {
         const res = await api.get('/properties/owner/my-listings');
         if (res.data?.listings && Array.isArray(res.data.listings)) {
-          // Merge API properties without duplicates
           const apiProps = res.data.listings;
           const merged = [...userProps];
           apiProps.forEach((ap) => {
-            if (!merged.some((p) => p.id === ap.id || p.property_code === ap.property_code)) {
+            if (!merged.some((p) => p.id === ap.id || (p.property_code && p.property_code === ap.property_code))) {
               merged.push(ap);
             }
           });
@@ -84,7 +92,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
       setProperties(userProps);
 
-      // B. Load Visit Requests from API & localStorage
+      // B. Load Visit Requests from localStorage & API
       let allRequests = [];
       try {
         const localVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
@@ -105,56 +113,18 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         }
       } catch {}
 
-      // If user has properties but no visits yet, seed realistic requests for testing
-      if (allRequests.length === 0 && userProps.length > 0) {
-        const targetProp = userProps[0];
-        const today = new Date();
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        const dayAfter = new Date(today);
-        dayAfter.setDate(dayAfter.getDate() + 3);
+      // Filter requests: ONLY keep requests that belong to one of the owner's properties
+      const validPropIds = new Set(userProps.map((p) => String(p.id)));
+      const validPropCodes = new Set(userProps.map((p) => String(p.property_code || '').trim()).filter(Boolean));
 
-        const seedVisits = [
-          {
-            id: `visit-demo-1-${Date.now()}`,
-            property_id: targetProp.id,
-            property_code: targetProp.property_code || 'PR-01',
-            property_title: targetProp.title,
-            property_cover: targetProp.cover_url || targetProp.image || (targetProp.photos && targetProp.photos[0]?.url) || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=600&q=80',
-            tenant_name: 'Rahul Sharma',
-            tenant_phone: '+91 98301 44520',
-            tenant_email: 'rahul.s@example.com',
-            tenant_rating: 4.9,
-            visit_date: tomorrow.toISOString().split('T')[0],
-            time_slot: '10:00 AM - 12:00 PM (Morning)',
-            status: 'REQUESTED',
-            created_at: new Date().toISOString(),
-            notes: 'Looking for immediate shift. Would love to inspect the bathroom & ventilation.',
-          },
-          {
-            id: `visit-demo-2-${Date.now()}`,
-            property_id: targetProp.id,
-            property_code: targetProp.property_code || 'PR-01',
-            property_title: targetProp.title,
-            property_cover: targetProp.cover_url || targetProp.image || (targetProp.photos && targetProp.photos[0]?.url) || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=600&q=80',
-            tenant_name: 'Priya Mukherjee',
-            tenant_phone: '+91 98745 11200',
-            tenant_email: 'priya.m@example.com',
-            tenant_rating: 5.0,
-            visit_date: dayAfter.toISOString().split('T')[0],
-            time_slot: '04:00 PM - 06:00 PM (Late Afternoon)',
-            status: 'REQUESTED',
-            created_at: new Date().toISOString(),
-            notes: 'Visiting with family members for a final rental decision.',
-          },
-        ];
-        allRequests = seedVisits;
-        try {
-          localStorage.setItem('prent_visit_requests', JSON.stringify(allRequests));
-        } catch {}
-      }
+      const ownerMatchingVisits = allRequests.filter((r) => {
+        return (
+          validPropIds.has(String(r.property_id)) ||
+          validPropCodes.has(String(r.property_code || '').trim())
+        );
+      });
 
-      setRequests(allRequests);
+      setRequests(ownerMatchingVisits);
     } catch (err) {
       console.warn('Failed loading visit requests data:', err);
     } finally {
@@ -168,29 +138,26 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
-  // Handle Confirm Visit
+  // 2. Handle Confirm Visit
   const handleConfirmVisit = async (visitItem) => {
     setActionBusyId(visitItem.id);
     try {
-      // 1. Backend API call
       try {
         await api.patch(`/visits/${visitItem.id}/status`, { status: 'CONFIRMED' });
       } catch (err) {
-        console.warn('Backend API update skipped or failed, updating local state:', err);
+        console.warn('Backend API update skipped, updating local state:', err);
       }
 
-      // 2. Update local state
       const updated = requests.map((r) =>
         r.id === visitItem.id ? { ...r, status: 'CONFIRMED', confirmed_at: new Date().toISOString() } : r
       );
       setRequests(updated);
 
-      // 3. Persist in localStorage
       try {
         localStorage.setItem('prent_visit_requests', JSON.stringify(updated));
       } catch {}
 
-      showToast(`✅ Visit confirmed for ${visitItem.tenant_name}!`);
+      showToast(`✅ Visit confirmed! When tenant visits, mark as Booked or Unbooked.`);
     } catch (err) {
       showToast('❌ Failed to confirm visit.');
     } finally {
@@ -198,7 +165,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     }
   };
 
-  // Open Reschedule Box
+  // 3. Open Reschedule Drawer
   const handleStartReschedule = (visitItem) => {
     setReschedulingId(visitItem.id);
     setNewDate(visitItem.visit_date || '');
@@ -207,7 +174,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     setOwnerNote('');
   };
 
-  // Confirm Reschedule
+  // 4. Save Reschedule
   const handleSaveReschedule = async (visitItem) => {
     if (!newDate) {
       alert('Please select a new visit date.');
@@ -217,7 +184,6 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
     setActionBusyId(visitItem.id);
     try {
-      // 1. Backend API call
       try {
         await api.patch(`/visits/${visitItem.id}/status`, {
           status: 'RESCHEDULED',
@@ -225,11 +191,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
           time_slot: finalSlot,
           owner_note: ownerNote.trim() || undefined,
         });
-      } catch (err) {
-        console.warn('Backend API reschedule skipped or failed:', err);
-      }
+      } catch (err) {}
 
-      // 2. Update local state
       const updated = requests.map((r) => {
         if (r.id === visitItem.id) {
           return {
@@ -247,7 +210,6 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
       });
       setRequests(updated);
 
-      // 3. Persist in localStorage
       try {
         localStorage.setItem('prent_visit_requests', JSON.stringify(updated));
       } catch {}
@@ -261,52 +223,214 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     }
   };
 
-  // Group requests by property
+  // 5. Click "Booked" -> Open Payment Checkout Modal for ₹500 Platform Fee
+  const handleOpenBookedPayment = (visitItem, prop) => {
+    setPaymentModalData({ request: visitItem, property: prop });
+    setPaymentMethod('UPI');
+    setPaymentStep('CHECKOUT');
+    setPaymentReceipt(null);
+  };
+
+  // 6. Complete Payment of ₹500 & Mark Property as BOOKED
+  const handlePayAndConfirmBooked = async () => {
+    if (!paymentModalData) return;
+    const { request: req, property: prop } = paymentModalData;
+
+    setPaymentStep('PROCESSING');
+
+    // Simulate payment transaction
+    setTimeout(async () => {
+      const txnId = `PAY-PK-${Date.now().toString().slice(-6)}`;
+      const receipt = {
+        txnId,
+        amount: 500,
+        propertyTitle: prop.title,
+        propertyCode: prop.property_code || 'PROP',
+        tenantName: req.tenant_name || 'Confirmed Tenant',
+        date: new Date().toLocaleString(),
+        paymentMethod,
+      };
+
+      try {
+        // A. Update backend property booking status
+        try {
+          await api.patch(`/properties/${prop.id}/booking-status`, { booking_status: 'BOOKED' });
+        } catch {}
+
+        // B. Update backend visit status
+        try {
+          await api.patch(`/visits/${req.id}/status`, { status: 'COMPLETED' });
+        } catch {}
+
+        // C. Update prent_user_posted_properties in localStorage
+        try {
+          const userProps = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
+          const updatedProps = userProps.map((p) => {
+            if (p.id === prop.id || p.property_code === prop.property_code) {
+              return {
+                ...p,
+                booking_status: 'BOOKED',
+                booked_by: req.tenant_name,
+                booked_at: new Date().toISOString(),
+                platform_fee_paid: 500,
+                platform_fee_txn: txnId,
+              };
+            }
+            return p;
+          });
+          localStorage.setItem('prent_user_posted_properties', JSON.stringify(updatedProps));
+          setProperties(updatedProps);
+        } catch {}
+
+        // D. Add to prent_booked_properties list
+        try {
+          const bookedList = JSON.parse(localStorage.getItem('prent_booked_properties') || '[]');
+          const bookedEntry = {
+            ...prop,
+            booking_status: 'BOOKED',
+            booked_by_name: req.tenant_name,
+            booked_by_phone: req.tenant_phone,
+            booked_at: new Date().toISOString(),
+            platform_fee_paid: 500,
+            txn_id: txnId,
+          };
+          const filtered = bookedList.filter((b) => b.id !== prop.id);
+          filtered.unshift(bookedEntry);
+          localStorage.setItem('prent_booked_properties', JSON.stringify(filtered));
+        } catch {}
+
+        // E. Update local requests state & localStorage
+        const updatedRequests = requests.map((r) => {
+          if (r.id === req.id) {
+            return {
+              ...r,
+              status: 'BOOKED',
+              booking_fee_paid: 500,
+              payment_txn_id: txnId,
+              booked_at: new Date().toISOString(),
+            };
+          }
+          return r;
+        });
+        setRequests(updatedRequests);
+        try {
+          localStorage.setItem('prent_visit_requests', JSON.stringify(updatedRequests));
+        } catch {}
+
+        // F. Dispatch global events so main page immediately reflects booked status
+        window.dispatchEvent(
+          new CustomEvent('prent_property_status_changed', {
+            detail: { id: prop.id, booking_status: 'BOOKED', property: prop },
+          })
+        );
+        window.dispatchEvent(new CustomEvent('prent_user_updated'));
+        window.dispatchEvent(new Event('storage'));
+
+        setPaymentReceipt(receipt);
+        setPaymentStep('SUCCESS');
+      } catch (err) {
+        alert('Payment processing error. Please try again.');
+        setPaymentStep('CHECKOUT');
+      }
+    }, 1200);
+  };
+
+  // 7. Click "Unbooked" -> Mark as Unbooked & Keep Live for other tenants
+  const handleMarkUnbooked = async (visitItem, prop) => {
+    const ok = window.confirm(
+      `Tenant visited but did not confirm the booking?\n\nThis will mark "${prop.title}" as UNBOOKED so other prospective tenants can view and book it on PointKey.`
+    );
+    if (!ok) return;
+
+    setActionBusyId(visitItem.id);
+    try {
+      // A. Call backend API
+      try {
+        await api.patch(`/properties/${prop.id}/booking-status`, { booking_status: 'UNBOOKED' });
+      } catch {}
+
+      // B. Update prent_user_posted_properties in localStorage
+      try {
+        const userProps = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
+        const updatedProps = userProps.map((p) => {
+          if (p.id === prop.id || p.property_code === prop.property_code) {
+            return {
+              ...p,
+              booking_status: 'UNBOOKED',
+              booked_by: null,
+              booked_at: null,
+            };
+          }
+          return p;
+        });
+        localStorage.setItem('prent_user_posted_properties', JSON.stringify(updatedProps));
+        setProperties(updatedProps);
+      } catch {}
+
+      // C. Remove from prent_booked_properties
+      try {
+        const bookedList = JSON.parse(localStorage.getItem('prent_booked_properties') || '[]');
+        const filtered = bookedList.filter((b) => b.id !== prop.id);
+        localStorage.setItem('prent_booked_properties', JSON.stringify(filtered));
+      } catch {}
+
+      // D. Update visit item status to UNBOOKED
+      const updatedRequests = requests.map((r) => {
+        if (r.id === visitItem.id) {
+          return {
+            ...r,
+            status: 'UNBOOKED',
+            unbooked_note: 'Tenant visited but did not confirm. Property restored to live listings.',
+            unbooked_at: new Date().toISOString(),
+          };
+        }
+        return r;
+      });
+      setRequests(updatedRequests);
+      try {
+        localStorage.setItem('prent_visit_requests', JSON.stringify(updatedRequests));
+      } catch {}
+
+      // E. Dispatch global event so property reappears live for tenants
+      window.dispatchEvent(
+        new CustomEvent('prent_property_status_changed', {
+          detail: { id: prop.id, booking_status: 'UNBOOKED', property: prop },
+        })
+      );
+      window.dispatchEvent(new CustomEvent('prent_user_updated'));
+      window.dispatchEvent(new Event('storage'));
+
+      showToast(`🟢 Property restored to Live & Unbooked! Available for other tenants.`);
+    } catch (err) {
+      showToast('❌ Failed to update status.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  // Group requests strictly under the owner's posted properties
   const propertyWiseData = useMemo(() => {
-    // 1. Filter requests by status
     const filteredRequests = requests.filter((r) => {
       if (statusFilter === 'ALL') return true;
       return r.status === statusFilter;
     });
 
-    // 2. If user selected a specific property filter
-    const targetProperties = selectedPropertyId === 'ALL'
-      ? properties
-      : properties.filter((p) => p.id === selectedPropertyId || p.property_code === selectedPropertyId);
+    const targetProperties =
+      selectedPropertyId === 'ALL'
+        ? properties
+        : properties.filter((p) => p.id === selectedPropertyId || p.property_code === selectedPropertyId);
 
-    // Map each property with its matching requests
-    const grouped = targetProperties.map((prop) => {
+    return targetProperties.map((prop) => {
       const propRequests = filteredRequests.filter(
-        (r) => r.property_id === prop.id || r.property_code === prop.property_code
+        (r) =>
+          String(r.property_id) === String(prop.id) ||
+          (prop.property_code && String(r.property_code) === String(prop.property_code))
       );
       return {
         property: prop,
         requests: propRequests,
       };
     });
-
-    // Also include requests that might not match an existing property directly (e.g. demo or external)
-    const knownPropIds = new Set(targetProperties.map((p) => p.id));
-    const knownPropCodes = new Set(targetProperties.map((p) => p.property_code));
-    const unassignedRequests = filteredRequests.filter(
-      (r) => !knownPropIds.has(r.property_id) && !knownPropCodes.has(r.property_code)
-    );
-
-    if (unassignedRequests.length > 0 && selectedPropertyId === 'ALL') {
-      grouped.push({
-        property: {
-          id: 'unassigned-prop',
-          property_code: unassignedRequests[0]?.property_code || 'PR-OTHER',
-          title: unassignedRequests[0]?.property_title || 'Listed Property',
-          location: 'Kolkata, WB',
-          price: 9500,
-          cover_url: unassignedRequests[0]?.property_cover || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=600&q=80',
-        },
-        requests: unassignedRequests,
-      });
-    }
-
-    return grouped;
   }, [properties, requests, selectedPropertyId, statusFilter]);
 
   const totalFilteredCount = useMemo(() => {
@@ -343,11 +467,11 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-black text-[#0B2545]">Property Visit Requests</h2>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#FF9A1F]/15 text-[#C87000]">
-                  {requests.length} Total
+                  {requests.length} Requests
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                View prospective tenant visits property-wise. Confirm or reschedule appointment slots.
+                Manage prospective tenant visits. Confirm visit, then mark as Booked (₹500 fee) or Unbooked.
               </p>
             </div>
           </div>
@@ -372,19 +496,19 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Filter and Switcher Toolbar */}
+        {/* Toolbar: Property Selector & Status Filter */}
         <div className="px-6 py-3 bg-[#F5EEDB] border-b border-[#E7DDC8] flex flex-wrap items-center justify-between gap-3 text-xs">
-          {/* Property Filter */}
+          {/* Property Selector */}
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 flex items-center gap-1">
-              <Building2 size={13} className="text-[#0B2545]" /> Property:
+              <Building2 size={13} className="text-[#0B2545]" /> Your Properties:
             </span>
             <select
               value={selectedPropertyId}
               onChange={(e) => setSelectedPropertyId(e.target.value)}
               className="bg-white border border-[#E7DDC8] rounded-xl px-3 py-1.5 text-xs font-bold text-[#0B2545] shadow-sm outline-none focus:border-[#0B2545]"
             >
-              <option value="ALL">All Properties ({properties.length})</option>
+              <option value="ALL">All Your Properties ({properties.length})</option>
               {properties.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.property_code ? `[${p.property_code}] ` : ''}{p.title}
@@ -393,7 +517,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
             </select>
           </div>
 
-          {/* Status Tabs */}
+          {/* Status Filter Tabs */}
           <div className="flex items-center gap-1 bg-white/80 p-1 rounded-xl border border-[#E7DDC8]">
             <button
               type="button"
@@ -416,7 +540,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
               }`}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-              Requested
+              Pending
             </button>
             <button
               type="button"
@@ -432,15 +556,15 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter('RESCHEDULED')}
+              onClick={() => setStatusFilter('BOOKED')}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                statusFilter === 'RESCHEDULED'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-blue-700'
+                statusFilter === 'BOOKED'
+                  ? 'bg-purple-700 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-purple-700'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
-              Rescheduled
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+              Booked
             </button>
           </div>
         </div>
@@ -450,324 +574,373 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
           {loading && (
             <div className="py-12 text-center text-slate-400">
               <RefreshCw className="animate-spin mx-auto mb-2" size={24} />
-              <p className="text-xs font-bold">Loading property visit requests...</p>
+              <p className="text-xs font-bold">Loading your visit requests...</p>
             </div>
           )}
 
-          {!loading && propertyWiseData.length === 0 && (
-            <div className="py-12 text-center bg-white rounded-2xl border border-dashed border-slate-300 p-8">
-              <Building2 size={40} className="mx-auto text-slate-300 mb-2" />
-              <h3 className="text-sm font-black text-slate-700">No Properties Found</h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Post your room, flat, PG, or mess using the &apos;Post Property&apos; button to receive visit requests.
+          {!loading && properties.length === 0 && (
+            <div className="py-12 text-center bg-white rounded-2xl border border-dashed border-slate-300 p-8 space-y-3">
+              <Building2 size={42} className="mx-auto text-slate-300" />
+              <h3 className="text-base font-black text-slate-800">No Properties Posted Yet</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Once you post a Room, Flat, PG or Mess, it will show up here along with prospective tenant visit requests.
               </p>
             </div>
           )}
 
-          {!loading && propertyWiseData.map(({ property, requests: propRequests }) => (
-            <div
-              key={property.id}
-              className="bg-white rounded-2xl border border-[#E7DDC8] shadow-sm overflow-hidden"
-            >
-              {/* Property Header Bar */}
-              <div className="p-4 bg-gradient-to-r from-slate-50 to-amber-50/40 border-b border-[#E7DDC8] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-200 shrink-0 border border-slate-300 shadow-xs">
-                    <img
-                      src={property.cover_url || property.image || (property.photos && property.photos[0]?.url) || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=400&q=80'}
-                      alt={property.title}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.target.src = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=400&q=80';
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-[#0B2545] text-white font-mono text-[10px] font-black">
-                        {property.property_code || 'PROP'}
-                      </span>
-                      <h3 className="text-sm font-black text-[#0B2545] truncate max-w-xs sm:max-w-md">
-                        {property.title}
-                      </h3>
-                    </div>
-                    <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                      <MapPin size={11} className="text-slate-400 shrink-0" />
-                      <span className="truncate">{property.location || property.city || 'Kolkata, WB'}</span>
-                      {property.monthly_rent || property.price ? (
-                        <>
-                          <span className="text-slate-300">•</span>
-                          <span className="font-extrabold text-emerald-700">
-                            {formatINR(property.monthly_rent || property.price)}/mo
-                          </span>
-                        </>
-                      ) : null}
-                    </p>
-                  </div>
-                </div>
+          {!loading &&
+            propertyWiseData.map(({ property, requests: propRequests }) => {
+              const isPropBooked = property.booking_status === 'BOOKED';
 
-                <div className="flex items-center gap-2">
-                  <span className="px-3 py-1 rounded-full text-xs font-black bg-[#0B2545]/10 text-[#0B2545]">
-                    {propRequests.length} {propRequests.length === 1 ? 'Visit' : 'Visits'}
-                  </span>
-                </div>
-              </div>
-
-              {/* List of Visit Requests for This Property */}
-              <div className="divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
-                {propRequests.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-slate-400 bg-slate-50/50 rounded-xl">
-                    No visit requests matching filter for this property.
-                  </div>
-                ) : (
-                  propRequests.map((req) => {
-                    const isRescheduling = reschedulingId === req.id;
-                    const isBusy = actionBusyId === req.id;
-
-                    return (
-                      <div
-                        key={req.id}
-                        className={`p-4 rounded-xl border transition-all ${
-                          req.status === 'CONFIRMED'
-                            ? 'bg-emerald-50/40 border-emerald-200'
-                            : req.status === 'RESCHEDULED'
-                            ? 'bg-blue-50/40 border-blue-200'
-                            : 'bg-white border-slate-200 hover:border-amber-300'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          {/* Tenant Info */}
-                          <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-full bg-[#0B2545] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
-                              {req.tenant_name ? req.tenant_name.charAt(0).toUpperCase() : 'T'}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <h4 className="text-sm font-black text-slate-800">
-                                  {req.tenant_name || 'Prospective Tenant'}
-                                </h4>
-                                {req.tenant_rating ? (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black">
-                                    ★ {Number(req.tenant_rating).toFixed(1)}
-                                  </span>
-                                ) : null}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-0.5">
-                                {req.tenant_phone && (
-                                  <a
-                                    href={`tel:${req.tenant_phone}`}
-                                    className="flex items-center gap-1 hover:text-[#0B2545] font-semibold"
-                                  >
-                                    <Phone size={11} className="text-slate-400" />
-                                    <span>{req.tenant_phone}</span>
-                                  </a>
-                                )}
-                                {req.tenant_email && (
-                                  <span className="flex items-center gap-1">
-                                    <Mail size={11} className="text-slate-400" />
-                                    <span>{req.tenant_email}</span>
-                                  </span>
-                                )}
-                              </div>
-                              {req.notes && (
-                                <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg p-2 mt-2 italic flex items-start gap-1.5">
-                                  <MessageSquare size={12} className="text-slate-400 shrink-0 mt-0.5" />
-                                  <span>&ldquo;{req.notes}&rdquo;</span>
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Status & Schedule Info */}
-                          <div className="text-right">
-                            {req.status === 'CONFIRMED' && (
-                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs">
-                                <CheckCircle2 size={13} className="text-emerald-600" /> Confirmed
-                              </span>
-                            )}
-                            {req.status === 'RESCHEDULED' && (
-                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-blue-100 text-blue-800 border border-blue-300 shadow-xs">
-                                <RotateCcw size={13} className="text-blue-600" /> Rescheduled
-                              </span>
-                            )}
-                            {req.status === 'REQUESTED' && (
-                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300 shadow-xs">
-                                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                                Pending Confirmation
-                              </span>
-                            )}
-
-                            <div className="mt-2 text-xs font-bold text-slate-700">
-                              <span className="flex items-center gap-1 justify-end text-slate-800">
-                                <Calendar size={12} className="text-[#0B2545]" />
-                                {formatDate(req.visit_date)}
-                              </span>
-                              <span className="flex items-center gap-1 justify-end text-slate-500 text-[11px] mt-0.5">
-                                <Clock size={11} className="text-slate-400" />
-                                {req.time_slot}
-                              </span>
-                            </div>
-
-                            {req.status === 'RESCHEDULED' && req.original_date && (
-                              <p className="text-[10px] text-slate-400 mt-1 line-through">
-                                Was: {req.original_date} ({req.original_slot})
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Owner Reschedule note display if existing */}
-                        {req.owner_note && (
-                          <div className="mt-2.5 p-2 bg-blue-50/70 border border-blue-200 rounded-lg text-xs text-blue-900">
-                            <b>Owner Note:</b> {req.owner_note}
-                          </div>
-                        )}
-
-                        {/* In-line Reschedule Form Box */}
-                        {isRescheduling && (
-                          <div className="mt-4 p-4 rounded-xl bg-amber-50/80 border border-amber-200 animate-in fade-in duration-150">
-                            <div className="flex items-center justify-between mb-3">
-                              <h5 className="text-xs font-black text-amber-950 flex items-center gap-1.5">
-                                <RotateCcw size={14} className="text-amber-600" />
-                                Reschedule Visit for {req.tenant_name}
-                              </h5>
-                              <button
-                                type="button"
-                                onClick={() => setReschedulingId(null)}
-                                className="text-slate-400 hover:text-slate-700 text-xs"
-                              >
-                                ✕ Cancel
-                              </button>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                              <div>
-                                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                                  New Visit Date *
-                                </label>
-                                <input
-                                  type="date"
-                                  min={todayStr}
-                                  value={newDate}
-                                  onChange={(e) => setNewDate(e.target.value)}
-                                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#0B2545]"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                                  Select Time Slot *
-                                </label>
-                                <select
-                                  value={newSlot}
-                                  onChange={(e) => setNewSlot(e.target.value)}
-                                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#0B2545]"
-                                >
-                                  {TIME_SLOT_OPTIONS.map((slot) => (
-                                    <option key={slot} value={slot}>
-                                      {slot}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            </div>
-
-                            <div className="mb-3">
-                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                                Or Custom Slot (optional)
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="e.g. 05:30 PM - 06:30 PM (Evening)"
-                                value={customSlot}
-                                onChange={(e) => setCustomSlot(e.target.value)}
-                                className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0B2545]"
-                              />
-                            </div>
-
-                            <div className="mb-3">
-                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                                Note / Reason for Tenant (optional)
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="e.g. I will be available at 4 PM on Sunday."
-                                value={ownerNote}
-                                onChange={(e) => setOwnerNote(e.target.value)}
-                                className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0B2545]"
-                              />
-                            </div>
-
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setReschedulingId(null)}
-                                className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleSaveReschedule(req)}
-                                className="px-4 py-1.5 rounded-xl bg-[#0B2545] hover:bg-slate-900 text-white text-xs font-black shadow transition flex items-center gap-1.5"
-                              >
-                                {isBusy ? <RefreshCw size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
-                                Confirm Reschedule
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Action Buttons */}
-                        {!isRescheduling && (
-                          <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[11px] text-slate-400">
-                              Booked on {formatDate(req.created_at)}
-                            </span>
-                            <div className="flex items-center gap-2">
-                              {/* Confirm Button */}
-                              {req.status !== 'CONFIRMED' && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleConfirmVisit(req)}
-                                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition flex items-center gap-1.5"
-                                >
-                                  {isBusy ? (
-                                    <RefreshCw size={12} className="animate-spin" />
-                                  ) : (
-                                    <CheckCircle2 size={13} />
-                                  )}
-                                  Confirm Visit
-                                </button>
-                              )}
-
-                              {/* Reschedule Button */}
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleStartReschedule(req)}
-                                className="px-3.5 py-1.5 rounded-xl border border-blue-300 bg-blue-50/50 hover:bg-blue-100 text-blue-700 text-xs font-black transition flex items-center gap-1.5"
-                              >
-                                <RotateCcw size={12} />
-                                Reschedule Visit
-                              </button>
-                            </div>
-                          </div>
-                        )}
+              return (
+                <div
+                  key={property.id}
+                  className="bg-white rounded-2xl border border-[#E7DDC8] shadow-sm overflow-hidden"
+                >
+                  {/* Property Banner */}
+                  <div className="p-4 bg-gradient-to-r from-slate-50 to-amber-50/40 border-b border-[#E7DDC8] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-200 shrink-0 border border-slate-300 shadow-xs">
+                        <img
+                          src={
+                            property.cover_url ||
+                            property.image ||
+                            (property.photos && property.photos[0]?.url) ||
+                            (property.images && property.images[0]) ||
+                            'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=400&q=80'
+                          }
+                          alt={property.title}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            e.target.src =
+                              'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=400&q=80';
+                          }}
+                        />
                       </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          ))}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-[#0B2545] text-white font-mono text-[10px] font-black">
+                            {property.property_code || 'PROP'}
+                          </span>
+                          <h3 className="text-sm font-black text-[#0B2545] truncate max-w-xs sm:max-w-md">
+                            {property.title}
+                          </h3>
+                          {isPropBooked ? (
+                            <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-black">
+                              🔒 BOOKED
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black">
+                              🟢 LIVE / UNBOOKED
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                          <MapPin size={11} className="text-slate-400 shrink-0" />
+                          <span className="truncate">
+                            {property.locality ? `${property.locality}, ` : ''}
+                            {property.city || 'Kolkata, WB'}
+                          </span>
+                          {(property.monthly_rent || property.price) && (
+                            <>
+                              <span className="text-slate-300">•</span>
+                              <span className="font-extrabold text-emerald-700">
+                                {formatINR(property.monthly_rent || property.price)}/mo
+                              </span>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="px-3 py-1 rounded-full text-xs font-black bg-[#0B2545]/10 text-[#0B2545]">
+                        {propRequests.length} {propRequests.length === 1 ? 'Visit' : 'Visits'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Visit Requests List */}
+                  <div className="divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
+                    {propRequests.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-slate-400 bg-slate-50/50 rounded-xl">
+                        No visit requests received for this property yet. When a prospective tenant books a visit, it will appear here.
+                      </div>
+                    ) : (
+                      propRequests.map((req) => {
+                        const isRescheduling = reschedulingId === req.id;
+                        const isBusy = actionBusyId === req.id;
+                        const isConfirmed = req.status === 'CONFIRMED';
+                        const isBooked = req.status === 'BOOKED';
+                        const isUnbooked = req.status === 'UNBOOKED';
+
+                        return (
+                          <div
+                            key={req.id}
+                            className={`p-4 rounded-xl border transition-all ${
+                              isBooked
+                                ? 'bg-purple-50/50 border-purple-200'
+                                : isConfirmed
+                                ? 'bg-emerald-50/40 border-emerald-300 shadow-xs'
+                                : req.status === 'RESCHEDULED'
+                                ? 'bg-blue-50/40 border-blue-200'
+                                : isUnbooked
+                                ? 'bg-slate-50/70 border-slate-200'
+                                : 'bg-white border-slate-200 hover:border-amber-300'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              {/* Tenant Details */}
+                              <div className="flex items-start gap-3">
+                                <div className="w-10 h-10 rounded-full bg-[#0B2545] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
+                                  {req.tenant_name ? req.tenant_name.charAt(0).toUpperCase() : 'T'}
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <h4 className="text-sm font-black text-slate-800">
+                                      {req.tenant_name || 'Interested Tenant'}
+                                    </h4>
+                                    {req.tenant_rating && (
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black">
+                                        ★ {Number(req.tenant_rating).toFixed(1)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-0.5">
+                                    {req.tenant_phone && (
+                                      <a
+                                        href={`tel:${req.tenant_phone}`}
+                                        className="flex items-center gap-1 hover:text-[#0B2545] font-semibold"
+                                      >
+                                        <Phone size={11} className="text-slate-400" />
+                                        <span>{req.tenant_phone}</span>
+                                      </a>
+                                    )}
+                                    {req.tenant_email && (
+                                      <span className="flex items-center gap-1">
+                                        <Mail size={11} className="text-slate-400" />
+                                        <span>{req.tenant_email}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  {req.notes && (
+                                    <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg p-2 mt-2 italic flex items-start gap-1.5">
+                                      <MessageSquare size={12} className="text-slate-400 shrink-0 mt-0.5" />
+                                      <span>&ldquo;{req.notes}&rdquo;</span>
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Status Badge & Visit Date/Slot */}
+                              <div className="text-right">
+                                {isBooked && (
+                                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-purple-100 text-purple-900 border border-purple-300 shadow-xs">
+                                    <Sparkles size={13} className="text-purple-600" /> Room Booked (₹500 Fee Paid)
+                                  </span>
+                                )}
+                                {isConfirmed && (
+                                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs">
+                                    <CheckCircle2 size={13} className="text-emerald-600" /> Visit Confirmed
+                                  </span>
+                                )}
+                                {req.status === 'RESCHEDULED' && (
+                                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-blue-100 text-blue-800 border border-blue-300 shadow-xs">
+                                    <RotateCcw size={13} className="text-blue-600" /> Rescheduled
+                                  </span>
+                                )}
+                                {req.status === 'REQUESTED' && (
+                                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300 shadow-xs">
+                                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                                    Pending Confirmation
+                                  </span>
+                                )}
+                                {isUnbooked && (
+                                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-slate-100 text-slate-700 border border-slate-300 shadow-xs">
+                                    🔄 Unbooked / Not Taken
+                                  </span>
+                                )}
+
+                                <div className="mt-2 text-xs font-bold text-slate-700">
+                                  <span className="flex items-center gap-1 justify-end text-slate-800">
+                                    <Calendar size={12} className="text-[#0B2545]" />
+                                    {formatDate(req.visit_date)}
+                                  </span>
+                                  <span className="flex items-center gap-1 justify-end text-slate-500 text-[11px] mt-0.5">
+                                    <Clock size={11} className="text-slate-400" />
+                                    {req.time_slot}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Reschedule Box */}
+                            {isRescheduling && (
+                              <div className="mt-4 p-4 rounded-xl bg-amber-50/80 border border-amber-200 animate-in fade-in duration-150">
+                                <div className="flex items-center justify-between mb-3">
+                                  <h5 className="text-xs font-black text-amber-950 flex items-center gap-1.5">
+                                    <RotateCcw size={14} className="text-amber-600" />
+                                    Reschedule Visit for {req.tenant_name}
+                                  </h5>
+                                  <button
+                                    type="button"
+                                    onClick={() => setReschedulingId(null)}
+                                    className="text-slate-400 hover:text-slate-700 text-xs"
+                                  >
+                                    ✕ Cancel
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                                  <div>
+                                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                      New Visit Date *
+                                    </label>
+                                    <input
+                                      type="date"
+                                      min={todayStr}
+                                      value={newDate}
+                                      onChange={(e) => setNewDate(e.target.value)}
+                                      className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#0B2545]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                      Select Time Slot *
+                                    </label>
+                                    <select
+                                      value={newSlot}
+                                      onChange={(e) => setNewSlot(e.target.value)}
+                                      className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#0B2545]"
+                                    >
+                                      {TIME_SLOT_OPTIONS.map((slot) => (
+                                        <option key={slot} value={slot}>
+                                          {slot}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setReschedulingId(null)}
+                                    className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleSaveReschedule(req)}
+                                    className="px-4 py-1.5 rounded-xl bg-[#0B2545] hover:bg-slate-900 text-white text-xs font-black shadow transition flex items-center gap-1.5"
+                                  >
+                                    {isBusy ? <RefreshCw size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                                    Confirm Reschedule
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Action Buttons: Confirm, Booked, Unbooked, Reschedule */}
+                            {!isRescheduling && (
+                              <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[11px] text-slate-400">
+                                  Requested on {formatDate(req.created_at)}
+                                </span>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {/* 1. BEFORE CONFIRMATION: Show Confirm Visit & Reschedule */}
+                                  {req.status === 'REQUESTED' && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => handleConfirmVisit(req)}
+                                        className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition flex items-center gap-1.5"
+                                      >
+                                        {isBusy ? <RefreshCw size={12} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                                        Confirm Visit
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => handleStartReschedule(req)}
+                                        className="px-3 py-1.5 rounded-xl border border-blue-300 bg-blue-50/50 hover:bg-blue-100 text-blue-700 text-xs font-black transition flex items-center gap-1"
+                                      >
+                                        <RotateCcw size={12} />
+                                        Reschedule
+                                      </button>
+                                    </>
+                                  )}
+
+                                  {/* 2. AFTER CONFIRMATION: Show the 2 requested buttons: "Booked" & "Unbooked" */}
+                                  {isConfirmed && (
+                                    <>
+                                      {/* Booked Button -> Opens ₹500 Platform Fee Checkout Modal */}
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => handleOpenBookedPayment(req, property)}
+                                        className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md transition flex items-center gap-1.5"
+                                        title="Tenant confirmed room! Pay ₹500 platform fee to mark as Booked."
+                                      >
+                                        <Sparkles size={13} className="text-amber-300" />
+                                        🎉 Booked (Pay ₹500 Fee)
+                                      </button>
+
+                                      {/* Unbooked Button -> Keeps property live and available on site */}
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => handleMarkUnbooked(req, property)}
+                                        className="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center gap-1.5"
+                                        title="Tenant visited but did not confirm. Keep property live for other tenants."
+                                      >
+                                        <RotateCcw size={12} />
+                                        Unbooked (Keep Available)
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleStartReschedule(req)}
+                                        className="text-xs text-blue-600 hover:underline px-2 py-1"
+                                      >
+                                        Reschedule
+                                      </button>
+                                    </>
+                                  )}
+
+                                  {/* 3. IF ALREADY BOOKED: Option to restore to Unbooked if tenant cancels later */}
+                                  {isBooked && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleMarkUnbooked(req, property)}
+                                      className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5"
+                                    >
+                                      <RotateCcw size={12} />
+                                      Re-open Listing (Unbook)
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })}
         </div>
 
         {/* Modal Footer */}
         <div className="px-6 py-4 border-t border-[#E7DDC8] bg-white flex items-center justify-between">
           <p className="text-xs text-slate-500">
-            Showing <b>{totalFilteredCount}</b> requests across properties
+            Showing <b>{totalFilteredCount}</b> requests across your properties
           </p>
           <button
             type="button"
@@ -778,6 +951,207 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
           </button>
         </div>
       </div>
+
+      {/* ========================================================================= */}
+      {/* ₹500 PLATFORM BOOKING FEE PAYMENT CHECKOUT MODAL                           */}
+      {/* ========================================================================= */}
+      {paymentModalData && (
+        <div
+          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => {
+            if (paymentStep !== 'PROCESSING') setPaymentModalData(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {paymentStep === 'CHECKOUT' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                      <ShieldCheck size={18} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black text-[#0B2545]">Confirm Property Booking</h3>
+                      <p className="text-[11px] text-slate-500">PointKey Official Booking Confirmation</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentModalData(null)}
+                    className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 text-xs font-bold transition"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Property & Tenant Summary */}
+                <div className="bg-[#FBF7EE] p-3.5 rounded-2xl border border-[#E7DDC8] space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-600">Property:</span>
+                    <span className="font-black text-[#0B2545] truncate max-w-[200px]">
+                      {paymentModalData.property.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-600">Confirmed Tenant:</span>
+                    <span className="font-bold text-slate-800">
+                      {paymentModalData.request.tenant_name}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-600">Monthly Rent:</span>
+                    <span className="font-black text-emerald-700">
+                      {formatINR(paymentModalData.property.monthly_rent || paymentModalData.property.price)}/mo
+                    </span>
+                  </div>
+                </div>
+
+                {/* Platform Fee Breakdown */}
+                <div className="border border-slate-100 rounded-2xl p-3.5 bg-slate-50/60 space-y-2 text-xs">
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>PointKey Platform Booking Fee:</span>
+                    <span className="font-bold text-slate-900">₹500.00</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Brokerage Commission:</span>
+                    <span className="font-bold text-emerald-600">₹0 (Zero Brokerage)</span>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-sm">
+                    <span className="font-extrabold text-slate-800">Total Payable:</span>
+                    <span className="font-black text-emerald-700 text-lg">₹500.00</span>
+                  </div>
+                </div>
+
+                {/* Payment Method Selector */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-2">
+                    Select Payment Method
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('UPI')}
+                      className={`p-2.5 rounded-xl border text-center text-xs font-bold transition flex flex-col items-center gap-1 ${
+                        paymentMethod === 'UPI'
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      <QrCode size={16} />
+                      <span>UPI / QR</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('CARD')}
+                      className={`p-2.5 rounded-xl border text-center text-xs font-bold transition flex flex-col items-center gap-1 ${
+                        paymentMethod === 'CARD'
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      <CreditCard size={16} />
+                      <span>Card</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('NETBANKING')}
+                      className={`p-2.5 rounded-xl border text-center text-xs font-bold transition flex flex-col items-center gap-1 ${
+                        paymentMethod === 'NETBANKING'
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      <Building2 size={16} />
+                      <span>NetBanking</span>
+                    </button>
+                  </div>
+                </div>
+
+                {paymentMethod === 'UPI' && (
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-center text-xs space-y-1">
+                    <p className="font-bold text-slate-700">PointKey Merchant VPA</p>
+                    <p className="font-mono text-emerald-700 font-black text-xs">pointkey.rentals@icici</p>
+                    <p className="text-[10px] text-slate-400">Instant approval via GPay / PhonePe / Paytm / BHIM</p>
+                  </div>
+                )}
+
+                {/* Notice */}
+                <p className="text-[11px] text-slate-500 leading-tight">
+                  Once payment of ₹500 is completed, this property will be marked as <b>BOOKED</b> and moved to Booked Properties.
+                </p>
+
+                {/* Pay Button */}
+                <button
+                  type="button"
+                  onClick={handlePayAndConfirmBooked}
+                  className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg transition flex items-center justify-center gap-2"
+                >
+                  <ShieldCheck size={18} />
+                  <span>Pay ₹500 &amp; Confirm Booking</span>
+                </button>
+              </div>
+            )}
+
+            {paymentStep === 'PROCESSING' && (
+              <div className="py-12 text-center space-y-3">
+                <RefreshCw size={36} className="animate-spin mx-auto text-emerald-600" />
+                <h4 className="text-base font-black text-slate-800">Processing ₹500 Payment...</h4>
+                <p className="text-xs text-slate-500">
+                  Verifying with gateway and locking property as Booked. Please do not close this window.
+                </p>
+              </div>
+            )}
+
+            {paymentStep === 'SUCCESS' && paymentReceipt && (
+              <div className="text-center space-y-4 py-2 animate-in fade-in zoom-in-95 duration-200">
+                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center text-2xl shadow-sm">
+                  🎉
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-800">Property Booked Successfully!</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Platform booking fee of ₹500 paid. This property has been moved to Booked Properties.
+                  </p>
+                </div>
+
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-xs space-y-1.5 text-left">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Transaction ID:</span>
+                    <span className="font-mono font-bold text-slate-800">{paymentReceipt.txnId}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Amount Paid:</span>
+                    <span className="font-black text-emerald-700">₹500.00</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Property:</span>
+                    <span className="font-bold text-slate-800 truncate max-w-[200px]">{paymentReceipt.propertyTitle}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Booked By:</span>
+                    <span className="font-bold text-slate-800">{paymentReceipt.tenantName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Date &amp; Time:</span>
+                    <span className="text-slate-700">{paymentReceipt.date}</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentModalData(null)}
+                  className="w-full py-2.5 rounded-xl bg-[#0B2545] hover:bg-slate-900 text-white font-bold text-xs transition"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

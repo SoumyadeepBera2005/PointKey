@@ -143,6 +143,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
   const [properties, setProperties] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [bookingFilter, setBookingFilter] = useState('ALL'); // 'ALL' | 'UNBOOKED' | 'BOOKED'
 
   // Sync properties posted by this user from localStorage & backend
   const loadUserProperties = async () => {
@@ -355,6 +356,47 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
             </div>
           </div>
 
+          {/* Booking & Status Filter Tabs */}
+          {properties.length > 0 && (
+            <div className="flex items-center gap-2 pt-2 border-b border-[#e5dac4] pb-2 text-xs shrink-0">
+              <button
+                type="button"
+                onClick={() => setBookingFilter('ALL')}
+                className={`px-3 py-1 rounded-xl font-bold transition ${
+                  bookingFilter === 'ALL'
+                    ? 'bg-[#17324D] text-white shadow-xs'
+                    : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+                }`}
+              >
+                All ({properties.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setBookingFilter('UNBOOKED')}
+                className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 ${
+                  bookingFilter === 'UNBOOKED'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-white text-emerald-800 hover:bg-emerald-50 border border-emerald-200'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Live &amp; Available ({properties.filter((p) => p.booking_status !== 'BOOKED').length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setBookingFilter('BOOKED')}
+                className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 ${
+                  bookingFilter === 'BOOKED'
+                    ? 'bg-purple-700 text-white shadow-xs'
+                    : 'bg-white text-purple-800 hover:bg-purple-50 border border-purple-200'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+                Booked Properties ({properties.filter((p) => p.booking_status === 'BOOKED').length})
+              </button>
+            </div>
+          )}
+
           {/* Property List Body */}
           <div className="overflow-y-auto py-3 space-y-3.5 flex-1 pr-1">
             {properties.length === 0 ? (
@@ -379,7 +421,13 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                 </button>
               </div>
             ) : (
-              properties.map((prop) => {
+              properties
+                .filter((p) => {
+                  if (bookingFilter === 'BOOKED') return p.booking_status === 'BOOKED';
+                  if (bookingFilter === 'UNBOOKED') return p.booking_status !== 'BOOKED';
+                  return true;
+                })
+                .map((prop) => {
                 const status = String(prop.verification_status || (prop.verified ? 'VERIFIED' : 'PENDING')).toUpperCase();
                 const isExpanded = expandedId === prop.id;
                 const safePhotos = getSafePhotos(prop.photos);
@@ -405,8 +453,18 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                         </span>
                       </div>
 
-                      {/* LIVE VERIFICATION STATUS BADGE */}
-                      <div>
+                      {/* LIVE VERIFICATION & BOOKING STATUS BADGE */}
+                      <div className="flex items-center gap-1.5">
+                        {prop.booking_status === 'BOOKED' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-black">
+                            🔒 BOOKED (Fee Paid)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-black border border-emerald-200">
+                            🟢 Live &amp; Unbooked
+                          </span>
+                        )}
+
                         {status === 'PENDING' && (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-300 text-[11px] font-black shadow-2xs animate-pulse">
                             <Clock size={12} className="text-amber-600" />
@@ -416,13 +474,13 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                         {status === 'UNDER_REVIEW' && (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 text-sky-800 border border-sky-300 text-[11px] font-black shadow-2xs">
                             <Search size={12} className="text-sky-600 animate-spin" />
-                            <span>🔍 Under Review by Admin</span>
+                            <span>🔍 Under Review</span>
                           </span>
                         )}
                         {status === 'VERIFIED' && (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-black shadow-2xs">
                             <CheckCircle2 size={12} className="text-emerald-600" />
-                            <span>✅ Verified &amp; Live for Tenants</span>
+                            <span>✅ Verified</span>
                           </span>
                         )}
                         {status === 'REJECTED' && (

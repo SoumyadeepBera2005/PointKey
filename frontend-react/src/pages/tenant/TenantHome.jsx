@@ -257,40 +257,96 @@ export default function TenantHome() {
   }, []);
 
   // Fetch live properties from backend
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get('/properties/search?limit=100')
-      .then(({ data }) => {
-        if (!cancelled && data?.results?.length > 0) {
-          const backendMapped = data.results.map((p) => ({
+  const loadLiveFeedProperties = useCallback(() => {
+    // 1. Load user posted properties (excluding BOOKED properties)
+    let userActive = [];
+    try {
+      const userPosted = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
+      if (Array.isArray(userPosted)) {
+        userActive = userPosted
+          .filter((p) => p.booking_status !== 'BOOKED')
+          .map((p) => ({
             id: String(p.id),
             title: p.title,
             location: p.locality || p.city || 'Kolkata',
             city: p.city || 'Kolkata',
-            type: p.category === 'FLAT' ? 'Flat' : p.category === 'PG' ? 'PG' : 'Room',
-            subtype: p.sub_type || p.room_type || p.category,
+            type: p.category === 'FLAT' || p.property_type === 'Flat' ? 'Flat' : (p.category === 'PG' || p.property_type === 'PG' ? 'PG' : 'Room'),
+            subtype: p.sub_type || p.category,
             price: Number(p.rent_amount || p.monthly_rent || p.price) || 9500,
-            bathroom: p.bathroom_type || 'Common',
-            kitchen: p.kitchen_available ? 'Need' : "Don't need",
-            tenant: p.allowed_tenant_type || p.allowed_tenants || 'Any',
+            bathroom: 'Private',
+            kitchen: 'Need',
+            tenant: 'Any',
             furnishing: p.furnishing || 'Furnished',
-            food: p.food_included ? 'Included' : 'Not included',
+            food: 'Not included',
             image:
               p.cover_url ||
-              p.photos?.[0] ||
-              p.image ||
+              (p.photos && p.photos[0]?.url) ||
+              (p.images && p.images[0]) ||
               'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
             verified: true,
+            booking_status: p.booking_status || 'UNBOOKED',
           }));
-          setProperties(backendMapped);
+      }
+    } catch {}
+
+    api
+      .get('/properties/search?limit=100')
+      .then(({ data }) => {
+        let backendMapped = [];
+        if (data?.results?.length > 0) {
+          backendMapped = data.results
+            .filter((p) => p.booking_status !== 'BOOKED')
+            .map((p) => ({
+              id: String(p.id),
+              title: p.title,
+              location: p.locality || p.city || 'Kolkata',
+              city: p.city || 'Kolkata',
+              type: p.category === 'FLAT' ? 'Flat' : p.category === 'PG' ? 'PG' : 'Room',
+              subtype: p.sub_type || p.room_type || p.category,
+              price: Number(p.rent_amount || p.monthly_rent || p.price) || 9500,
+              bathroom: p.bathroom_type || 'Common',
+              kitchen: p.kitchen_available ? 'Need' : "Don't need",
+              tenant: p.allowed_tenant_type || p.allowed_tenants || 'Any',
+              furnishing: p.furnishing || 'Furnished',
+              food: p.food_included ? 'Included' : 'Not included',
+              image:
+                p.cover_url ||
+                p.photos?.[0] ||
+                p.image ||
+                'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
+              verified: true,
+              booking_status: p.booking_status || 'UNBOOKED',
+            }));
         }
+
+        // Merge user posted properties (deduped by id)
+        const combined = [...userActive];
+        backendMapped.forEach((bp) => {
+          if (!combined.some((p) => p.id === bp.id)) {
+            combined.push(bp);
+          }
+        });
+        setProperties(combined);
       })
-      .catch(() => { });
-    return () => {
-      cancelled = true;
-    };
+      .catch(() => {
+        if (userActive.length > 0) {
+          setProperties(userActive);
+        }
+      });
   }, []);
+
+  useEffect(() => {
+    loadLiveFeedProperties();
+    const handleSync = () => loadLiveFeedProperties();
+    window.addEventListener('prent_property_status_changed', handleSync);
+    window.addEventListener('prent_user_updated', handleSync);
+    window.addEventListener('storage', handleSync);
+    return () => {
+      window.removeEventListener('prent_property_status_changed', handleSync);
+      window.removeEventListener('prent_user_updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
+  }, [loadLiveFeedProperties]);
 
   // Hero Video Reel continuous autoplay slideshow
   useEffect(() => {

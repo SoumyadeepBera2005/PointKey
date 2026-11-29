@@ -189,7 +189,7 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
     setMessages((prev) => [...prev, { sender: 'user', text, id: Date.now() + Math.random() }]);
   };
 
-  const allListings = properties.length > 0 ? properties : SAMPLE_PROPERTIES;
+  const allListings = properties || [];
 
   const matchProperties = useCallback(() => {
     const s = stateRef.current;

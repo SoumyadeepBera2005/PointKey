@@ -16,218 +16,8 @@ import ContactOwnerModal from '../../components/modals/ContactOwnerModal';
 import VerificationModal from '../../components/modals/VerificationModal';
 import ServiceDrawer from '../../components/modals/ServiceDrawer';
 
-function generateDynamicCityProperties(city) {
-  if (!city || city === 'All Cities' || city === 'All') return [];
-  const cleanCity = city.split(',')[0].trim();
-
-  return [
-    {
-      id: `prop-${cleanCity.toLowerCase().replace(/[^a-z0-9]/g, '-')}-1`,
-      title: `2 BHK Premium Apartment in ${cleanCity}`,
-      location: `${cleanCity} Central, ${cleanCity}`,
-      city: cleanCity,
-      type: 'Flat',
-      subtype: '2 BHK',
-      price: 9500,
-      bathroom: 'Private',
-      kitchen: 'Need',
-      tenant: 'Family',
-      furnishing: 'Semi-furnished',
-      food: 'Not included',
-      distance: 0.6,
-      stay: 6,
-      roomSize: '780 sq ft',
-      deposit: 19000,
-      contract: 'Minimum 6 months',
-      image: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=90',
-      keywords: `${cleanCity.toLowerCase()} flat 2 bhk verified family central apartment`,
-      verified: true,
-      availability: 'Available now',
-      electric: 'Standard unit billing',
-      water: '24/7 Supply',
-      furniture: 'Wardrobe, Modular kitchen cabinets, Lights, Fans',
-      roommate: 'Private occupancy',
-      nearby: [
-        ['🏥', `${cleanCity} Hospital`, '0.6 km', 'Medical and emergency care'],
-        ['🛒', `${cleanCity} Daily Market`, '0.3 km', 'Fresh groceries & essentials'],
-        ['🚌', `${cleanCity} Transit Stop`, '0.4 km', 'Local commute']
-      ],
-      transport: [
-        ['🛺', 'Toto / Auto', 'Every 2 mins'],
-        ['🚌', 'Bus', 'District bus services']
-      ]
-    },
-    {
-      id: `prop-${cleanCity.toLowerCase().replace(/[^a-z0-9]/g, '-')}-2`,
-      title: `Furnished Single Room near ${cleanCity} Station`,
-      location: `Station Road, ${cleanCity}`,
-      city: cleanCity,
-      type: 'Room',
-      subtype: 'Single private room',
-      price: 5500,
-      bathroom: 'Attached',
-      kitchen: 'Need',
-      tenant: 'Working',
-      furnishing: 'Furnished',
-      food: 'Not included',
-      distance: 0.3,
-      stay: 3,
-      roomSize: '320 sq ft',
-      deposit: 11000,
-      contract: 'Minimum 3 months',
-      image: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=90',
-      keywords: `${cleanCity.toLowerCase()} room single private working station furnished`,
-      verified: true,
-      availability: 'Available now',
-      electric: 'Submeter basis',
-      water: 'Running water',
-      furniture: 'Single bed, Study desk, Chair, Ceiling fan',
-      roommate: 'Single bachelor',
-      nearby: [
-        ['🚉', `${cleanCity} Railway Station`, '0.3 km', 'Train connections'],
-        ['🛒', `${cleanCity} Station Market`, '0.2 km', 'Food & snacks']
-      ],
-      transport: [
-        ['🛵', 'Toto / Rickshaw', 'Right outside lane']
-      ]
-    },
-    {
-      id: `prop-${cleanCity.toLowerCase().replace(/[^a-z0-9]/g, '-')}-3`,
-      title: `Co-living PG & Mess in ${cleanCity} College Area`,
-      location: `College Road, ${cleanCity}`,
-      city: cleanCity,
-      type: 'PG',
-      subtype: 'Co-living Shared Room',
-      price: 4500,
-      bathroom: 'Attached',
-      kitchen: "Don't need",
-      tenant: 'Student',
-      furnishing: 'Furnished',
-      food: 'Included',
-      distance: 0.5,
-      stay: 1,
-      roomSize: '280 sq ft',
-      deposit: 9000,
-      contract: 'Minimum 1 month',
-      image: 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=90',
-      keywords: `${cleanCity.toLowerCase()} pg student meals included food college mess`,
-      verified: true,
-      availability: 'Immediate move-in',
-      electric: 'Included',
-      water: '24/7 Filtered drinking water',
-      furniture: 'Bunk/Single bed, Individual locker, Study table',
-      roommate: '2 students',
-      nearby: [
-        ['🎓', `${cleanCity} College`, '0.4 km', 'Higher education campus'],
-        ['📚', 'Library & Book Stores', '0.2 km', 'Study essentials']
-      ],
-      transport: [
-        ['🚶', 'Walking Distance', 'Direct to college & bus stand']
-      ]
-    },
-    {
-      id: `prop-${cleanCity.toLowerCase().replace(/[^a-z0-9]/g, '-')}-4`,
-      title: `Spacious 3 BHK Family Flat in ${cleanCity}`,
-      location: `Main Town, ${cleanCity}`,
-      city: cleanCity,
-      type: 'Flat',
-      subtype: '3 BHK',
-      price: 14500,
-      bathroom: '2 Attached',
-      kitchen: 'Need',
-      tenant: 'Family',
-      furnishing: 'Furnished',
-      food: 'Not included',
-      distance: 1.0,
-      stay: 12,
-      roomSize: '1200 sq ft',
-      deposit: 29000,
-      contract: 'Minimum 11 months',
-      image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=90',
-      keywords: `${cleanCity.toLowerCase()} flat 3 bhk family residential spacious main town`,
-      verified: true,
-      availability: 'Available soon',
-      electric: 'Direct meter',
-      water: '24 hrs deep boring supply',
-      furniture: 'Complete sofa set, Dining table, 2 Double beds, Wardrobes',
-      roommate: 'Private family residence',
-      nearby: [
-        ['🏦', 'Nationalized Bank & ATM', '0.3 km', 'Banking services'],
-        ['🏫', 'Reputed High School', '0.8 km', 'School bus stoppage']
-      ],
-      transport: [
-        ['🚗', 'Car Parking Included', 'Secure covered ground floor slot']
-      ]
-    },
-    {
-      id: `prop-${cleanCity.toLowerCase().replace(/[^a-z0-9]/g, '-')}-5`,
-      title: `1 BHK Independent Residence in ${cleanCity}`,
-      location: `Civil Lines, ${cleanCity}`,
-      city: cleanCity,
-      type: 'Flat',
-      subtype: '1 BHK',
-      price: 7200,
-      bathroom: 'Private',
-      kitchen: 'Need',
-      tenant: 'Any',
-      furnishing: 'Semi-furnished',
-      food: 'Not included',
-      distance: 0.8,
-      stay: 6,
-      roomSize: '460 sq ft',
-      deposit: 14400,
-      contract: 'Minimum 6 months',
-      image: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
-      keywords: `${cleanCity.toLowerCase()} flat 1 bhk independent peaceful civil lines`,
-      verified: true,
-      availability: 'Available now',
-      electric: 'Individual meter',
-      water: 'Corporation/Deep well supply',
-      furniture: 'Bed, Curtains, Geyser, Kitchen shelves',
-      roommate: 'Independent occupancy',
-      nearby: [
-        ['🌳', 'Town Park & Playground', '0.2 km', 'Walking & recreation'],
-        ['🛒', 'Supermarket', '0.5 km', 'All brands available']
-      ],
-      transport: [
-        ['🛺', 'Auto Rickshaw Stand', '0.2 km']
-      ]
-    },
-    {
-      id: `prop-${cleanCity.toLowerCase().replace(/[^a-z0-9]/g, '-')}-6`,
-      title: `Budget Bachelor Room in ${cleanCity} Bus Stand Area`,
-      location: `Bus Terminus Road, ${cleanCity}`,
-      city: cleanCity,
-      type: 'Room',
-      subtype: 'Single Room',
-      price: 3900,
-      bathroom: 'Common',
-      kitchen: "Don't need",
-      tenant: 'Working',
-      furnishing: 'Semi-furnished',
-      food: 'Not included',
-      distance: 0.2,
-      stay: 2,
-      roomSize: '220 sq ft',
-      deposit: 7800,
-      contract: 'Minimum 2 months',
-      image: 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=90',
-      keywords: `${cleanCity.toLowerCase()} room budget bachelor bus terminus`,
-      verified: true,
-      availability: 'Available now',
-      electric: '₹7 per unit',
-      water: 'Constant supply',
-      furniture: 'Single cot, Mattress, Fan, Light',
-      roommate: 'Single working executive',
-      nearby: [
-        ['🚌', `${cleanCity} Central Bus Stand`, '0.2 km', 'State & private buses'],
-        ['☕', 'Tea stalls & Dhabas', '0.1 km', 'Affordable dining']
-      ],
-      transport: [
-        ['🚌', 'Buses', 'Connects everywhere']
-      ]
-    }
-  ];
+function generateDynamicCityProperties() {
+  return [];
 }
 
 const HERO_SLIDES = [
@@ -394,13 +184,8 @@ export default function TenantHome() {
   // FAQ state: set of open FAQ indices
   const [openFaqs, setOpenFaqs] = useState(new Set([0]));
 
-  // Properties from DB + fallback to sample properties
-  const [properties, setProperties] = useState(() =>
-    SAMPLE_PROPERTIES.map((p) => ({
-      ...p,
-      city: p.city || 'Kolkata',
-    }))
-  );
+  // Properties from DB
+  const [properties, setProperties] = useState([]);
 
   // Toast trigger helper
   const showToast = (msg) => {
@@ -498,11 +283,7 @@ export default function TenantHome() {
               'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
             verified: true,
           }));
-          const sampleMapped = SAMPLE_PROPERTIES.map((p) => ({
-            ...p,
-            city: p.city || 'Kolkata',
-          }));
-          setProperties([...backendMapped, ...sampleMapped]);
+          setProperties(backendMapped);
         }
       })
       .catch(() => { });
@@ -573,13 +354,19 @@ export default function TenantHome() {
     };
   }, []);
 
-  // Combined property pool: admin verified custom properties + dynamic verified properties for selected city + backend properties + sample properties
+  // Combined property pool: real admin verified custom properties + live backend properties
   const allProperties = useMemo(() => {
-    const dynamicProps = selectedCity && selectedCity !== 'All Cities' && selectedCity !== 'All'
-      ? generateDynamicCityProperties(selectedCity)
-      : [];
-    return [...verifiedCustomProps, ...dynamicProps, ...properties];
-  }, [selectedCity, properties, verifiedCustomProps]);
+    const pool = [...verifiedCustomProps, ...properties];
+    const seen = new Set();
+    const deduped = [];
+    for (const p of pool) {
+      if (p && p.id && !seen.has(String(p.id))) {
+        seen.add(String(p.id));
+        deduped.push(p);
+      }
+    }
+    return deduped;
+  }, [properties, verifiedCustomProps]);
 
   // Filter properties
   const filteredListings = allProperties.filter((prop) => {
@@ -662,9 +449,8 @@ export default function TenantHome() {
     return 0; // featured default
   });
 
-  // Fallback to top verified homes if no direct match found (never show 0 homes initially)
-  const hasDirectMatches = sortedListings.length > 0;
-  const displayListings = hasDirectMatches ? sortedListings : allProperties.slice(0, 12);
+  // Only show actual matching verified properties
+  const displayListings = sortedListings;
 
   // Track clicked properties into recently viewed
   // সাসপেন্ডেড (Strike 1) বা পার্মানেন্ট ব্লকড (Strike 2) হলে ডিটেইলস এক্সেস ব্লক করা হয়
@@ -2421,8 +2207,9 @@ export default function TenantHome() {
                 </div>
                 <h2 className="pk-section-title">Homes you may love</h2>
                 <p className="pk-section-desc">
-                  Showing {displayListings.length} verified listings in {selectedCity} — searchable by
-                  filters or NestAI
+                  {displayListings.length > 0
+                    ? `Showing ${displayListings.length} verified listing${displayListings.length > 1 ? 's' : ''} in ${selectedCity} — searchable by filters or NestAI`
+                    : `No verified listings currently found in ${selectedCity}`}
                 </p>
               </div>
 
@@ -2444,48 +2231,27 @@ export default function TenantHome() {
               </div>
             </div>
 
-            {/* Fallback notification if specific query has 0 direct matches */}
-            {!hasDirectMatches && (
-              <div
-                style={{
-                  background: '#fef3c7',
-                  color: '#92400e',
-                  borderRadius: '16px',
-                  padding: '16px 20px',
-                  marginBottom: '24px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                  border: '1px solid #fde68a',
-                  fontSize: '14px',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <span>
-                  🔍 No direct matches for &quot;<strong>{searchQuery || selectedCategory}</strong>&quot;. Showing top recommended verified homes in Kolkata:
-                </span>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  style={{
-                    background: '#ffffff',
-                    border: '1px solid #d97706',
-                    color: '#b45309',
-                    borderRadius: '8px',
-                    padding: '6px 14px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Reset All Filters
-                </button>
-              </div>
-            )}
-
-            {/* Property Cards Grid (Styled exactly as Image 3) */}
+            {/* Property Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {displayListings.map((prop, idx) => {
+              {displayListings.length === 0 ? (
+                <div className="col-span-full py-16 px-4 text-center bg-white rounded-2xl border border-[#d8cba9] shadow-xs">
+                  <div className="text-4xl mb-3">🏡</div>
+                  <h3 className="text-lg font-bold text-[#0b2545]">No verified listings found in {selectedCity}</h3>
+                  <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                    There are currently no verified listings matching this filter. Once owners post new properties and they get verified by admin, they will appear here.
+                  </p>
+                  {isFilterActive && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="mt-4 px-4 py-2 rounded-xl bg-[#0b2545] text-white text-xs font-bold hover:bg-[#153858] transition cursor-pointer"
+                    >
+                      Clear All Filters
+                    </button>
+                  )}
+                </div>
+              ) : (
+                displayListings.map((prop, idx) => {
                 const isFav = favorites.some((f) => (typeof f === 'object' ? f.id : f) === prop.id);
                 const typeText =
                   prop.type === 'PG' || prop.type === 'pg'
@@ -2668,7 +2434,7 @@ export default function TenantHome() {
                     </div>
                   </article>
                 );
-              })}
+              }))}
             </div>
 
             {/* ========================================================================= */}

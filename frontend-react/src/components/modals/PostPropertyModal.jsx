@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   X, 
   MapPin, 
@@ -18,175 +19,169 @@ import {
   Building, 
   Trash2, 
   Navigation,
-  Zap
+  Zap,
+  Eye,
+  Edit3,
+  ShieldCheck,
+  FileCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { publishRealtime } from '../../services/realtimeSync';
-import { compressImageToDataUrl, storeMediaBlob, DEFAULT_ANGLE_PLACEHOLDERS } from '../../utils/mediaStorage';
+import { compressImageToDataUrl, storeMediaBlob } from '../../utils/mediaStorage';
 
 export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   const { user, refreshUser } = useAuth();
-  // Current active step: 1 | 2 | 3 | 4
-  const [currentStep, setCurrentStep] = useState(1);
+  const navigate = useNavigate();
   const formContainerRef = useRef(null);
 
-  // ==========================================
-  // STEP 1: HOUSE DETAILS & LIVE GPS LOCATION
-  // ==========================================
-  const [listerType, setListerType] = useState('Owner'); // 'Owner' | 'Builder'
-  const [category, setCategory] = useState('flat'); // 'flat' | 'pg' | 'room'
-  const [subtype, setSubtype] = useState('2 BHK');
-  const [title, setTitle] = useState('');
-  const [furnishing, setFurnishing] = useState('Semi-furnished'); // 'Fully-furnished' | 'Semi-furnished' | 'Unfurnished'
-  const [bathroom, setBathroom] = useState('Private'); // 'Private' | 'Common'
-  const [kitchen, setKitchen] = useState('Private Modular'); // 'Private Modular' | 'Shared' | 'No Kitchen'
-  
-  // Extended Property Details (Matching Reference Details Video)
-  const [sizeSqft, setSizeSqft] = useState('450');
-  const [floorNumber, setFloorNumber] = useState('2nd floor');
-  const [totalFloors, setTotalFloors] = useState('4 floors');
-  const [roofType, setRoofType] = useState('RCC roof');
-  const [environment, setEnvironment] = useState('Well-connected residential area with nearby shops, transport and daily essentials');
+  // Active step: 1 | 2 | 3
+  const [currentStep, setCurrentStep] = useState(1);
 
-  const [locality, setLocality] = useState('Rajpur Sonarpur');
+  // ==========================================
+  // STEP 1: LOCATION & PROPERTY DETAILS
+  // ==========================================
+  // 1. Property Type: Room | PG | Flat | Mess
+  const [propertyType, setPropertyType] = useState('Flat');
+
+  // 2. Gender Specification: Male/Boy | Female/Girl | None (Family)
+  const [genderSpec, setGenderSpec] = useState('None (Family)');
+
+  // 3. Property Title
+  const [propertyTitle, setPropertyTitle] = useState('');
+
+  // 4. Location (Automatically / Live GPS)
   const [city, setCity] = useState('Kolkata');
-  const [exactAddress, setExactAddress] = useState('');
-
-  // Live GPS Location
+  const [state, setState] = useState('West Bengal');
+  const [pincode, setPincode] = useState('700149');
   const [liveLocation, setLiveLocation] = useState(null); // { lat, lng, accuracy, address, timestamp }
   const [isFetchingLocation, setIsFetchingLocation] = useState(false);
   const [locationError, setLocationError] = useState('');
 
-  // ==========================================
-  // STEP 2: OWNER / BUILDER CONTACT DETAILS
-  // ==========================================
-  const [fullName, setFullName] = useState('');
-  const [ownerGender, setOwnerGender] = useState('Male'); // 'Male' | 'Female' | 'Other'
-  const [phone, setPhone] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [isWhatsappSame, setIsWhatsappSame] = useState(true);
-  const [email, setEmail] = useState('');
-  const [alternatePhone, setAlternatePhone] = useState('');
+  // 5. Address (Manually Enter)
+  const [houseFlatNo, setHouseFlatNo] = useState('');
+  const [buildingName, setBuildingName] = useState('');
+  const [streetRoad, setStreetRoad] = useState('');
+  const [locality, setLocality] = useState('Rajpur Sonarpur');
+  const [landmark, setLandmark] = useState('');
+
+  // 6. Property Area
+  const [propertyArea, setPropertyArea] = useState('450');
+
+  // 7. Property Age: New Construction | 0–5 years | 5–10 years | 10–20 years | 20+ years
+  const [propertyAge, setPropertyAge] = useState('0–5 years');
+
+  // 8. Floor: Ground Floor | 1st | 2nd | 3rd | 4+
+  const [floorLevel, setFloorLevel] = useState('2nd');
+
+  // 9. Roof Types: RCC / Concrete Roof | Asbestos Roof | Tin / Corrugated Sheet | Tile Roof
+  const [roofType, setRoofType] = useState('RCC / Concrete Roof');
+
+  // 10. Rules & Regulations
+  const [rulesAndRegulations, setRulesAndRegulations] = useState(
+    '1. Not allowed alcohol or smoking inside premises\n2. Quiet hours after 10:30 PM\n3. 1 Month advance notice before vacating'
+  );
+
+  // --- Type-Specific Conditional Fields (Step 1) ---
+  // When Room
+  const [roomOccupancy, setRoomOccupancy] = useState('Single Room + Attached Bathroom + Private Kitchen');
+  // When Flat
+  const [flatConfig, setFlatConfig] = useState('2 BHK');
+  // When PG
+  const [pgType, setPgType] = useState('Students & Working Bachelors PG');
+  const [pgOccupancy, setPgOccupancy] = useState('Single Room + Attached Bathroom');
+  const [pgFoodPlan, setPgFoodPlan] = useState('Breakfast + Lunch + Dinner Included');
+  // When Mess
+  const [messType, setMessType] = useState('Students & Working Bachelors Mess');
+  const [messOccupancy, setMessOccupancy] = useState('Single Room + Attached Bathroom');
+  const [messFoodPlan, setMessFoodPlan] = useState('Breakfast + Lunch + Dinner Excluded');
+
+  // Furnishing (for all types: Unfurnished | Semi-furnished | Fully furnished)
+  const [furnishing, setFurnishing] = useState('Semi-furnished');
+
+  // Lister Type (Owner vs Builder)
+  const [listerType, setListerType] = useState('Owner');
 
   // ==========================================
-  // STEP 3: PRICING, RULES & MEDIA (3 PHOTOS + 20MB VIDEO + CURRENT BILL)
+  // STEP 2: RENTAL DETAILS
   // ==========================================
-  const [rent, setRent] = useState('');
-  const [deposit, setDeposit] = useState('');
-  const [maintenance, setMaintenance] = useState('Included in Rent');
+  // 1. Monthly Rent
+  const [monthlyRent, setMonthlyRent] = useState('');
 
-  // Terms & Payment Details
-  const [contractDuration, setContractDuration] = useState('Minimum 6 months');
-  const [rentDue, setRentDue] = useState('Rent due by the 5th of every month');
-  const [missedRent, setMissedRent] = useState('Maximum 1 month can remain unpaid');
+  // 2. Security Deposit (Advance)
+  const [depositOption, setDepositOption] = useState('amount'); // 'amount' | 'none'
+  const [depositAmount, setDepositAmount] = useState('');
 
-  // Utilities & Policies
-  const [electricityCharge, setElectricityCharge] = useState('₹8/unit (as per sub-meter)');
-  const [waterSupply, setWaterSupply] = useState('Free — standard building water supply');
-  const [occupancy, setOccupancy] = useState('Private occupancy');
-  const [visitorsPolicy, setVisitorsPolicy] = useState('Visitors allowed subject to house/building rules');
+  // 3. Maintenance: Included in Rent | Extra
+  const [maintenanceOption, setMaintenanceOption] = useState('Included in Rent');
+  const [extraMaintenanceAmount, setExtraMaintenanceAmount] = useState('');
 
-  // Furniture & Appliances Inventory
-  const ALL_FURNITURE_OPTIONS = [
-    'Bed',
-    'Table',
-    'Chair',
-    'Ceiling Fan',
-    'Lights / LED',
-    'Wardrobe',
-    'AC (Air Conditioner)',
-    'Geyser',
-    'Refrigerator (Fridge)',
-    'Washing Machine',
-    'TV',
-    'Modular Kitchen',
-    'WiFi Broadband',
-    'RO Water Purifier',
-  ];
-  const [furnitureItems, setFurnitureItems] = useState(['Bed', 'Table', 'Chair', 'Ceiling Fan', 'Lights / LED']);
+  // 4. Electricity: Included | Excluded (₹8 per unit & Monthly Pay)
+  const [electricityOption, setElectricityOption] = useState('Excluded');
+  const [electricityUnitRate, setElectricityUnitRate] = useState('8');
 
-  const toggleFurniture = (item) => {
-    if (furnitureItems.includes(item)) {
-      setFurnitureItems(furnitureItems.filter((i) => i !== item));
-    } else {
-      setFurnitureItems([...furnitureItems, item]);
-    }
-  };
-  
-  // Rules
-  const POPULAR_RULES = [
-    'Gate closes at 11:00 PM',
-    'No smoking inside premises',
-    'Bachelors & Students welcome',
-    'Family preferred',
-    'No loud music after 10 PM',
-    '1 Month notice period before leaving',
-    'Pets allowed'
-  ];
-  const [selectedRules, setSelectedRules] = useState(['Gate closes at 11:00 PM', 'No smoking inside premises']);
-  const [customRules, setCustomRules] = useState('');
+  // 5. Water Charges: Included | Excluded (Depending on Headcount/Roommates)
+  const [waterOption, setWaterOption] = useState('Included');
 
-  // 3 Photos from 3 Different Angles (Required)
-  const [photoAngle1, setPhotoAngle1] = useState(null); // { file, preview, name }
-  const [photoAngle2, setPhotoAngle2] = useState(null);
-  const [photoAngle3, setPhotoAngle3] = useState(null);
+  // 6. WiFi Charges: Included | Excluded (Depending on Headcount/Roommates)
+  const [wifiOption, setWifiOption] = useState('Included');
 
-  // Video Upload (Max 20MB Required)
-  const [videoFile, setVideoFile] = useState(null); // { file, preview, name, sizeMB }
+  // 7. Minimum Stay (Months) - 0 = no minimum stay
+  const [minimumStayMonths, setMinimumStayMonths] = useState('6');
+
+  // 8. Consideration Limit (Due Rent Payment Grace Period)
+  const [dueGraceLimit, setDueGraceLimit] = useState('1 Month');
+
+  // ==========================================
+  // STEP 3: PHOTOS & DOCUMENTS UPLOAD
+  // ==========================================
+  // 5 Photos Slots:
+  // 1) Bedroom, 2) Bathroom, 3) Kitchen, 4) Balcony/Living Dining, 5) Outside of House
+  const [photoBedroom, setPhotoBedroom] = useState(null);
+  const [photoBathroom, setPhotoBathroom] = useState(null);
+  const [photoKitchen, setPhotoKitchen] = useState(null);
+  const [photoLiving, setPhotoLiving] = useState(null);
+  const [photoOutside, setPhotoOutside] = useState(null);
+
+  // Video Upload (Max 20MB)
+  const [videoFile, setVideoFile] = useState(null);
   const [videoError, setVideoError] = useState('');
 
-  // Previous Month's Current/Electricity Bill Upload (Required for home verification)
-  const [electricityBill, setElectricityBill] = useState(null);
-  const [billFileName, setBillFileName] = useState('');
-  const [billFileSize, setBillFileSize] = useState('');
-  const [billPreview, setBillPreview] = useState('');
-  const billInputRef = useRef(null);
+  // Ownership Document
+  const [ownershipDocType, setOwnershipDocType] = useState('Registered Sale Deed');
+  const [ownershipDoc, setOwnershipDoc] = useState(null); // { name, size, dataUrl }
 
-  // ==========================================
-  // STEP 4: DECLARATION & SUBMISSION
-  // ==========================================
-  const [declarationAccepted, setDeclarationAccepted] = useState(false);
+  // Supporting Documents
+  const [electricityBill, setElectricityBill] = useState(null); // { name, size, dataUrl }
+  const [taxReceipt, setTaxReceipt] = useState(null); // { name, size, dataUrl }
+
+  // ID Proof
+  const [idProofType, setIdProofType] = useState('Aadhar Card');
+  const [idProof, setIdProof] = useState(null); // { name, size, dataUrl }
+
+  // 4 Declarations
+  const [declAccurate, setDeclAccurate] = useState(false);
+  const [declPermission, setDeclPermission] = useState(false);
+  const [declTerms, setDeclTerms] = useState(false);
+  const [declNoFraud, setDeclNoFraud] = useState(false);
+
+  // Submission State
   const [stepErrors, setStepErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [createdProperty, setCreatedProperty] = useState(null);
 
-  // Update WhatsApp automatically if checkbox checked
-  useEffect(() => {
-    if (isWhatsappSame) {
-      setWhatsapp(phone);
-    }
-  }, [phone, isWhatsappSame]);
-
-  // Adjust default subtype when category changes
-  useEffect(() => {
-    if (category === 'flat') setSubtype('2 BHK');
-    else if (category === 'pg') setSubtype('Single Sharing Bed');
-    else if (category === 'room') setSubtype('Single Private Room');
-  }, [category]);
-
-  // Try auto-fetching live location on first open & prefill user details
+  // Auto-fetch GPS on opening if not available
   useEffect(() => {
     if (isOpen && !liveLocation && !isFetchingLocation) {
       fetchLiveLocation();
     }
-    if (isOpen && user) {
-      if (!fullName && (user.full_name || user.name)) {
-        setFullName(user.full_name || user.name);
-      }
-      if (!phone && user.phone) {
-        setPhone(user.phone);
-      }
-      if (!email && user.email) {
-        setEmail(user.email);
-      }
-    }
-  }, [isOpen, user]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   // ==========================================
-  // LIVE GPS LOCATION FETCHER
+  // GPS LOCATION FETCHER
   // ==========================================
   const fetchLiveLocation = () => {
     if (!navigator.geolocation) {
@@ -205,6 +200,8 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
 
         let resolvedLocality = locality || 'Rajpur Sonarpur';
         let resolvedCity = city || 'Kolkata';
+        let resolvedState = state || 'West Bengal';
+        let resolvedPincode = pincode || '700149';
 
         try {
           const res = await fetch(
@@ -213,583 +210,405 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
           if (res.ok) {
             const data = await res.json();
             if (data.locality || data.city) {
-              resolvedLocality = data.locality || data.city;
-              resolvedCity = data.city || data.principalSubdivision || 'Kolkata';
+              resolvedLocality = data.locality || data.city || resolvedLocality;
+              resolvedCity = data.city || data.principalSubdivision || resolvedCity;
+              resolvedState = data.principalSubdivision || resolvedState;
+              resolvedPincode = data.postcode || resolvedPincode;
+
               setLocality(resolvedLocality);
               setCity(resolvedCity);
+              setState(resolvedState);
+              setPincode(resolvedPincode);
             }
           }
-        } catch {
-          // Keep default if geocode fails
-        }
+        } catch {}
 
-        const formattedAddress = `${resolvedLocality}, ${resolvedCity}`;
         setLiveLocation({
           lat,
           lng,
           accuracy: Math.round(accuracy),
-          address: formattedAddress,
+          address: `${resolvedLocality}, ${resolvedCity}, ${resolvedState} - ${resolvedPincode}`,
           timestamp: new Date().toLocaleTimeString(),
         });
 
-        // Automatically prefill exactAddress if user hasn't typed one
-        if (!exactAddress.trim()) {
-          setExactAddress(`Near ${resolvedLocality}, ${resolvedCity}`);
-        }
-
-        setStepErrors((prev) => ({ ...prev, liveLocation: '', exactAddress: '' }));
         setIsFetchingLocation(false);
       },
       (err) => {
         setIsFetchingLocation(false);
         if (err.code === 1) {
-          setLocationError('Location permission denied! Please allow GPS location in your browser to verify this property.');
+          setLocationError('GPS permission denied. Please allow location access to verify pin.');
         } else if (err.code === 2) {
-          setLocationError('Device GPS/Location is OFF. Please switch on device location and click re-fetch.');
+          setLocationError('Device location is OFF. Please enable GPS.');
         } else {
-          setLocationError('Location timed out. Please click here to re-try.');
+          setLocationError('Location timed out. Please click to retry.');
         }
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 8000 }
     );
   };
 
-  // Helper to read a File into persistent Base64 Data URL
-  const readFileAsDataUrl = (file) => {
-    return new Promise((resolve) => {
-      if (!file) return resolve('');
-      const reader = new FileReader();
-      reader.onload = (e) => resolve(e.target?.result || '');
-      reader.onerror = () => resolve('');
-      reader.readAsDataURL(file);
-    });
-  };
-
-  // Helper to upload single file via FormData to backend
-  const uploadSingleFile = async (file) => {
-    if (!file) return null;
-    const formData = new FormData();
-    formData.append('file', file);
+  // Image compressor helper
+  const handlePhotoSelect = async (e, setPhotoState, label) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     try {
-      const res = await api.post('/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      const dataUrl = await compressImageToDataUrl(file, 1280, 0.85);
+      setPhotoState({
+        file,
+        name: file.name,
+        sizeKB: Math.round(file.size / 1024),
+        dataUrl,
+        label,
       });
-      return res.data?.url || null;
+      setStepErrors((prev) => ({ ...prev, photos: '' }));
     } catch {
-      return null;
+      alert('Unable to process this image. Please choose another JPG/PNG file.');
     }
   };
 
-  // ==========================================
-  // FILE HANDLERS
-  // ==========================================
-  const handleBillUpload = async (e) => {
+  // Document file helper
+  const handleDocSelect = (e, setDocState) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
     if (file.size > 15 * 1024 * 1024) {
-      setStepErrors((prev) => ({ ...prev, electricityBill: 'Current bill exceeds 15MB limit. Please upload under 15MB.' }));
+      alert('File size exceeds 15MB limit. Please upload a smaller document.');
       return;
     }
-    const sizeKb = Math.round(file.size / 1024);
-    setElectricityBill(file);
-    setBillFileName(file.name);
-    setBillFileSize(sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`);
-    
-    // Read and compress into persistent Base64 Data URL (~80KB - 130KB)
-    // Works reliably on both Vercel and Localhost without 404s
-    const dataUrl = await compressImageToDataUrl(file, 1200, 0.82);
-    setBillPreview(dataUrl);
-    setStepErrors((prev) => ({ ...prev, electricityBill: '' }));
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setDocState({
+        file,
+        name: file.name,
+        sizeKB: Math.round(file.size / 1024),
+        dataUrl: reader.result,
+      });
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handlePhotoUpload = async (e, angleKey) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setStepErrors((prev) => ({ ...prev, [angleKey]: 'Please upload an image file (JPG, PNG, WebP).' }));
-      return;
-    }
-    if (file.size > 20 * 1024 * 1024) {
-      setStepErrors((prev) => ({ ...prev, [angleKey]: 'Photo file exceeds 20MB limit.' }));
-      return;
-    }
-
-    const blobUrl = URL.createObjectURL(file);
-    const initialData = { file, preview: blobUrl, url: blobUrl, name: file.name };
-
-    if (angleKey === 'photoAngle1') setPhotoAngle1(initialData);
-    else if (angleKey === 'photoAngle2') setPhotoAngle2(initialData);
-    else if (angleKey === 'photoAngle3') setPhotoAngle3(initialData);
-
-    // Compress to persistent ~80KB-120KB Base64 Data URL so images display everywhere (Vercel + Localhost)
-    const dataUrl = await compressImageToDataUrl(file, 1200, 0.82);
-    const persistentData = { file, preview: dataUrl || blobUrl, url: dataUrl || blobUrl, dataUrl: dataUrl || blobUrl, name: file.name };
-    if (angleKey === 'photoAngle1') setPhotoAngle1(persistentData);
-    else if (angleKey === 'photoAngle2') setPhotoAngle2(persistentData);
-    else if (angleKey === 'photoAngle3') setPhotoAngle3(persistentData);
-
-    setStepErrors((prev) => ({ ...prev, [angleKey]: '' }));
-  };
-
-  const handleVideoUpload = (e) => {
+  // Video handler
+  const handleVideoSelect = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('video/')) {
-      setVideoError('Invalid file format. Please upload a valid video file (MP4, MOV, WebM).');
-      return;
-    }
-
-    // Strict 20MB limit as requested
-    const maxBytes = 20 * 1024 * 1024; // 20 MB
-    if (file.size > maxBytes) {
-      const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-      setVideoError(`❌ Selected video size is ${sizeMB} MB, which exceeds the mandatory 20 MB limit. Please compress or select a video under 20MB.`);
-      setVideoFile(null);
-      e.target.value = '';
+    const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+    if (file.size > 22 * 1024 * 1024) {
+      setVideoError(`Video file size is ${sizeMB} MB. Please upload a video under 20MB.`);
       return;
     }
 
     setVideoError('');
-    const preview = URL.createObjectURL(file);
-    const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-    setVideoFile({ file, preview, name: file.name, sizeMB });
-    setStepErrors((prev) => ({ ...prev, video: '' }));
+    const previewUrl = URL.createObjectURL(file);
+    setVideoFile({
+      file,
+      name: file.name,
+      sizeMB,
+      preview: previewUrl,
+    });
   };
 
-  const toggleRule = (ruleText) => {
-    if (selectedRules.includes(ruleText)) {
-      setSelectedRules(selectedRules.filter((r) => r !== ruleText));
-    } else {
-      setSelectedRules([...selectedRules, ruleText]);
-    }
-  };
-
-  // ==========================================
-  // STEP VALIDATIONS (No field can be skipped!)
-  // ==========================================
+  // Step 1 validation
   const validateStep1 = () => {
-    const errs = {};
-    if (!title.trim()) errs.title = 'Property Title is required.';
-    if (!sizeSqft || isNaN(Number(sizeSqft)) || Number(sizeSqft) < 20) {
-      errs.sizeSqft = 'Valid room size in sq ft is required (e.g. 450).';
+    const errors = {};
+    if (!propertyTitle.trim()) {
+      errors.propertyTitle = 'Property title is required (e.g. Mukherjee PG, Uttam Bhavan).';
     }
-    if (!floorNumber.trim()) errs.floorNumber = 'Floor information is required.';
-    if (!locality.trim()) errs.locality = 'Locality / Area is required.';
-    
-    // If exactAddress is empty, provide a default from locality/GPS or flag error
-    if (!exactAddress.trim()) {
-      if (liveLocation?.address) {
-        setExactAddress(`Near ${liveLocation.address}`);
-      } else if (locality.trim()) {
-        setExactAddress(`Main Road, ${locality.trim()}`);
-      } else {
-        errs.exactAddress = 'Exact building/house address is required.';
-      }
+    if (!locality.trim()) {
+      errors.locality = 'Locality/Area name is required.';
     }
-
-    if (!liveLocation || !liveLocation.lat) {
-      errs.liveLocation = 'Live GPS location is mandatory. Please click "Capture Live GPS Location".';
+    if (!city.trim()) {
+      errors.city = 'City is required.';
     }
-
-    setStepErrors(errs);
-    if (Object.keys(errs).length > 0) {
-      formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!propertyArea || Number(propertyArea) <= 0) {
+      errors.propertyArea = 'Please enter approximate property area in sq ft.';
     }
-    return Object.keys(errs).length === 0;
+    setStepErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
+  // Step 2 validation
   const validateStep2 = () => {
-    const errs = {};
-    if (!fullName.trim()) errs.fullName = 'Full legal name is required.';
-    
-    const cleanPhone = phone.replace(/\D/g, '');
-    if (cleanPhone.length !== 10) errs.phone = '10-digit primary mobile number is required.';
-
-    const cleanWhatsapp = whatsapp.replace(/\D/g, '');
-    if (cleanWhatsapp.length !== 10) errs.whatsapp = '10-digit WhatsApp number is required.';
-
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
-      errs.email = 'Valid email address is required.';
+    const errors = {};
+    if (!monthlyRent || Number(monthlyRent) <= 0) {
+      errors.monthlyRent = 'Monthly rent amount is required.';
     }
-
-    const cleanAlt = alternatePhone.replace(/\D/g, '');
-    if (cleanAlt.length !== 10) {
-      errs.alternatePhone = '10-digit alternate mobile number is required.';
+    if (depositOption === 'amount' && (!depositAmount || Number(depositAmount) < 0)) {
+      errors.depositAmount = 'Please enter security deposit amount or choose "No Deposit".';
     }
-
-    setStepErrors(errs);
-    if (Object.keys(errs).length > 0) {
-      formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    return Object.keys(errs).length === 0;
+    setStepErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
+  // Step 3 validation
   const validateStep3 = () => {
-    const errs = {};
-    const rentNum = Number(rent);
-    if (!rent || isNaN(rentNum) || rentNum <= 500) {
-      errs.rent = 'Monthly Rent amount is required (min ₹500).';
+    const errors = {};
+    if (!photoBedroom && !photoLiving && !photoBathroom && !photoKitchen && !photoOutside) {
+      errors.photos = 'Please upload at least 1 property photograph (Bedroom, Bathroom, etc.).';
     }
-
-    const depNum = Number(deposit);
-    if (!deposit || isNaN(depNum) || depNum < 0) {
-      errs.deposit = 'Security Deposit is required (enter 0 if none).';
+    if (!declAccurate || !declPermission || !declTerms || !declNoFraud) {
+      errors.declaration = 'All 4 declarations must be checked before submitting.';
     }
-
-    if (!maintenance.trim()) {
-      errs.maintenance = 'Maintenance charges are required (e.g. Included).';
-    }
-
-    if (selectedRules.length === 0 && !customRules.trim()) {
-      errs.rules = 'Please select at least one property rule.';
-    }
-
-    if (!photoAngle1) errs.photoAngle1 = 'Photo Angle 1 (Front/Entrance) is required.';
-    if (!photoAngle2) errs.photoAngle2 = 'Photo Angle 2 (Living/Bedroom) is required.';
-    if (!photoAngle3) errs.photoAngle3 = 'Photo Angle 3 (Balcony/Kitchen/Side) is required.';
-
-    if (!videoFile) {
-      errs.video = 'Room walkthrough video (max 20MB) is required.';
-    }
-
-    // Previous Month's Current/Electricity Bill of this home (User's specific requirement in Step 3!)
-    if (!electricityBill) {
-      errs.electricityBill = "Previous month's electricity/current bill of this home is mandatory for verification.";
-    }
-
-    setStepErrors(errs);
-    if (Object.keys(errs).length > 0) {
-      formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    return Object.keys(errs).length === 0;
+    setStepErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
+  // Move between steps
   const handleNext = () => {
     if (currentStep === 1) {
       if (validateStep1()) {
-        setStepErrors({});
         setCurrentStep(2);
         formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } else if (currentStep === 2) {
       if (validateStep2()) {
-        setStepErrors({});
         setCurrentStep(3);
-        formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    } else if (currentStep === 3) {
-      if (validateStep3()) {
-        setStepErrors({});
-        setCurrentStep(4);
         formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
   };
 
-  // ==========================================
-  // FINAL SUBMISSION (SENT TO ADMIN FOR REVIEW)
-  // ==========================================
-  const handleFinalSubmit = async (e) => {
-    e.preventDefault();
-    if (!declarationAccepted) {
-      setStepErrors({ declaration: 'You must check and confirm the legal declaration before submitting.' });
-      return;
+  const handleBack = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+      formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
+
+  // ==========================================
+  // FINAL SUBMISSION HANDLER
+  // ==========================================
+  const handleSubmit = async (e) => {
+    e?.preventDefault();
+    if (!validateStep3()) return;
 
     setIsSubmitting(true);
-    setStepErrors({});
 
-    const allCombinedRules = [...selectedRules];
-    if (customRules.trim()) allCombinedRules.push(customRules.trim());
+    const rentNum = Number(monthlyRent);
+    const depositNum = depositOption === 'none' ? 0 : Number(depositAmount || rentNum * 2);
 
-    // 1. Upload files to backend if reachable
-    let uploadedAngle1 = null;
-    let uploadedAngle2 = null;
-    let uploadedAngle3 = null;
-    let uploadedBill = null;
-    let uploadedVideo = null;
+    // Format full exact address
+    const fullAddress = [
+      houseFlatNo && `House/Room: ${houseFlatNo.trim()}`,
+      buildingName && buildingName.trim(),
+      streetRoad && streetRoad.trim(),
+      locality.trim(),
+      landmark && `Near ${landmark.trim()}`,
+      `${city.trim()}, ${state.trim()} - ${pincode.trim()}`
+    ].filter(Boolean).join(', ');
 
-    try {
-      const [u1, u2, u3, uBill, uVid] = await Promise.all([
-        photoAngle1?.file ? uploadSingleFile(photoAngle1.file) : null,
-        photoAngle2?.file ? uploadSingleFile(photoAngle2.file) : null,
-        photoAngle3?.file ? uploadSingleFile(photoAngle3.file) : null,
-        electricityBill ? uploadSingleFile(electricityBill) : null,
-        videoFile?.file ? uploadSingleFile(videoFile.file) : null,
-      ]);
-      uploadedAngle1 = u1;
-      uploadedAngle2 = u2;
-      uploadedAngle3 = u3;
-      uploadedBill = uBill;
-      uploadedVideo = uVid;
-    } catch (uploadErr) {
-      console.warn('Backend file upload fallback:', uploadErr);
+    // Compile Type-Specific Details
+    let typeConfigDetail = '';
+    let foodPlanDetail = 'Not Included';
+
+    if (propertyType === 'Room') {
+      typeConfigDetail = roomOccupancy;
+    } else if (propertyType === 'Flat') {
+      typeConfigDetail = flatConfig;
+    } else if (propertyType === 'PG') {
+      typeConfigDetail = `${pgType} • ${pgOccupancy}`;
+      foodPlanDetail = pgFoodPlan;
+    } else if (propertyType === 'Mess') {
+      typeConfigDetail = `${messType} • ${messOccupancy}`;
+      foodPlanDetail = messFoodPlan;
     }
 
-    // Prioritize self-contained compressed Base64 Data URLs so images & bills work everywhere (Vercel & Localhost)
-    const finalAngle1 = (photoAngle1?.preview && photoAngle1.preview.startsWith('data:')) 
-      ? photoAngle1.preview 
-      : (uploadedAngle1 || photoAngle1?.preview || photoAngle1?.url || DEFAULT_ANGLE_PLACEHOLDERS[0]);
-    
-    const finalAngle2 = (photoAngle2?.preview && photoAngle2.preview.startsWith('data:')) 
-      ? photoAngle2.preview 
-      : (uploadedAngle2 || photoAngle2?.preview || photoAngle2?.url || DEFAULT_ANGLE_PLACEHOLDERS[1]);
-    
-    const finalAngle3 = (photoAngle3?.preview && photoAngle3.preview.startsWith('data:')) 
-      ? photoAngle3.preview 
-      : (uploadedAngle3 || photoAngle3?.preview || photoAngle3?.url || DEFAULT_ANGLE_PLACEHOLDERS[2]);
-    
-    const finalBill = (billPreview && billPreview.startsWith('data:')) 
-      ? billPreview 
-      : (uploadedBill || billPreview || '/assets/images/electric-bill-sample.png');
-    
-    const finalVideo = uploadedVideo || videoFile?.preview || '/assets/video/property-video-1.mp4';
+    // Compile all 5 photos
+    const compiledPhotos = [
+      photoBedroom && { label: 'Bedroom', name: photoBedroom.name, url: photoBedroom.dataUrl, preview: photoBedroom.dataUrl },
+      photoBathroom && { label: 'Bathroom', name: photoBathroom.name, url: photoBathroom.dataUrl, preview: photoBathroom.dataUrl },
+      photoKitchen && { label: 'Kitchen', name: photoKitchen.name, url: photoKitchen.dataUrl, preview: photoKitchen.dataUrl },
+      photoLiving && { label: 'Balcony / Living Dining', name: photoLiving.name, url: photoLiving.dataUrl, preview: photoLiving.dataUrl },
+      photoOutside && { label: 'Outside of House', name: photoOutside.name, url: photoOutside.dataUrl, preview: photoOutside.dataUrl },
+    ].filter(Boolean);
 
-    const tempPropId = `prop-pending-${Date.now()}`;
-    const generatedCode = `${category === 'pg' ? 'PG' : category === 'flat' ? 'F' : 'R'}${Math.floor(100 + Math.random() * 900)}`;
+    // Fallback cover url
+    const coverUrl = compiledPhotos[0]?.url || 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90';
 
-    // Store video and bill into persistent browser IndexedDB
-    try {
-      if (videoFile?.file) {
-        await storeMediaBlob(`video_${tempPropId}`, videoFile.file);
-        await storeMediaBlob(`video_${generatedCode}`, videoFile.file);
-      }
-      if (electricityBill) {
-        await storeMediaBlob(`bill_${tempPropId}`, electricityBill);
-        await storeMediaBlob(`bill_${generatedCode}`, electricityBill);
-      }
-    } catch (idbErr) {
-      console.warn('IndexedDB storage note:', idbErr);
-    }
+    // Property Code Generator
+    const prefix = propertyType === 'Flat' ? 'F' : propertyType === 'PG' ? 'PG' : propertyType === 'Mess' ? 'M' : 'R';
+    const randomSuffix = Math.floor(10 + Math.random() * 90);
+    const generatedCode = `${prefix}${randomSuffix}`;
+    const generatedId = `prop-${Date.now()}`;
 
-    const pendingProperty = {
-      id: tempPropId,
+    // Payload conforming to backend and database specifications
+    const propertyPayload = {
+      id: generatedId,
       property_code: generatedCode,
-      title: title.trim(),
-      category: category === 'flat' ? 'FLAT' : category === 'pg' ? 'PG' : 'ROOM',
-      sub_type: subtype,
-      type: category === 'flat' ? 'Flat' : category === 'pg' ? 'PG' : 'Room',
-      subtype: subtype,
-      lister_type: listerType, // 'Owner' | 'Builder'
+      title: propertyTitle.trim(),
+      category: propertyType.toUpperCase(),
+      sub_type: typeConfigDetail,
+      property_type: propertyType,
+      gender_specification: genderSpec,
+      allowed_gender: genderSpec === 'Male/Boy' ? 'MALE' : genderSpec === 'Female/Girl' ? 'FEMALE' : 'ANY',
+      allowed_tenant_type: genderSpec === 'None (Family)' ? 'FAMILY' : 'ANY',
       furnishing_status: furnishing,
       furnishing: furnishing,
-      bathroom_type: bathroom,
-      bathroom: bathroom,
-      kitchen_type: kitchen,
-      kitchen: kitchen.includes('No') ? "Don't need" : 'Need',
-      
-      // Extended Property Overview
-      size_sqft: Number(sizeSqft) || 450,
-      roomSize: `${sizeSqft || 450} sq ft`,
-      floorNumber: floorNumber,
-      totalFloors: totalFloors,
-      floor: `${floorNumber} / ${totalFloors}`,
-      roof_floor_type: `${floorNumber} / ${totalFloors} · ${roofType}`,
-      roof: roofType,
-      environment: environment.trim() || 'Well-connected residential area with nearby shops, transport and daily essentials',
+      size_sqft: Number(propertyArea) || 120,
+      property_age: propertyAge,
+      floor: floorLevel,
+      roof_floor_type: roofType,
+      roof_type: roofType,
+      rules_and_regulations: rulesAndRegulations,
+      food_included: propertyType === 'PG' && pgFoodPlan.includes('Included'),
+      food_plan: foodPlanDetail,
 
-      // Rooms & Facilities
-      electric: electricityCharge,
-      electricity_bill_included: electricityCharge.toLowerCase().includes('included'),
-      water: waterSupply,
-      water_bill_included: waterSupply.toLowerCase().includes('free') || waterSupply.toLowerCase().includes('included'),
-      furniture: furnitureItems.length > 0 ? furnitureItems.map((m) => `${m}: Yes`).join(' · ') : 'Unfurnished',
-      room_materials: furnitureItems,
-      roommate: occupancy,
-      visitors: visitorsPolicy,
-      allow_parents_friends: !visitorsPolicy.toLowerCase().includes('no visitors'),
-
-      // Rent & Payment Terms
-      contract: contractDuration,
-      contract_months: parseInt(contractDuration.replace(/\D/g, '')) || 6,
-      rentDue: rentDue,
-      missedRent: missedRent,
-
-      // Location
-      locality: locality.trim(),
-      location: `${locality.trim()}, ${city.trim()}`,
+      // Address & Location
       city: city.trim(),
-      exact_address: exactAddress.trim() || `Near ${locality.trim()}`,
+      state: state.trim(),
+      pincode: pincode.trim(),
+      locality: locality.trim(),
+      landmark: landmark.trim(),
+      exact_address: fullAddress,
+      location: `${locality.trim()}, ${city.trim()}`,
       lat: liveLocation?.lat || 22.5726,
       lng: liveLocation?.lng || 88.3639,
-      live_location_verified: true,
-      gps_accuracy_meters: liveLocation?.accuracy || 15,
-      gps_timestamp: liveLocation?.timestamp,
+      live_location_verified: !!liveLocation,
+      gps_accuracy: liveLocation?.accuracy || 15,
 
-      // Contact & Owner Profile
-      owner_name: fullName.trim(),
-      owner_gender: ownerGender,
-      ownerGender: ownerGender,
-      owner_phone: phone.replace(/\D/g, ''),
-      phone: phone.replace(/\D/g, ''),
-      owner_whatsapp: whatsapp.replace(/\D/g, ''),
-      owner_email: email.trim().toLowerCase(),
-      alternate_phone: alternatePhone.replace(/\D/g, ''),
+      // Rental Details
+      rent_amount: rentNum,
+      price: rentNum,
+      monthly_rent: rentNum,
+      deposit_option: depositOption,
+      advance_amount: depositNum,
+      deposit: depositNum,
+      maintenance_option: maintenanceOption,
+      maintenance_amount: maintenanceOption === 'Extra' ? Number(extraMaintenanceAmount) || 0 : 0,
+      electricity_option: electricityOption,
+      electricity_rate: electricityOption === 'Excluded' ? `${electricityUnitRate} per unit` : 'Included',
+      water_charges: waterOption,
+      wifi_charges: wifiOption,
+      contract_months: Number(minimumStayMonths) || 0,
+      minimum_stay_months: Number(minimumStayMonths) || 0,
+      consideration_limit: dueGraceLimit,
 
-      // Pricing & Rules
-      rent_amount: Number(rent),
-      price: Number(rent),
-      advance_amount: Number(deposit),
-      deposit: Number(deposit),
-      maintenance_charges: maintenance,
-      rules_and_regulations: allCombinedRules.join('; '),
-      rules: allCombinedRules,
+      // Media & Documents
+      cover_url: coverUrl,
+      image: coverUrl,
+      images: compiledPhotos.map((p) => p.url),
+      image_urls: compiledPhotos.map((p) => p.url),
+      site_photos: compiledPhotos.map((p) => p.url),
+      photos: compiledPhotos,
+      video_name: videoFile?.name || null,
+      video_url: videoFile?.preview || null,
+      video_size_mb: videoFile?.sizeMB || null,
 
-      // Extended Terms & Landmarks Payload for Backend JSON
-      nearby_landmarks: {
-        size_sqft: Number(sizeSqft) || 450,
-        roomSize: `${sizeSqft || 450} sq ft`,
-        floor: `${floorNumber} / ${totalFloors}`,
-        roof: roofType,
-        environment: environment.trim(),
-        owner_gender: ownerGender,
-        ownerGender: ownerGender,
-        contract: contractDuration,
-        rentDue: rentDue,
-        missedRent: missedRent,
-        electric: electricityCharge,
-        water: waterSupply,
-        roommate: occupancy,
-        visitors: visitorsPolicy,
-        furniture: furnitureItems.length > 0 ? furnitureItems.map((m) => `${m}: Yes`).join(' · ') : 'Unfurnished',
-      },
+      ownership_doc_type: ownershipDocType,
+      ownership_doc_name: ownershipDoc?.name || null,
+      ownership_doc_url: ownershipDoc?.dataUrl || null,
 
-      // Media
-      cover_url: finalAngle1,
-      image: finalAngle1,
-      photos: [
-        { label: 'Angle 1 (Front/Entrance)', name: photoAngle1?.name || 'angle_1.jpg', url: finalAngle1, preview: finalAngle1, dataUrl: finalAngle1 },
-        { label: 'Angle 2 (Living/Bedroom)', name: photoAngle2?.name || 'angle_2.jpg', url: finalAngle2, preview: finalAngle2, dataUrl: finalAngle2 },
-        { label: 'Angle 3 (Balcony/Kitchen/Side)', name: photoAngle3?.name || 'angle_3.jpg', url: finalAngle3, preview: finalAngle3, dataUrl: finalAngle3 },
-      ],
-      video_name: videoFile?.name || 'Walkthrough_Tour.mp4',
-      video_size_mb: videoFile?.sizeMB || '20',
-      video_url: finalVideo,
-      video_preview: videoFile?.preview || finalVideo,
-      electricity_bill_uploaded: true,
-      electricity_bill_name: billFileName || 'Current_Bill.png',
-      electricity_bill_url: finalBill,
-      electricity_bill_preview: finalBill,
+      electricity_bill_name: electricityBill?.name || null,
+      electricity_bill_url: electricityBill?.dataUrl || null,
+
+      tax_receipt_name: taxReceipt?.name || null,
+      tax_receipt_url: taxReceipt?.dataUrl || null,
+
+      id_proof_type: idProofType,
+      id_proof_name: idProof?.name || null,
+      id_proof_url: idProof?.dataUrl || null,
 
       // Status
       verification_status: 'PENDING',
       verified: false,
-      is_verified: false,
       booking_status: 'UNBOOKED',
-      legal_declaration_accepted: true,
-      submitted_at: new Date().toISOString(),
+      lister_type: listerType,
       created_at: new Date().toISOString(),
+
+      // Owner details
+      owner_id: user?.id || 'owner-guest',
+      owner_name: user?.name || user?.full_name || 'Property Owner',
+      owner_phone: user?.phone || '',
+      owner_email: user?.email || '',
+
+      // Complete structured specs stored in nearby_landmarks JSON column for backend compatibility
+      nearby_landmarks: {
+        property_type: propertyType,
+        gender_spec: genderSpec,
+        type_details: typeConfigDetail,
+        food_plan: foodPlanDetail,
+        furnishing,
+        area_sqft: propertyArea,
+        age: propertyAge,
+        floor: floorLevel,
+        roof: roofType,
+        deposit_option: depositOption,
+        deposit_amount: depositNum,
+        maintenance: maintenanceOption,
+        electricity: electricityOption,
+        electricity_rate: electricityUnitRate,
+        water: waterOption,
+        wifi: wifiOption,
+        minimum_stay: minimumStayMonths,
+        grace_period: dueGraceLimit,
+        ownership_doc: ownershipDocType,
+        id_proof: idProofType,
+      }
     };
 
-    let createdResult = pendingProperty;
+    let result = propertyPayload;
+
     try {
-      // 1. Submit directly to backend API
-      const res = await api.post('/properties', pendingProperty);
+      const res = await api.post('/properties', propertyPayload);
       if (res.data?.property) {
-        createdResult = {
-          ...pendingProperty,
+        result = {
+          ...propertyPayload,
           ...res.data.property,
           id: res.data.property.id,
-          property_code: res.data.property.property_code || pendingProperty.property_code,
-          location: typeof res.data.property.location === 'string' && res.data.property.location
-            ? res.data.property.location
-            : pendingProperty.location,
-          photos: Array.isArray(res.data.property.photos)
-            ? res.data.property.photos
-            : pendingProperty.photos,
+          property_code: res.data.property.property_code || propertyPayload.property_code,
         };
-        // Also associate media with the newly created backend id
-        if (videoFile?.file) {
-          storeMediaBlob(`video_${res.data.property.id}`, videoFile.file);
-          if (res.data.property.property_code) {
-            storeMediaBlob(`video_${res.data.property.property_code}`, videoFile.file);
-          }
-        }
-        if (electricityBill) {
-          storeMediaBlob(`bill_${res.data.property.id}`, electricityBill);
-          if (res.data.property.property_code) {
-            storeMediaBlob(`bill_${res.data.property.property_code}`, electricityBill);
-          }
-        }
-      }
-      if (res.data?.token) {
-        localStorage.setItem('prent_token', res.data.token);
       }
       if (res.data?.user) {
         localStorage.setItem('prent_user', JSON.stringify(res.data.user));
         window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: res.data.user }));
         if (refreshUser) refreshUser();
-      } else {
-        // Optimistically upgrade user role in localStorage to TENANT+OWNER or TENANT+BUILDER
-        try {
-          const currentLocal = JSON.parse(localStorage.getItem('prent_user') || 'null');
-          if (currentLocal && currentLocal.role !== 'ADMIN') {
-            const newRole = listerType === 'Builder' ? 'TENANT+BUILDER' : 'TENANT+OWNER';
-            currentLocal.role = newRole;
-            localStorage.setItem('prent_user', JSON.stringify(currentLocal));
-            window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: currentLocal }));
-          }
-        } catch {}
       }
     } catch (err) {
-      console.warn('Backend API submission fallback to local queue:', err);
-      // Fallback: optimistically upgrade role
-      try {
-        const currentLocal = JSON.parse(localStorage.getItem('prent_user') || 'null');
-        if (currentLocal && currentLocal.role !== 'ADMIN') {
-          const newRole = listerType === 'Builder' ? 'TENANT+BUILDER' : 'TENANT+OWNER';
-          currentLocal.role = newRole;
-          localStorage.setItem('prent_user', JSON.stringify(currentLocal));
-          window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: currentLocal }));
-        }
-      } catch {}
+      console.warn('Backend API submission saved to local queue:', err);
     }
 
+    // Save to localStorage so Admin (/admin/properties) & Owner (/owner/my-listings) see it immediately
     try {
-      // 2. Add to Admin Pending Queue in localStorage
-      const existingPending = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');
-      const filteredPending = existingPending.filter((p) => p.id !== createdResult.id);
-      filteredPending.unshift(createdResult);
+      const pendingAdmin = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');
+      const filteredPending = pendingAdmin.filter((p) => p.id !== result.id);
+      filteredPending.unshift(result);
       localStorage.setItem('prent_pending_admin_properties', JSON.stringify(filteredPending));
 
-      // 3. Add to user's posted properties in localStorage
       const userPosted = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
-      const filteredUser = userPosted.filter((p) => p.id !== createdResult.id);
-      filteredUser.unshift(createdResult);
+      const filteredUser = userPosted.filter((p) => p.id !== result.id);
+      filteredUser.unshift(result);
       localStorage.setItem('prent_user_posted_properties', JSON.stringify(filteredUser));
 
-      // 4. Dispatch admin notification and status sync events across all open tabs
-      publishRealtime('NEW_PROPERTY', createdResult);
-      publishRealtime('PROPERTY_STATUS', { id: createdResult.id, status: 'PENDING', property: createdResult });
-      window.dispatchEvent(new CustomEvent('prent_new_pending_property', { detail: createdResult }));
-      window.dispatchEvent(new CustomEvent('prent_property_status_changed', { detail: { id: createdResult.id, status: 'PENDING' } }));
+      // Dispatch realtime events across all open tabs
+      publishRealtime('NEW_PROPERTY', result);
+      publishRealtime('PROPERTY_STATUS', { id: result.id, status: 'PENDING', property: result });
+      window.dispatchEvent(new CustomEvent('prent_new_pending_property', { detail: result }));
+      window.dispatchEvent(new CustomEvent('prent_property_status_changed', { detail: { id: result.id, status: 'PENDING' } }));
       window.dispatchEvent(new Event('prent_user_updated'));
       window.dispatchEvent(new Event('storage'));
     } catch {}
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setSubmitted(true);
-      if (onSuccess) onSuccess(createdResult);
-    }, 600);
+    setCreatedProperty(result);
+    setIsSubmitting(false);
+    setSubmitted(true);
+    if (onSuccess) onSuccess(result);
   };
 
   const handleResetAndClose = () => {
     setCurrentStep(1);
     setSubmitted(false);
+    setCreatedProperty(null);
     onClose();
   };
 
-  const activeErrorsList = Object.values(stepErrors).filter(Boolean);
-
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       onClick={handleResetAndClose}
     >
       <div
-        className="bg-[#fffaf0] border border-[#d8cba9] rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl relative my-6 text-[#17324D] animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col"
+        className="bg-[#fffaf0] border border-[#d8cba9] rounded-3xl max-w-3xl w-full p-5 sm:p-7 shadow-2xl relative my-6 text-[#17324D] animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -802,43 +621,83 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
         </button>
 
         {/* ==============================================================
-            SUCCESS SCREEN AFTER SUBMITTING TO ADMIN
+            SUCCESS SCREEN (ACCORDING TO SPECIFICATION)
             ============================================================== */}
         {submitted ? (
-          <div className="py-8 px-2 text-center space-y-4 my-auto">
-            <div className="w-20 h-20 mx-auto rounded-full bg-emerald-100 text-[#1f4d3f] flex items-center justify-center text-4xl shadow-md border-2 border-emerald-300 animate-in zoom-in-75">
-              <CheckCircle2 size={46} className="text-emerald-700" />
+          <div className="py-6 px-2 text-center space-y-4 my-auto">
+            <div className="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-[#1f4d3f] flex items-center justify-center text-3xl shadow-sm border border-emerald-300">
+              <CheckCircle2 size={40} className="text-emerald-700" />
             </div>
 
-            <div className="space-y-1.5">
-              <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black tracking-wider uppercase">
-                ⏳ Submitted for Admin Verification
+            <div className="space-y-1">
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black tracking-wide uppercase">
+                ⏳ Under Admin Verification
               </span>
               <h3 className="text-2xl font-black text-[#17324D]">
-                Listing Sent to Admin for Review!
+                🎉 Property Posted Successfully!
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                Thank you! Your property listing along with live GPS coordinates, 3-angle photographs, room video, and electricity bill has been submitted to PointKey Administration.
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+                Your listing for <strong>{propertyTitle || 'Property'}</strong> ({propertyType}) in {locality}, {city} has been submitted for verification.
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#f4ebe0] border border-[#e5dac4] max-w-md mx-auto text-left space-y-2 text-xs">
-              <div className="flex items-center gap-2 font-black text-[#17324D]">
-                <ShieldAlert size={16} className="text-[#FF9A1F]" />
-                <span>Zero-Brokerage Security Protocol:</span>
+            {/* Workflow Pipeline Explainer from Spec */}
+            <div className="p-4 rounded-2xl bg-[#f4ebe0] border border-[#e5dac4] max-w-lg mx-auto text-left space-y-2.5 text-xs">
+              <b className="text-[#0b2545] text-xs flex items-center gap-1.5">
+                <span>🔄</span> Verification &amp; Publishing Workflow:
+              </b>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px] text-center font-bold">
+                <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                  1. Submission Done
+                </div>
+                <div className="p-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-900">
+                  2. Admin Review (Pending Property)
+                </div>
+                <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+                  3. Verified (In My Listings)
+                </div>
+                <div className="p-2 rounded-xl bg-purple-50 border border-purple-200 text-purple-900">
+                  4. After Book (Booked Property)
+                </div>
               </div>
-              <p className="text-slate-600 leading-relaxed text-[11px]">
-                Once our administration team verifies your ownership details and electricity bill, your property will automatically be approved and become visible to all tenants in search results.
-              </p>
             </div>
 
-            <button
-              type="button"
-              onClick={handleResetAndClose}
-              className="px-8 py-3 rounded-xl bg-[#1f4d3f] hover:bg-[#15382e] text-white font-black text-xs sm:text-sm shadow-md transition cursor-pointer"
-            >
-              Done &amp; Return to Home
-            </button>
+            {/* Action Buttons: View Property / Edit Property / Done */}
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  handleResetAndClose();
+                  if (createdProperty?.id) {
+                    navigate(`/tenant/property/${createdProperty.id}`);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#0b2545] hover:bg-[#153858] text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Eye size={14} />
+                <span>View Property</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitted(false);
+                  setCurrentStep(1);
+                }}
+                className="px-5 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-[#17324D] hover:bg-[#f6efdf] font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Edit3 size={14} />
+                <span>Edit Property</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleResetAndClose}
+                className="px-5 py-2.5 rounded-xl bg-[#1f4d3f] hover:bg-[#16372c] text-white font-bold text-xs shadow-md transition cursor-pointer"
+              >
+                <span>Done</span>
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -849,1279 +708,1100 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                   NO BROKERS • ZERO BROKERAGE DIRECT LISTING
                 </span>
                 <span className="text-xs font-black text-[#FF9A1F]">
-                  Step {currentStep} of 4
+                  Step {currentStep} of 3
                 </span>
               </div>
 
               <h2 className="text-xl sm:text-2xl font-black text-[#17324D] mt-1">
-                Post Your Property Free
+                Post Your Property for Free in Just 3 Easy Steps!
               </h2>
-              <p className="text-xs text-slate-600">
-                Direct Owner &amp; Builder verified listings. All fields are mandatory to ensure security.
-              </p>
 
-              {/* 4-Step Progress Indicator Bar */}
-              <div className="grid grid-cols-4 gap-2 mt-3">
-                {[
-                  { num: 1, label: 'House & GPS' },
-                  { num: 2, label: 'Owner Details' },
-                  { num: 3, label: 'Media & Bill' },
-                  { num: 4, label: 'Declaration' },
-                ].map((s) => (
-                  <div key={s.num} className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-black">
-                      <span className={currentStep >= s.num ? 'text-[#1f4d3f]' : 'text-slate-400'}>
-                        {s.num}. {s.label}
-                      </span>
-                      {currentStep > s.num && <Check size={12} className="text-emerald-600 stroke-[3]" />}
-                    </div>
-                    <div className={`h-1.5 rounded-full transition-all ${
-                      currentStep > s.num
-                        ? 'bg-emerald-600'
-                        : currentStep === s.num
-                        ? 'bg-[#FF9A1F]'
-                        : 'bg-[#e5dac4]'
-                    }`} />
-                  </div>
-                ))}
+              {/* Step Navigation Tabs */}
+              <div className="grid grid-cols-3 gap-2 mt-3 text-xs font-black text-center">
+                <div
+                  className={`py-2 px-1 rounded-xl transition border ${
+                    currentStep === 1
+                      ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                      : currentStep > 1
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-white/60 text-slate-500 border-slate-200'
+                  }`}
+                >
+                  <span>1. Location &amp; Property</span>
+                </div>
+                <div
+                  className={`py-2 px-1 rounded-xl transition border ${
+                    currentStep === 2
+                      ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                      : currentStep > 2
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-white/60 text-slate-500 border-slate-200'
+                  }`}
+                >
+                  <span>2. Rental Details</span>
+                </div>
+                <div
+                  className={`py-2 px-1 rounded-xl transition border ${
+                    currentStep === 3
+                      ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                      : 'bg-white/60 text-slate-500 border-slate-200'
+                  }`}
+                >
+                  <span>3. Photos &amp; Documents</span>
+                </div>
               </div>
             </div>
 
             {/* Scrollable Form Body */}
-            <div ref={formContainerRef} className="overflow-y-auto pr-1 flex-1 space-y-3.5 scroll-smooth">
-
+            <div ref={formContainerRef} className="flex-1 overflow-y-auto pr-1 py-1 space-y-5">
               {/* ==============================================================
-                  STEP 1: HOUSE DETAILS & LIVE LOCATION (MANDATORY GPS)
+                  STEP 1: LOCATION & PROPERTY DETAILS
                   ============================================================== */}
               {currentStep === 1 && (
-                <div className="space-y-3 animate-in fade-in duration-150">
-                  {/* 1. Lister Type: Owner vs Builder */}
+                <div className="space-y-4">
+                  {/* 1. Property Type (Room, PG, Flat, Mess) */}
                   <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1">
-                      1. I am listing as: <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      1. Property Type <span className="text-rose-500">*</span>
                     </label>
-                    <div className="grid grid-cols-2 gap-2 bg-[#f4ebe0] p-1.5 rounded-2xl border border-[#e5dac4]">
-                      <button
-                        type="button"
-                        onClick={() => setListerType('Owner')}
-                        className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer ${
-                          listerType === 'Owner'
-                            ? 'bg-[#1f4d3f] text-white shadow-sm'
-                            : 'text-[#17324D] hover:bg-white/50'
-                        }`}
-                      >
-                        <Home size={15} />
-                        <span>Property Owner</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setListerType('Builder')}
-                        className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer ${
-                          listerType === 'Builder'
-                            ? 'bg-[#1f4d3f] text-white shadow-sm'
-                            : 'text-[#17324D] hover:bg-white/50'
-                        }`}
-                      >
-                        <Building size={15} />
-                        <span>Builder / Developer</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 2. Category & Subtype */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        2. Property Category: <span className="text-rose-600">*</span>
-                      </label>
-                      <select
-                        value={category}
-                        onChange={(e) => setCategory(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      >
-                        <option value="flat">Full Flat / Apartment</option>
-                        <option value="pg">PG / Hostel Bed &amp; Meals</option>
-                        <option value="room">Single / Shared Independent Room</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        3. Configuration / Type: <span className="text-rose-600">*</span>
-                      </label>
-                      <select
-                        value={subtype}
-                        onChange={(e) => setSubtype(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      >
-                        {category === 'flat' && (
-                          <>
-                            <option value="1 BHK">1 BHK Flat</option>
-                            <option value="2 BHK">2 BHK Flat</option>
-                            <option value="3 BHK">3 BHK Flat</option>
-                            <option value="4 BHK">4 BHK Luxury Apartment</option>
-                            <option value="Independent House">Independent House / Villa</option>
-                          </>
-                        )}
-                        {category === 'pg' && (
-                          <>
-                            <option value="Single Sharing Bed">Single Sharing Private Bed</option>
-                            <option value="Double Sharing Bed">Double Sharing Bed</option>
-                            <option value="Triple Sharing Bed">Triple Sharing Bed</option>
-                            <option value="Four Sharing Bed">Four Sharing Budget Bed</option>
-                          </>
-                        )}
-                        {category === 'room' && (
-                          <>
-                            <option value="Single Private Room">Single Private Room</option>
-                            <option value="Double Shared Room">Double Shared Room</option>
-                            <option value="1 RK Studio">1 RK Studio Unit</option>
-                          </>
-                        )}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* 4. Property Title */}
-                  <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1">
-                      4. Property Title: <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={title}
-                      onChange={(e) => {
-                        setTitle(e.target.value);
-                        setStepErrors((prev) => ({ ...prev, title: '' }));
-                      }}
-                      placeholder="e.g. Spacious 2 BHK Luxury Flat near Sector V Metro"
-                      className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] placeholder-slate-400 outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                    />
-                    {stepErrors.title && <p className="text-[11px] text-rose-600 font-bold mt-1">{stepErrors.title}</p>}
-                  </div>
-
-                  {/* 5. Furnishing, Bathroom & Kitchen */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        5. Furnishing: <span className="text-rose-600">*</span>
-                      </label>
-                      <select
-                        value={furnishing}
-                        onChange={(e) => setFurnishing(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                      >
-                        <option value="Fully-furnished">Fully-furnished</option>
-                        <option value="Semi-furnished">Semi-furnished</option>
-                        <option value="Unfurnished">Unfurnished</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        6. Bathroom: <span className="text-rose-600">*</span>
-                      </label>
-                      <select
-                        value={bathroom}
-                        onChange={(e) => setBathroom(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                      >
-                        <option value="Private">Private / Attached</option>
-                        <option value="Common">Common / Shared</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        7. Kitchen: <span className="text-rose-600">*</span>
-                      </label>
-                      <select
-                        value={kitchen}
-                        onChange={(e) => setKitchen(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                      >
-                        <option value="Private Modular">Private Modular</option>
-                        <option value="Shared Kitchen">Shared Kitchen</option>
-                        <option value="No Kitchen">No Kitchen</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* 8. Room Size, Floor Details & Roof Type */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        8. Room Size (sq ft): <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        min="50"
-                        value={sizeSqft}
-                        onChange={(e) => {
-                          setSizeSqft(e.target.value);
-                          setStepErrors((prev) => ({ ...prev, sizeSqft: '' }));
-                        }}
-                        placeholder="e.g. 450"
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      />
-                      {stepErrors.sizeSqft && <p className="text-[10px] text-rose-600 font-bold mt-0.5">{stepErrors.sizeSqft}</p>}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        9. Floor: <span className="text-rose-600">*</span>
-                      </label>
-                      <select
-                        value={floorNumber}
-                        onChange={(e) => setFloorNumber(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                      >
-                        <option value="Ground floor">Ground floor</option>
-                        <option value="1st floor">1st floor</option>
-                        <option value="2nd floor">2nd floor</option>
-                        <option value="3rd floor">3rd floor</option>
-                        <option value="4th floor">4th floor</option>
-                        <option value="5th floor">5th floor</option>
-                        <option value="Top floor">Top floor</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        10. Roof Type: <span className="text-rose-600">*</span>
-                      </label>
-                      <select
-                        value={roofType}
-                        onChange={(e) => setRoofType(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                      >
-                        <option value="RCC roof">RCC Concrete Roof</option>
-                        <option value="Open Terrace">Open Terrace Access</option>
-                        <option value="Tiled Roof">Tiled / Slanted Roof</option>
-                        <option value="Tin Shed / Asbestos">Tin Shed / Semi-Pucca</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* 11. Total Building Floors & Environment */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        Total Building Floors:
-                      </label>
-                      <select
-                        value={totalFloors}
-                        onChange={(e) => setTotalFloors(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                      >
-                        <option value="2 floors">G+1 (2 floors total)</option>
-                        <option value="3 floors">G+2 (3 floors total)</option>
-                        <option value="4 floors">G+3 (4 floors total)</option>
-                        <option value="5 floors">G+4 (5 floors total)</option>
-                        <option value="8 floors">G+7 (8 floors total)</option>
-                        <option value="10+ floors">High-Rise (10+ floors)</option>
-                      </select>
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        11. Neighborhood Environment: <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={environment}
-                        onChange={(e) => setEnvironment(e.target.value)}
-                        placeholder="e.g. Well-connected residential area with nearby shops, transport and daily essentials"
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* 12. Live GPS Location (MANDATORY REQUIREMENT) */}
-                  <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50 to-[#f4ebe0] border-2 border-emerald-300 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 font-black text-xs text-[#1f4d3f]">
-                        <Navigation size={15} className="text-emerald-700 animate-pulse" />
-                        <span>12. Live Property Location (GPS Coordinates) <span className="text-rose-600">*</span></span>
-                      </div>
-                      {liveLocation ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center gap-1 border border-emerald-300">
-                          <Check size={11} /> GPS Captured
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">
-                          Required
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Location Action Card */}
-                    <div 
-                      onClick={fetchLiveLocation}
-                      className={`p-2.5 rounded-xl border-2 transition cursor-pointer flex flex-col sm:flex-row items-center justify-between gap-2.5 ${
-                        liveLocation
-                          ? 'bg-white border-emerald-500 shadow-xs'
-                          : 'bg-white border-dashed border-[#FF9A1F] hover:bg-amber-50/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          liveLocation ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-[#FF9A1F]'
-                        }`}>
-                          <MapPin size={20} />
-                        </div>
-                        <div className="min-w-0">
-                          {isFetchingLocation ? (
-                            <p className="text-xs font-bold text-slate-700 animate-pulse">
-                              📡 Fetching GPS coordinates...
-                            </p>
-                          ) : liveLocation ? (
-                            <div>
-                              <p className="text-xs font-black text-emerald-900 flex items-center gap-1.5 truncate">
-                                <span>Lat: {liveLocation.lat}° N, Lng: {liveLocation.lng}° E</span>
-                                <span className="text-[10px] text-slate-500 font-semibold">(±{liveLocation.accuracy}m)</span>
-                              </p>
-                              <p className="text-[11px] text-slate-600 truncate">
-                                Area: {liveLocation.address} · {liveLocation.timestamp}
-                              </p>
-                            </div>
-                          ) : (
-                            <div>
-                              <p className="text-xs font-black text-[#17324D]">
-                                Click to Capture Live GPS Location Now
-                              </p>
-                              <p className="text-[10px] text-slate-500">
-                                Make sure device location / GPS is turned ON in browser.
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          fetchLiveLocation();
-                        }}
-                        disabled={isFetchingLocation}
-                        className="px-3 py-1.5 rounded-lg bg-[#1f4d3f] hover:bg-[#15382e] text-white text-[11px] font-black shrink-0 transition"
-                      >
-                        {isFetchingLocation ? 'Fetching...' : liveLocation ? 'Re-fetch GPS' : 'Enable & Fetch'}
-                      </button>
-                    </div>
-
-                    {locationError && (
-                      <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-start gap-1.5">
-                        <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-                        <div>
-                          <span>{locationError}</span>
-                          <button
-                            type="button"
-                            onClick={fetchLiveLocation}
-                            className="block mt-0.5 underline hover:text-rose-900 cursor-pointer text-[10px]"
-                          >
-                            Click to re-try location access
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                    {stepErrors.liveLocation && (
-                      <p className="text-[11px] text-rose-600 font-bold">{stepErrors.liveLocation}</p>
-                    )}
-                  </div>
-
-                  {/* 13. Locality & 14. Exact Address */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        13. Locality / Area: <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={locality}
-                        onChange={(e) => {
-                          setLocality(e.target.value);
-                          setStepErrors((prev) => ({ ...prev, locality: '' }));
-                        }}
-                        placeholder="e.g. Rajpur Sonarpur, Salt Lake, New Town"
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      />
-                      {stepErrors.locality && <p className="text-[10px] text-rose-600 font-bold mt-0.5">{stepErrors.locality}</p>}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        14. Exact Building / House Address: <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={exactAddress}
-                        onChange={(e) => {
-                          setExactAddress(e.target.value);
-                          setStepErrors((prev) => ({ ...prev, exactAddress: '' }));
-                        }}
-                        placeholder="e.g. Flat 3B, Green View Apts, Station Road"
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      />
-                      {stepErrors.exactAddress && <p className="text-[10px] text-rose-600 font-bold mt-0.5">{stepErrors.exactAddress}</p>}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ==============================================================
-                  STEP 2: OWNER OR BUILDER FULL CONTACT DETAILS
-                  ============================================================== */}
-              {currentStep === 2 && (
-                <div className="space-y-3.5 animate-in fade-in duration-150">
-                  <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-semibold leading-relaxed">
-                    ℹ️ <strong>Contact Integrity:</strong> All contact information is securely stored. Tenants will only be able to view these contact channels after admin approval.
-                  </div>
-
-                  {/* 1. Full Legal Name */}
-                  <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1">
-                      1. {listerType === 'Builder' ? 'Builder / Company Representative Full Name' : 'Owner Full Legal Name'}: <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => {
-                        setFullName(e.target.value);
-                        setStepErrors((prev) => ({ ...prev, fullName: '' }));
-                      }}
-                      placeholder="e.g. Soumyadeep Bera"
-                      className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                    />
-                    {stepErrors.fullName && <p className="text-[11px] text-rose-600 font-bold mt-1">{stepErrors.fullName}</p>}
-                  </div>
-
-                  {/* 2. Owner Gender (From Reference Video Section 7) */}
-                  <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1">
-                      2. Owner Gender: <span className="text-rose-600">*</span>
-                    </label>
-                    <div className="grid grid-cols-3 gap-2 bg-[#f4ebe0] p-1.5 rounded-2xl border border-[#e5dac4]">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
-                        { label: 'Male', icon: '👨' },
-                        { label: 'Female', icon: '👩' },
-                        { label: 'Other', icon: '👤' },
-                      ].map((g) => (
+                        { key: 'Room', label: 'Room', desc: 'Single / Shared Room', icon: '🚪' },
+                        { key: 'PG', label: 'PG', desc: 'Paying Guest & Food', icon: '🛏️' },
+                        { key: 'Flat', label: 'Flat', desc: '1-5 BHK Apartment', icon: '🏢' },
+                        { key: 'Mess', label: 'Mess', desc: 'Student / Worker Mess', icon: '🍲' },
+                      ].map((item) => (
                         <button
-                          key={g.label}
+                          key={item.key}
                           type="button"
-                          onClick={() => setOwnerGender(g.label)}
-                          className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                            ownerGender === g.label
-                              ? 'bg-[#1f4d3f] text-white shadow-sm'
-                              : 'text-[#17324D] hover:bg-white/50'
+                          onClick={() => setPropertyType(item.key)}
+                          className={`p-3 rounded-2xl border-2 text-left transition cursor-pointer flex flex-col justify-between ${
+                            propertyType === item.key
+                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-md'
+                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:border-[#1f4d3f]'
                           }`}
                         >
-                          <span>{g.icon}</span>
-                          <span>{g.label}</span>
+                          <span className="text-2xl">{item.icon}</span>
+                          <div className="mt-2">
+                            <b className="text-sm block">{item.label}</b>
+                            <span className="text-[10px] opacity-80 block">{item.desc}</span>
+                          </div>
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  {/* 3. Primary Mobile Number */}
+                  {/* 2. Gender Specification */}
                   <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1">
-                      3. Primary Contact Phone Number (+91): <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      2. Gender Specification <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative flex items-center">
-                      <div className="absolute left-3.5 flex items-center gap-1 text-slate-500 font-bold text-xs pointer-events-none">
-                        <Phone size={14} className="text-slate-400" />
-                        <span>+91</span>
-                      </div>
-                      <input
-                        type="tel"
-                        maxLength={10}
-                        value={phone}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, '').slice(0, 10);
-                          setPhone(val);
-                          setStepErrors((prev) => ({ ...prev, phone: '' }));
-                        }}
-                        placeholder="10-digit mobile number"
-                        className="w-full pl-16 pr-3.5 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] tracking-wide outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      />
+                    <div className="grid grid-cols-3 gap-2">
+                      {['Male/Boy', 'Female/Girl', 'None (Family)'].map((gender) => (
+                        <button
+                          key={gender}
+                          type="button"
+                          onClick={() => setGenderSpec(gender)}
+                          className={`py-2 px-3 rounded-xl border text-xs font-bold text-center transition cursor-pointer ${
+                            genderSpec === gender
+                              ? 'bg-[#FF9A1F] text-white border-[#FF9A1F] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
+                          }`}
+                        >
+                          {gender === 'Male/Boy' ? '👦 Male / Boy' : gender === 'Female/Girl' ? '👧 Female / Girl' : '👨‍👩‍👧 None (Family)'}
+                        </button>
+                      ))}
                     </div>
-                    {stepErrors.phone && <p className="text-[11px] text-rose-600 font-bold mt-1">{stepErrors.phone}</p>}
                   </div>
 
-                  {/* 4. WhatsApp Number */}
+                  {/* 3. Property Title */}
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-black text-[#17324D]">
-                        4. WhatsApp Number (+91): <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-black text-[#17324D] mb-1">
+                      3. Property Title <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={propertyTitle}
+                      onChange={(e) => setPropertyTitle(e.target.value)}
+                      placeholder="e.g. Mukherjee PG / Uttam Bhavan / MyKuthi etc."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1f4d3f]"
+                    />
+                    {stepErrors.propertyTitle && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.propertyTitle}</p>
+                    )}
+                  </div>
+
+                  {/* ==============================================================
+                      TYPE-SPECIFIC CONDITIONAL FIELDS (SPECIFICATION COMPLIANT)
+                      ============================================================== */}
+                  <div className="p-3.5 rounded-2xl bg-[#f4ebe0] border border-[#d8cba9] space-y-3">
+                    <div className="flex items-center justify-between border-b border-[#e5dac4] pb-2">
+                      <b className="text-xs text-[#0b2545] flex items-center gap-1.5">
+                        <span>⚙️</span> Specific Details for: <span className="text-[#FF9A1F] font-black">{propertyType}</span>
+                      </b>
+                      <span className="text-[10px] bg-white px-2 py-0.5 rounded-full text-slate-600 font-bold border border-[#e5dac4]">
+                        Conditional Requirements
+                      </span>
+                    </div>
+
+                    {/* === ROOM SPECIFIC === */}
+                    {propertyType === 'Room' && (
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            Room Occupancy &amp; Facilities <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={roomOccupancy}
+                            onChange={(e) => setRoomOccupancy(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          >
+                            <option value="Single Room + Attached Bathroom + Private Kitchen">Single Room + Attached Bathroom + Private Kitchen</option>
+                            <option value="Single Room + Shared Bathroom + Shared Kitchen">Single Room + Shared Bathroom + Shared Kitchen</option>
+                            <option value="Double Sharing + Shared Bathroom + Shared Kitchen">Double Sharing + Shared Bathroom + Shared Kitchen</option>
+                            <option value="Triple Sharing + Shared Bathroom + Shared Kitchen">Triple Sharing + Shared Bathroom + Shared Kitchen</option>
+                            <option value="(4+) Sharing + Shared Bathroom + Shared Kitchen">(4+) Sharing + Shared Bathroom + Shared Kitchen</option>
+                            <option value="Family Rooms + Private Bathroom + Private Kitchen">Family Rooms + Private Bathroom + Private Kitchen</option>
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* === FLAT SPECIFIC === */}
+                    {propertyType === 'Flat' && (
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            FLAT Configuration <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="grid grid-cols-5 gap-1.5">
+                            {['1 BHK', '2 BHK', '3 BHK', '4 BHK', '5 BHK'].map((bhk) => (
+                              <button
+                                key={bhk}
+                                type="button"
+                                onClick={() => setFlatConfig(bhk)}
+                                className={`py-2 px-1 text-xs font-bold rounded-xl border text-center transition cursor-pointer ${
+                                  flatConfig === bhk
+                                    ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                                    : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
+                                }`}
+                              >
+                                {bhk}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* === PG SPECIFIC === */}
+                    {propertyType === 'PG' && (
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            PG Type <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={pgType}
+                            onChange={(e) => setPgType(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          >
+                            <option value="Students & Working Bachelors PG">Students &amp; Working Bachelors PG</option>
+                            <option value="Students PG">Students PG</option>
+                            <option value="Working Bachelors PG">Working Bachelors PG</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            PG Occupancy <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={pgOccupancy}
+                            onChange={(e) => setPgOccupancy(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          >
+                            <option value="Single Room + Attached Bathroom">Single Room + Attached Bathroom</option>
+                            <option value="Single Room + Shared Bathroom">Single Room + Shared Bathroom</option>
+                            <option value="Double Sharing + Shared Bathroom">Double Sharing + Shared Bathroom</option>
+                            <option value="Triple Sharing + Shared Bathroom">Triple Sharing + Shared Bathroom</option>
+                            <option value="(4+) Sharing + Shared Bathroom">(4+) Sharing + Shared Bathroom</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            Food Plan (Include in Rent Amount) <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={pgFoodPlan}
+                            onChange={(e) => setPgFoodPlan(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          >
+                            <option value="Breakfast + Lunch + Snacks + Dinner Included">Breakfast + Lunch + Snacks + Dinner Included</option>
+                            <option value="Breakfast + Lunch + Dinner Included">Breakfast + Lunch + Dinner Included</option>
+                            <option value="Lunch + Dinner Included">Lunch + Dinner Included</option>
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* === MESS SPECIFIC === */}
+                    {propertyType === 'Mess' && (
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            Mess Type <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={messType}
+                            onChange={(e) => setMessType(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          >
+                            <option value="Students & Working Bachelors Mess">Students &amp; Working Bachelors Mess</option>
+                            <option value="Students Mess">Students Mess</option>
+                            <option value="Working Bachelors Mess">Working Bachelors Mess</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            Mess Occupancy <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={messOccupancy}
+                            onChange={(e) => setMessOccupancy(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          >
+                            <option value="Single Room + Attached Bathroom">Single Room + Attached Bathroom</option>
+                            <option value="Single Room + Shared Bathroom">Single Room + Shared Bathroom</option>
+                            <option value="Double Sharing + Shared Bathroom">Double Sharing + Shared Bathroom</option>
+                            <option value="Triple Sharing + Shared Bathroom">Triple Sharing + Shared Bathroom</option>
+                            <option value="(4+) Sharing + Shared Bathroom">(4+) Sharing + Shared Bathroom</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            Food Plan (Exclude in Rent Amount) <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={messFoodPlan}
+                            onChange={(e) => setMessFoodPlan(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          >
+                            <option value="Breakfast + Lunch + Snacks + Dinner Excluded">Breakfast + Lunch + Snacks + Dinner Excluded (Available on demand)</option>
+                            <option value="Breakfast + Lunch + Dinner Excluded">Breakfast + Lunch + Dinner Excluded</option>
+                            <option value="Lunch + Dinner Excluded">Lunch + Dinner Excluded</option>
+                            <option value="Cook & Kitchen Facility Available">Cook &amp; Kitchen Facility Available</option>
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Furnishing Selection (Applies to all) */}
+                    <div>
+                      <label className="block text-xs font-bold text-[#17324D] mb-1">
+                        Furnishing Status <span className="text-rose-500">*</span>
                       </label>
-                      <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer font-bold">
+                      <div className="grid grid-cols-3 gap-2">
+                        {['Unfurnished', 'Semi-furnished', 'Fully furnished'].map((fur) => (
+                          <button
+                            key={fur}
+                            type="button"
+                            onClick={() => setFurnishing(fur)}
+                            className={`py-1.5 px-2 rounded-xl border text-xs font-bold text-center transition cursor-pointer ${
+                              furnishing === fur
+                                ? 'bg-[#0b2545] text-white border-[#0b2545] shadow-xs'
+                                : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
+                            }`}
+                          >
+                            {fur}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4. Location (Automatic via Live GPS) */}
+                  <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                        <MapPin size={15} className="text-emerald-700" />
+                        <span>4. Live GPS Property Location (Google Maps Pin) *</span>
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={fetchLiveLocation}
+                        disabled={isFetchingLocation}
+                        className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1 shadow-xs"
+                      >
+                        <Navigation size={12} className={isFetchingLocation ? 'animate-spin' : ''} />
+                        <span>{isFetchingLocation ? 'Fetching...' : liveLocation ? 'Re-fetch GPS' : 'Fetch GPS Pin'}</span>
+                      </button>
+                    </div>
+
+                    {liveLocation ? (
+                      <div className="p-2.5 rounded-xl bg-white border border-emerald-200 text-xs text-emerald-950 font-semibold space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                          <span>Lat: {liveLocation.lat}°, Lng: {liveLocation.lng}° (±{liveLocation.accuracy}m)</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">{liveLocation.address}</p>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-600">
+                        {locationError || 'Click "Fetch GPS Pin" to automatically capture exact Google Maps coordinates.'}
+                      </p>
+                    )}
+
+                    {/* Auto-filled Location Fields */}
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-600 block">City *</span>
                         <input
-                          type="checkbox"
-                          checked={isWhatsappSame}
-                          onChange={(e) => setIsWhatsappSame(e.target.checked)}
-                          className="rounded text-[#1f4d3f] focus:ring-0"
+                          type="text"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
                         />
-                        <span>Same as primary mobile</span>
-                      </label>
-                    </div>
-                    <div className="relative flex items-center">
-                      <div className="absolute left-3.5 flex items-center gap-1 text-slate-500 font-bold text-xs pointer-events-none">
-                        <span className="text-emerald-600 font-black text-sm">💬</span>
-                        <span>+91</span>
                       </div>
-                      <input
-                        type="tel"
-                        maxLength={10}
-                        disabled={isWhatsappSame}
-                        value={whatsapp}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, '').slice(0, 10);
-                          setWhatsapp(val);
-                          setStepErrors((prev) => ({ ...prev, whatsapp: '' }));
-                        }}
-                        placeholder="10-digit WhatsApp number"
-                        className="w-full pl-16 pr-3.5 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] tracking-wide outline-none focus:ring-2 focus:ring-[#FF9A1F] disabled:bg-slate-100"
-                      />
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-600 block">State *</span>
+                        <input
+                          type="text"
+                          value={state}
+                          onChange={(e) => setState(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-600 block">Pincode *</span>
+                        <input
+                          type="text"
+                          value={pincode}
+                          onChange={(e) => setPincode(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
+                        />
+                      </div>
                     </div>
-                    {stepErrors.whatsapp && <p className="text-[11px] text-rose-600 font-bold mt-1">{stepErrors.whatsapp}</p>}
                   </div>
 
-                  {/* 5. Email Address */}
+                  {/* 5. Address (Manually Enter) */}
                   <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1">
-                      5. Official Email Address: <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      5. Detailed Address (Manually Enter) <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative">
-                      <Mail className="absolute left-3.5 top-3 text-slate-400" size={16} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                       <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                          setStepErrors((prev) => ({ ...prev, email: '' }));
-                        }}
-                        placeholder="e.g. owner@example.com"
-                        className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
+                        type="text"
+                        value={houseFlatNo}
+                        onChange={(e) => setHouseFlatNo(e.target.value)}
+                        placeholder="House / Flat / Room No."
+                        className="px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={buildingName}
+                        onChange={(e) => setBuildingName(e.target.value)}
+                        placeholder="Building / Apartment Name"
+                        className="px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={streetRoad}
+                        onChange={(e) => setStreetRoad(e.target.value)}
+                        placeholder="Street / Road / Lane"
+                        className="px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={locality}
+                        onChange={(e) => setLocality(e.target.value)}
+                        placeholder="Locality / Area Name *"
+                        className="px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={landmark}
+                        onChange={(e) => setLandmark(e.target.value)}
+                        placeholder="Nearby Landmark (e.g. Near Metro / Market)"
+                        className="sm:col-span-2 px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
                       />
                     </div>
-                    {stepErrors.email && <p className="text-[11px] text-rose-600 font-bold mt-1">{stepErrors.email}</p>}
                   </div>
 
-                  {/* 6. Alternate Mobile Number (MANDATORY REQUIREMENT) */}
+                  {/* 6. Property Area */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1">
-                      6. Alternate Mobile Number (+91): <span className="text-rose-600">*</span>
+                      6. Property Area (in sq ft) <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative flex items-center">
-                      <div className="absolute left-3.5 flex items-center gap-1 text-slate-500 font-bold text-xs pointer-events-none">
-                        <Phone size={14} className="text-slate-400" />
-                        <span>+91</span>
-                      </div>
+                    <div className="flex items-center gap-2">
                       <input
-                        type="tel"
-                        maxLength={10}
-                        value={alternatePhone}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, '').slice(0, 10);
-                          setAlternatePhone(val);
-                          setStepErrors((prev) => ({ ...prev, alternatePhone: '' }));
-                        }}
-                        placeholder="10-digit secondary contact number"
-                        className="w-full pl-16 pr-3.5 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] tracking-wide outline-none focus:ring-2 focus:ring-[#FF9A1F]"
+                        type="number"
+                        value={propertyArea}
+                        onChange={(e) => setPropertyArea(e.target.value)}
+                        placeholder="e.g. 120"
+                        className="w-40 px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
                       />
+                      <span className="text-xs font-bold text-slate-500">sq ft</span>
                     </div>
-                    <p className="text-[10px] text-slate-500 mt-1">Used if primary number is busy or unreachable during tenant visits.</p>
-                    {stepErrors.alternatePhone && <p className="text-[11px] text-rose-600 font-bold mt-1">{stepErrors.alternatePhone}</p>}
+                    <span className="text-[11px] text-slate-500 mt-1 block">
+                      Example: 120 sq ft (Length 10 Feet and Width 12 Feet)
+                    </span>
+                  </div>
+
+                  {/* 7. Property Age */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      7. Property Age <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {['New Construction', '0–5 years', '5–10 years', '10–20 years', '20+ years'].map((age) => (
+                        <button
+                          key={age}
+                          type="button"
+                          onClick={() => setPropertyAge(age)}
+                          className={`py-1.5 px-3 rounded-xl border font-bold transition cursor-pointer ${
+                            propertyAge === age
+                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
+                          }`}
+                        >
+                          {age}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 8. Floor */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      8. Floor <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {['Ground Floor', '1st', '2nd', '3rd', '4+'].map((flr) => (
+                        <button
+                          key={flr}
+                          type="button"
+                          onClick={() => setFloorLevel(flr)}
+                          className={`py-1.5 px-3.5 rounded-xl border font-bold transition cursor-pointer ${
+                            floorLevel === flr
+                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
+                          }`}
+                        >
+                          {flr}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 9. Roof Types */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      9. Roof Types <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      {['RCC / Concrete Roof', 'Asbestos Roof', 'Tin / Corrugated Sheet', 'Tile Roof'].map((roof) => (
+                        <button
+                          key={roof}
+                          type="button"
+                          onClick={() => setRoofType(roof)}
+                          className={`py-2 px-2 rounded-xl border font-bold text-center transition cursor-pointer ${
+                            roofType === roof
+                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
+                          }`}
+                        >
+                          {roof}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 10. Rules & Regulations */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1">
+                      10. Rules &amp; Regulations
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={rulesAndRegulations}
+                      onChange={(e) => setRulesAndRegulations(e.target.value)}
+                      placeholder="1. Not allowed alcohol&#10;2. Not allowed Pets&#10;3. Visitors only till 9:30 PM"
+                      className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1f4d3f]"
+                    />
+                    <span className="text-[11px] text-slate-500">
+                      Manually enter house rules line-by-line (e.g. 1. Not allowed alcohol, 2. No pets).
+                    </span>
                   </div>
                 </div>
               )}
 
               {/* ==============================================================
-                  STEP 3: PRICING, RULES & MEDIA (3 PHOTOS + 20MB VIDEO + CURRENT BILL)
+                  STEP 2: RENTAL DETAILS
                   ============================================================== */}
-              {currentStep === 3 && (
-                <div className="space-y-4 animate-in fade-in duration-150">
-                  {/* Pricing Inputs */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        1. Monthly Rent (₹): <span className="text-rose-600">*</span>
-                      </label>
+              {currentStep === 2 && (
+                <div className="space-y-4">
+                  {/* 1. Monthly Rent */}
+                  <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5">
+                    <label className="block text-xs font-black text-amber-950">
+                      1. Monthly Rent (₹ / month) <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative max-w-xs">
+                      <span className="absolute left-3.5 top-2.5 text-base font-black text-[#0b2545]">₹</span>
                       <input
                         type="number"
-                        min="500"
-                        value={rent}
-                        onChange={(e) => {
-                          setRent(e.target.value);
-                          setStepErrors((prev) => ({ ...prev, rent: '' }));
-                        }}
-                        placeholder="8500"
-                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
+                        value={monthlyRent}
+                        onChange={(e) => setMonthlyRent(e.target.value)}
+                        placeholder="e.g. 8500"
+                        className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-amber-300 bg-white text-base font-black text-[#0b2545] focus:outline-none focus:ring-2 focus:ring-[#FF9A1F]"
                       />
-                      {stepErrors.rent && <p className="text-[10px] text-rose-600 font-bold mt-0.5">{stepErrors.rent}</p>}
                     </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        2. Security Deposit (₹): <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={deposit}
-                        onChange={(e) => {
-                          setDeposit(e.target.value);
-                          setStepErrors((prev) => ({ ...prev, deposit: '' }));
-                        }}
-                        placeholder="17000"
-                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      />
-                      {stepErrors.deposit && <p className="text-[10px] text-rose-600 font-bold mt-0.5">{stepErrors.deposit}</p>}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1">
-                        3. Maintenance: <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={maintenance}
-                        onChange={(e) => {
-                          setMaintenance(e.target.value);
-                          setStepErrors((prev) => ({ ...prev, maintenance: '' }));
-                        }}
-                        placeholder="Included or ₹500/mo"
-                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                      />
-                      {stepErrors.maintenance && <p className="text-[10px] text-rose-600 font-bold mt-0.5">{stepErrors.maintenance}</p>}
-                    </div>
+                    {stepErrors.monthlyRent && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.monthlyRent}</p>
+                    )}
                   </div>
 
-                  {/* 💰 Rent & Payment Terms (From Reference Details Video) */}
-                  <div className="p-3.5 rounded-2xl bg-white border border-[#e5dac4] space-y-2.5">
-                    <span className="block font-black text-xs text-[#17324D]">
-                      💰 Rent &amp; Payment Terms
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          4. Minimum Stay / Contract:
-                        </label>
-                        <select
-                          value={contractDuration}
-                          onChange={(e) => setContractDuration(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                        >
-                          <option value="Minimum 1 month">Minimum 1 month</option>
-                          <option value="Minimum 3 months">Minimum 3 months</option>
-                          <option value="Minimum 6 months">Minimum 6 months</option>
-                          <option value="Minimum 11 months">Minimum 11 months</option>
-                          <option value="No lock-in (Flexible)">No lock-in (Flexible)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          5. Rent Due Date:
-                        </label>
-                        <select
-                          value={rentDue}
-                          onChange={(e) => setRentDue(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                        >
-                          <option value="Rent due by the 1st of every month">By 1st of every month</option>
-                          <option value="Rent due by the 5th of every month">By 5th of every month</option>
-                          <option value="Rent due by the 10th of every month">By 10th of every month</option>
-                          <option value="Rent due on completion of month cycle">Flexible month cycle</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          6. Missed Rent Grace Limit:
-                        </label>
-                        <select
-                          value={missedRent}
-                          onChange={(e) => setMissedRent(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                        >
-                          <option value="Maximum 1 month can remain unpaid">Maximum 1 month</option>
-                          <option value="15 days grace period allowed">15 days grace period</option>
-                          <option value="Strictly within due date (0 unpaid days)">Strictly by due date</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ⚡ Utilities & Living Conditions (From Reference Video) */}
-                  <div className="p-3.5 rounded-2xl bg-white border border-[#e5dac4] space-y-2.5">
-                    <span className="block font-black text-xs text-[#17324D]">
-                      ⚡ Utilities &amp; Occupancy Policy
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          7. Electricity Charges:
-                        </label>
-                        <select
-                          value={electricityCharge}
-                          onChange={(e) => setElectricityCharge(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                        >
-                          <option value="₹8/unit (as per sub-meter)">₹8/unit (as per sub-meter)</option>
-                          <option value="₹9/unit (as per sub-meter)">₹9/unit (as per sub-meter)</option>
-                          <option value="Included in monthly rent">Included in monthly rent</option>
-                          <option value="Govt tariff (CESC/WBSEDCL actual)">Govt actual tariff</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          8. Water Supply:
-                        </label>
-                        <select
-                          value={waterSupply}
-                          onChange={(e) => setWaterSupply(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                        >
-                          <option value="Free — standard building water supply">Free — 24/7 building water</option>
-                          <option value="24/7 Deep Borewell & Corporation water">24/7 Deep Borewell &amp; Corp</option>
-                          <option value="Fixed ₹150/mo water charges">Fixed ₹150/mo water charges</option>
-                          <option value="Included in maintenance">Included in maintenance</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          9. Roommates / Occupancy:
-                        </label>
-                        <select
-                          value={occupancy}
-                          onChange={(e) => setOccupancy(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                        >
-                          <option value="Private occupancy">Private occupancy</option>
-                          <option value="2 resident(s) allowed">2 resident(s) allowed</option>
-                          <option value="3 resident(s) allowed">3 resident(s) allowed</option>
-                          <option value="Family occupancy">Family occupancy</option>
-                          <option value="Bachelors / Students welcome">Bachelors / Students</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          10. Visitors Policy:
-                        </label>
-                        <select
-                          value={visitorsPolicy}
-                          onChange={(e) => setVisitorsPolicy(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none"
-                        >
-                          <option value="Visitors allowed subject to house/building rules">Visitors allowed (Subject to rules)</option>
-                          <option value="Daytime visitors allowed till 9 PM">Daytime visitors allowed (till 9 PM)</option>
-                          <option value="Parents and friends freely allowed">Parents &amp; friends freely allowed</option>
-                          <option value="No outside visitors allowed">No outside visitors allowed</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 🛋️ Furniture & Appliances Inventory (From Reference Video) */}
-                  <div className="p-3.5 rounded-2xl bg-[#f4ebe0] border border-[#e5dac4] space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-black text-xs text-[#17324D]">
-                        🛋️ 11. Furniture &amp; Appliances Inventory Checklist
-                      </span>
-                      <span className="text-[10px] font-bold text-slate-500">
-                        {furnitureItems.length} items included
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Select all furniture, fittings and appliances available in this property:
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {ALL_FURNITURE_OPTIONS.map((item) => {
-                        const isSelected = furnitureItems.includes(item);
-                        return (
-                          <button
-                            key={item}
-                            type="button"
-                            onClick={() => toggleFurniture(item)}
-                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                              isSelected
-                                ? 'bg-[#1f4d3f] text-white shadow-xs'
-                                : 'bg-white border border-[#d8cba9] text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            {isSelected ? <Check size={12} className="stroke-[3]" /> : <span>+</span>}
-                            <span>{item}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* House Rules */}
+                  {/* 2. Security Deposit (Advance) */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                      12. Property &amp; House Rules: <span className="text-rose-600">*</span>
+                      2. Security Deposit (Advance) <span className="text-rose-500">*</span>
                     </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {POPULAR_RULES.map((rule) => {
-                        const active = selectedRules.includes(rule);
-                        return (
-                          <button
-                            key={rule}
-                            type="button"
-                            onClick={() => toggleRule(rule)}
-                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                              active
-                                ? 'bg-[#1f4d3f] text-white shadow-xs'
-                                : 'bg-white border border-[#d8cba9] text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            {active ? <Check size={12} className="stroke-[3]" /> : <span>+</span>}
-                            <span>{rule}</span>
-                          </button>
-                        );
-                      })}
+                    <div className="flex items-center gap-3 mb-2">
+                      <button
+                        type="button"
+                        onClick={() => setDepositOption('amount')}
+                        className={`px-4 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          depositOption === 'amount'
+                            ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                            : 'bg-white text-[#17324D] border-[#d8cba9]'
+                        }`}
+                      >
+                        Enter Deposit (₹)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDepositOption('none');
+                          setDepositAmount('0');
+                        }}
+                        className={`px-4 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          depositOption === 'none'
+                            ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                            : 'bg-white text-[#17324D] border-[#d8cba9]'
+                        }`}
+                      >
+                        ✨ No Deposit (Zero Advance)
+                      </button>
                     </div>
-                    <input
-                      type="text"
-                      value={customRules}
-                      onChange={(e) => setCustomRules(e.target.value)}
-                      placeholder="Add any custom rules (e.g. Vegetarian only, 2-wheeler parking only)"
-                      className="w-full mt-2 px-3 py-2 rounded-xl bg-white border border-[#d8cba9] text-xs font-bold text-[#17324D] outline-none focus:ring-2 focus:ring-[#FF9A1F]"
-                    />
-                    {stepErrors.rules && <p className="text-[11px] text-rose-600 font-bold mt-1">{stepErrors.rules}</p>}
+
+                    {depositOption === 'amount' && (
+                      <div className="relative max-w-xs">
+                        <span className="absolute left-3 top-2 text-xs font-bold text-slate-500">₹</span>
+                        <input
+                          type="number"
+                          value={depositAmount}
+                          onChange={(e) => setDepositAmount(e.target.value)}
+                          placeholder="e.g. 17000"
+                          className="w-full pl-7 pr-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                        />
+                      </div>
+                    )}
                   </div>
 
-                  {/* 13. Upload 3 Photos in 3 Different Angles (MANDATORY REQUIREMENT) */}
-                  <div className="p-3.5 rounded-2xl bg-[#f4ebe0] border border-[#e5dac4] space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 font-black text-xs text-[#17324D]">
-                        <Camera size={16} className="text-[#FF9A1F]" />
-                        <span>13. Upload 3 Photos (3 Different Angles &amp; Sides) <span className="text-rose-600">*</span></span>
-                      </div>
-                      <span className="text-[10px] font-black text-slate-500">All 3 Required</span>
-                    </div>
-
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Upload 3 distinct photos: Front/Entrance, Living/Bedroom, and Balcony/Kitchen side.
-                    </p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {/* Photo 1: Front / Entrance */}
-                      <div className="bg-white p-2.5 rounded-xl border border-[#d8cba9] text-center space-y-2">
-                        <span className="block text-[11px] font-black text-[#17324D]">
-                          Angle 1: Front / Entrance
-                        </span>
-                        {photoAngle1 ? (
-                          <div className="relative rounded-lg overflow-hidden border border-emerald-300 group">
-                            <img src={photoAngle1.preview} alt="Angle 1" className="w-full h-24 object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => setPhotoAngle1(null)}
-                              className="absolute top-1 right-1 bg-rose-600 text-white rounded-full p-1 shadow-md hover:bg-rose-700 cursor-pointer"
-                            >
-                              <X size={12} />
-                            </button>
-                            <span className="absolute bottom-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold">
-                              ✓ Front View
-                            </span>
-                          </div>
-                        ) : (
-                          <div>
-                            <input
-                              type="file"
-                              id="photo-angle-1"
-                              accept="image/*"
-                              onChange={(e) => handlePhotoUpload(e, 'photoAngle1')}
-                              className="hidden"
-                            />
-                            <label
-                              htmlFor="photo-angle-1"
-                              className="w-full h-24 rounded-lg border-2 border-dashed border-[#d8cba9] hover:bg-slate-50 flex flex-col items-center justify-center gap-1 cursor-pointer transition p-2"
-                            >
-                              <Camera size={20} className="text-slate-400" />
-                              <span className="text-[10px] font-bold text-slate-600">Upload Front Side</span>
-                            </label>
-                          </div>
-                        )}
-                        {stepErrors.photoAngle1 && <p className="text-[10px] text-rose-600 font-bold">{stepErrors.photoAngle1}</p>}
-                      </div>
-
-                      {/* Photo 2: Living / Bedroom */}
-                      <div className="bg-white p-2.5 rounded-xl border border-[#d8cba9] text-center space-y-2">
-                        <span className="block text-[11px] font-black text-[#17324D]">
-                          Angle 2: Living / Bedroom
-                        </span>
-                        {photoAngle2 ? (
-                          <div className="relative rounded-lg overflow-hidden border border-emerald-300 group">
-                            <img src={photoAngle2.preview} alt="Angle 2" className="w-full h-24 object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => setPhotoAngle2(null)}
-                              className="absolute top-1 right-1 bg-rose-600 text-white rounded-full p-1 shadow-md hover:bg-rose-700 cursor-pointer"
-                            >
-                              <X size={12} />
-                            </button>
-                            <span className="absolute bottom-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold">
-                              ✓ Room View
-                            </span>
-                          </div>
-                        ) : (
-                          <div>
-                            <input
-                              type="file"
-                              id="photo-angle-2"
-                              accept="image/*"
-                              onChange={(e) => handlePhotoUpload(e, 'photoAngle2')}
-                              className="hidden"
-                            />
-                            <label
-                              htmlFor="photo-angle-2"
-                              className="w-full h-24 rounded-lg border-2 border-dashed border-[#d8cba9] hover:bg-slate-50 flex flex-col items-center justify-center gap-1 cursor-pointer transition p-2"
-                            >
-                              <Camera size={20} className="text-slate-400" />
-                              <span className="text-[10px] font-bold text-slate-600">Upload Room Side</span>
-                            </label>
-                          </div>
-                        )}
-                        {stepErrors.photoAngle2 && <p className="text-[10px] text-rose-600 font-bold">{stepErrors.photoAngle2}</p>}
-                      </div>
-
-                      {/* Photo 3: Balcony / Kitchen / Other side */}
-                      <div className="bg-white p-2.5 rounded-xl border border-[#d8cba9] text-center space-y-2">
-                        <span className="block text-[11px] font-black text-[#17324D]">
-                          Angle 3: Balcony / Kitchen
-                        </span>
-                        {photoAngle3 ? (
-                          <div className="relative rounded-lg overflow-hidden border border-emerald-300 group">
-                            <img src={photoAngle3.preview} alt="Angle 3" className="w-full h-24 object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => setPhotoAngle3(null)}
-                              className="absolute top-1 right-1 bg-rose-600 text-white rounded-full p-1 shadow-md hover:bg-rose-700 cursor-pointer"
-                            >
-                              <X size={12} />
-                            </button>
-                            <span className="absolute bottom-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold">
-                              ✓ Side View
-                            </span>
-                          </div>
-                        ) : (
-                          <div>
-                            <input
-                              type="file"
-                              id="photo-angle-3"
-                              accept="image/*"
-                              onChange={(e) => handlePhotoUpload(e, 'photoAngle3')}
-                              className="hidden"
-                            />
-                            <label
-                              htmlFor="photo-angle-3"
-                              className="w-full h-24 rounded-lg border-2 border-dashed border-[#d8cba9] hover:bg-slate-50 flex flex-col items-center justify-center gap-1 cursor-pointer transition p-2"
-                            >
-                              <Camera size={20} className="text-slate-400" />
-                              <span className="text-[10px] font-bold text-slate-600">Upload Balcony/Side</span>
-                            </label>
-                          </div>
-                        )}
-                        {stepErrors.photoAngle3 && <p className="text-[10px] text-rose-600 font-bold">{stepErrors.photoAngle3}</p>}
-                      </div>
+                  {/* 3. Maintenance */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      3. Maintenance Charges
+                    </label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {['Included in Rent', 'Extra'].map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setMaintenanceOption(opt)}
+                          className={`py-1.5 px-4 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                            maintenanceOption === opt
+                              ? 'bg-[#0b2545] text-white border-[#0b2545] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9]'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                      {maintenanceOption === 'Extra' && (
+                        <input
+                          type="number"
+                          value={extraMaintenanceAmount}
+                          onChange={(e) => setExtraMaintenanceAmount(e.target.value)}
+                          placeholder="Extra ₹/month"
+                          className="w-36 px-3 py-1.5 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                        />
+                      )}
                     </div>
                   </div>
 
-                  {/* 14. Upload Room Full Video (Max 20MB MANDATORY REQUIREMENT) */}
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-[#f4ebe0] border-2 border-amber-300 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 font-black text-xs text-[#17324D]">
-                        <Video size={16} className="text-[#FF9A1F]" />
-                        <span>14. Upload Room Full Video Walkthrough <span className="text-rose-600">*</span></span>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black border border-amber-300">
-                        Max 20 MB Limit
+                  {/* 4. Electricity */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      4. Electricity
+                    </label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setElectricityOption('Included')}
+                        className={`py-1.5 px-4 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          electricityOption === 'Included'
+                            ? 'bg-[#0b2545] text-white border-[#0b2545] shadow-xs'
+                            : 'bg-white text-[#17324D] border-[#d8cba9]'
+                        }`}
+                      >
+                        Included in Rent
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setElectricityOption('Excluded')}
+                        className={`py-1.5 px-4 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          electricityOption === 'Excluded'
+                            ? 'bg-[#0b2545] text-white border-[#0b2545] shadow-xs'
+                            : 'bg-white text-[#17324D] border-[#d8cba9]'
+                        }`}
+                      >
+                        Excluded (Sub-meter Basis)
+                      </button>
+
+                      {electricityOption === 'Excluded' && (
+                        <div className="flex items-center gap-1.5 text-xs font-bold">
+                          <span>₹</span>
+                          <input
+                            type="number"
+                            value={electricityUnitRate}
+                            onChange={(e) => setElectricityUnitRate(e.target.value)}
+                            className="w-16 px-2 py-1.5 rounded-xl border border-[#d8cba9] bg-white text-center font-bold"
+                          />
+                          <span className="text-slate-600">per unit &amp; Monthly Pay</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 5. Water Charges */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      5. Water Charges
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {['Included', 'Exclude (Depending on Headcount/Roommates)'].map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setWaterOption(opt)}
+                          className={`py-2 px-3 rounded-xl border font-bold text-center transition cursor-pointer ${
+                            waterOption === opt
+                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9]'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 6. WiFi Charges */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      6. WiFi Charges
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {['Included', 'Exclude (Depending on Headcount/Roommates)'].map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setWifiOption(opt)}
+                          className={`py-2 px-3 rounded-xl border font-bold text-center transition cursor-pointer ${
+                            wifiOption === opt
+                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9]'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 7. Minimum Stay (Months) */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1">
+                      7. Minimum Stay (in Months)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        value={minimumStayMonths}
+                        onChange={(e) => setMinimumStayMonths(e.target.value)}
+                        placeholder="e.g. 6"
+                        className="w-32 px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                      />
+                      <span className="text-xs font-semibold text-slate-500">
+                        (0 = no minimum stay, 1 = 1 month, 6 = 6 months etc.)
                       </span>
                     </div>
-
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Record and upload a walkthrough video of the room/flat. File size must not exceed 20MB.
-                    </p>
-
-                    {videoFile ? (
-                      <div className="bg-white p-3 rounded-xl border border-emerald-300 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 text-xs font-black text-emerald-800 truncate">
-                            <Video size={16} />
-                            <span className="truncate">{videoFile.name}</span>
-                            <span className="text-[10px] text-slate-500 font-bold">({videoFile.sizeMB} MB)</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setVideoFile(null);
-                              setVideoError('');
-                            }}
-                            className="text-xs text-rose-600 hover:text-rose-800 font-bold flex items-center gap-1 cursor-pointer"
-                          >
-                            <Trash2 size={13} /> Remove
-                          </button>
-                        </div>
-                        <video
-                          src={videoFile.preview}
-                          controls
-                          className="w-full max-h-44 rounded-lg bg-black"
-                        />
-                      </div>
-                    ) : (
-                      <div>
-                        <input
-                          type="file"
-                          id="property-video-upload"
-                          accept="video/mp4,video/quicktime,video/webm"
-                          onChange={handleVideoUpload}
-                          className="hidden"
-                        />
-                        <label
-                          htmlFor="property-video-upload"
-                          className="w-full py-3 px-4 rounded-xl border-2 border-dashed border-[#FF9A1F] bg-white hover:bg-amber-50/50 flex flex-col items-center justify-center gap-1 cursor-pointer transition text-center"
-                        >
-                          <Video size={22} className="text-[#FF9A1F]" />
-                          <span className="text-xs font-black text-[#17324D]">
-                            Click to Select Room Video (MP4 / MOV)
-                          </span>
-                          <span className="text-[10px] font-bold text-slate-500">
-                            Strict Maximum Limit: 20 MB
-                          </span>
-                        </label>
-                      </div>
-                    )}
-
-                    {videoError && (
-                      <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center gap-2">
-                        <AlertTriangle size={15} className="shrink-0" />
-                        <span>{videoError}</span>
-                      </div>
-                    )}
-                    {stepErrors.video && <p className="text-[11px] text-rose-600 font-bold">{stepErrors.video}</p>}
                   </div>
 
-                  {/* 15. Previous Month's Current/Electricity Bill (MOVED TO STEP 3 AS REQUESTED!) */}
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-[#f4ebe0] border-2 border-emerald-300 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 font-black text-xs text-[#17324D]">
-                        <Zap size={16} className="text-amber-600" />
-                        <span>15. Previous Month&apos;s Current Bill of this Home <span className="text-rose-600">*</span></span>
-                      </div>
-                      <span className="text-[10px] font-bold text-slate-500">PDF, JPG, PNG (Max 5MB)</span>
+                  {/* 8. Consideration Limit (Due Rent Payment) */}
+                  <div>
+                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                      8. Consideration Limit (Due Rent Payment Grace Period)
+                    </label>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {['1 Month', '2 Months', '3 Months', '4 Months', '5 Months', '6+ Months'].map((limit) => (
+                        <button
+                          key={limit}
+                          type="button"
+                          onClick={() => setDueGraceLimit(limit)}
+                          className={`py-1.5 px-3 rounded-xl border font-bold transition cursor-pointer ${
+                            dueGraceLimit === limit
+                              ? 'bg-[#FF9A1F] text-white border-[#FF9A1F] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
+                          }`}
+                        >
+                          {limit}
+                        </button>
+                      ))}
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Upload the previous month&apos;s electricity/current bill of this property to authenticate genuine ownership and verify zero brokerage.
-                    </p>
+                  </div>
+                </div>
+              )}
 
-                    {electricityBill ? (
-                      <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-emerald-300">
-                        <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 truncate">
-                          <FileText size={16} />
-                          <span className="truncate">{billFileName}</span>
-                          <span className="text-[10px] text-slate-500 shrink-0">({billFileSize})</span>
+              {/* ==============================================================
+                  STEP 3: PHOTOS & DOCUMENTS UPLOAD
+                  ============================================================== */}
+              {currentStep === 3 && (
+                <div className="space-y-5">
+                  {/* 1. 5 Photos Specification */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
+                        <Camera size={15} className="text-[#1f4d3f]" />
+                        <span>1. Property Photos (5 Different Angles) *</span>
+                      </label>
+                      <span className="text-[10px] text-slate-500 font-bold">All 5 areas recommended</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      {[
+                        { label: 'Bedroom', state: photoBedroom, setter: setPhotoBedroom },
+                        { label: 'Bathroom', state: photoBathroom, setter: setPhotoBathroom },
+                        { label: 'Kitchen', state: photoKitchen, setter: setPhotoKitchen },
+                        { label: 'Balcony / Living', state: photoLiving, setter: setPhotoLiving },
+                        { label: 'Outside of House', state: photoOutside, setter: setPhotoOutside },
+                      ].map((slot, index) => (
+                        <div
+                          key={slot.label}
+                          className="p-2.5 rounded-2xl border border-[#d8cba9] bg-white flex flex-col items-center justify-between min-h-[140px] text-center relative group"
+                        >
+                          <span className="text-[11px] font-black text-[#0b2545] mb-1">
+                            {index + 1}. {slot.label}
+                          </span>
+
+                          {slot.state?.dataUrl ? (
+                            <div className="relative w-full h-20 rounded-xl overflow-hidden border border-[#e8e0d3]">
+                              <img
+                                src={slot.state.dataUrl}
+                                alt={slot.label}
+                                className="w-full h-full object-cover"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => slot.setter(null)}
+                                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs shadow-xs"
+                                title="Remove photo"
+                              >
+                                <X size={12} />
+                              </button>
+                            </div>
+                          ) : (
+                            <label className="w-full h-20 rounded-xl border-2 border-dashed border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] flex flex-col items-center justify-center cursor-pointer transition">
+                              <Camera size={20} className="text-slate-400 group-hover:text-[#1f4d3f]" />
+                              <span className="text-[10px] font-bold text-slate-500 mt-1">Upload</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handlePhotoSelect(e, slot.setter, slot.label)}
+                                className="hidden"
+                              />
+                            </label>
+                          )}
+
+                          <span className="text-[9px] text-slate-400 mt-1">
+                            {slot.state ? `${slot.state.sizeKB} KB` : 'Required'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    {stepErrors.photos && (
+                      <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.photos}</p>
+                    )}
+                  </div>
+
+                  {/* 2. Video Upload */}
+                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
+                    <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <Video size={15} className="text-[#FF9A1F]" />
+                        <span>2. Property Walkthrough Video (Max 20MB)</span>
+                      </span>
+                      <span className="text-[10px] text-slate-500">Cover all portions of the property</span>
+                    </label>
+
+                    {videoFile ? (
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#f6efdf] border border-[#e8e0d3] text-xs">
+                        <div className="flex items-center gap-2 truncate">
+                          <Video size={16} className="text-[#1f4d3f] shrink-0" />
+                          <span className="font-bold truncate">{videoFile.name}</span>
+                          <span className="text-slate-500">({videoFile.sizeMB} MB)</span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            setElectricityBill(null);
-                            setBillFileName('');
-                            setBillFileSize('');
-                            if (billInputRef.current) billInputRef.current.value = '';
-                          }}
-                          className="text-xs text-rose-600 hover:text-rose-800 font-bold ml-2 cursor-pointer flex items-center gap-1"
+                          onClick={() => setVideoFile(null)}
+                          className="text-rose-600 hover:text-rose-800 p-1"
                         >
-                          <Trash2 size={13} /> Remove
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     ) : (
-                      <div>
+                      <label className="p-4 rounded-xl border-2 border-dashed border-[#d8cba9] hover:border-[#FF9A1F] bg-[#fbf7ee] flex flex-col items-center justify-center cursor-pointer transition text-center">
+                        <Upload size={22} className="text-slate-400 mb-1" />
+                        <b className="text-xs text-[#0b2545]">Upload Walkthrough Video</b>
+                        <span className="text-[10px] text-slate-500">MP4, WebM or MOV up to 20MB</span>
                         <input
-                          ref={billInputRef}
                           type="file"
-                          id="electricity-bill-step3"
-                          accept=".pdf,image/png,image/jpeg,image/webp"
-                          onChange={handleBillUpload}
+                          accept="video/mp4,video/webm,video/quicktime"
+                          onChange={handleVideoSelect}
                           className="hidden"
                         />
-                        <label
-                          htmlFor="electricity-bill-step3"
-                          className="w-full py-2.5 px-3 rounded-xl border-2 border-dashed border-[#1f4d3f] bg-white hover:bg-slate-50 flex items-center justify-center gap-2 text-xs font-bold text-[#17324D] cursor-pointer transition"
-                        >
-                          <Upload size={16} className="text-emerald-700" />
-                          <span>Click to Upload Current / Electricity Bill Document</span>
-                        </label>
-                      </div>
+                      </label>
                     )}
-
-                    {stepErrors.electricityBill && (
-                      <p className="text-[11px] text-rose-600 font-bold mt-1">{stepErrors.electricityBill}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* ==============================================================
-                  STEP 4: REVIEW & LEGAL DECLARATION (SUBMIT TO ADMIN)
-                  ============================================================== */}
-              {currentStep === 4 && (
-                <div className="space-y-4 animate-in fade-in duration-150">
-                  {/* Summary Card */}
-                  <div className="p-4 rounded-2xl bg-white border border-[#d8cba9] space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-[#e5dac4]">
-                      <h4 className="font-black text-sm text-[#17324D]">
-                        📋 Listing Summary Review
-                      </h4>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
-                        {listerType} • {subtype}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Property Title:</span>
-                        <span className="font-black text-slate-800">{title}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Monthly Rent:</span>
-                        <span className="font-black text-emerald-700">₹{rent} / month</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Security Deposit:</span>
-                        <span className="font-bold text-slate-700">₹{deposit} ({maintenance})</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Room Size &amp; Roof:</span>
-                        <span className="font-bold text-slate-700">{sizeSqft} sq ft • {floorNumber} ({roofType})</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Furnishing &amp; Bath:</span>
-                        <span className="font-bold text-slate-700">{furnishing} • {bathroom} Bath</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Payment &amp; Terms:</span>
-                        <span className="font-bold text-slate-700">{contractDuration} • Due: {rentDue}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Utilities (Elec &amp; Water):</span>
-                        <span className="font-bold text-slate-700">{electricityCharge} • {waterSupply}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Owner &amp; Gender:</span>
-                        <span className="font-bold text-slate-700">{fullName} ({ownerGender}) • {phone}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Occupancy &amp; Visitors:</span>
-                        <span className="font-bold text-slate-700">{occupancy} • {visitorsPolicy}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block text-[10px] font-bold">Alternate Contact:</span>
-                        <span className="font-bold text-slate-700">{alternatePhone}</span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-slate-500 block text-[10px] font-bold">Furniture &amp; Appliances ({furnitureItems.length} items):</span>
-                        <span className="font-bold text-[#1f4d3f] text-[11px] block truncate">
-                          {furnitureItems.join(', ')}
-                        </span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-slate-500 block text-[10px] font-bold">Live GPS &amp; Address:</span>
-                        <span className="font-bold text-slate-700 flex items-center gap-1">
-                          <MapPin size={12} className="text-emerald-600 shrink-0" />
-                          {exactAddress}, {locality}, {city} (Lat: {liveLocation?.lat}, Lng: {liveLocation?.lng})
-                        </span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-slate-500 block text-[10px] font-bold">Media Uploaded:</span>
-                        <span className="font-bold text-emerald-800 text-[11px]">
-                          ✓ 3 Angle Photos &nbsp;|&nbsp; ✓ Room Video ({videoFile?.sizeMB} MB) &nbsp;|&nbsp; ✓ Current Bill ({billFileName})
-                        </span>
-                      </div>
-                    </div>
+                    {videoError && <p className="text-rose-600 text-[11px] font-bold">{videoError}</p>}
                   </div>
 
-                  {/* Mandatory Legal Declaration Checkbox (SPECIFIC USER REQUIREMENT) */}
-                  <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-black text-amber-900">
-                      <ShieldAlert size={18} className="text-amber-700 shrink-0" />
-                      <span>Legal Undertaking &amp; Fraud Prevention Declaration</span>
-                    </div>
-
-                    <label className="flex items-start gap-3 cursor-pointer group">
-                      <input
-                        type="checkbox"
-                        checked={declarationAccepted}
-                        onChange={(e) => {
-                          setDeclarationAccepted(e.target.checked);
-                          setStepErrors((prev) => ({ ...prev, declaration: '' }));
-                        }}
-                        className="mt-1 w-4 h-4 rounded text-amber-600 focus:ring-0 cursor-pointer"
-                      />
-                      <span className="text-xs text-amber-950 font-bold leading-relaxed select-none">
-                        I hereby solemnly declare and verify that all details, live GPS coordinates, 3-angle photographs, room walkthrough video, and previous month&apos;s electricity/current bill provided above are <strong>100% genuine, correct, and truthful</strong>. I explicitly acknowledge and agree that in the event of any fraudulent, false, deceptive, or broker-masked information, <strong>strict legal action, police complaint, and permanent account ban (Strike 2) will be taken against me</strong> by PointKey Administration.
-                      </span>
+                  {/* 3. Ownership Document */}
+                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
+                    <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
+                      <FileCheck size={15} className="text-[#1f4d3f]" />
+                      <span>3. Ownership Document</span>
                     </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Select Document Type:</span>
+                        <select
+                          value={ownershipDocType}
+                          onChange={(e) => setOwnershipDocType(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
+                        >
+                          <option value="Registered Sale Deed">Registered Sale Deed</option>
+                          <option value="Gift / Partition Deed">Gift / Partition Deed</option>
+                          <option value="Allotment / Conveyance Letter">Allotment / Conveyance Letter</option>
+                          <option value="Inheritance / Succession Document">Inheritance / Succession Document</option>
+                        </select>
+                      </div>
 
-                    {stepErrors.declaration && (
-                      <p className="text-[11px] text-rose-600 font-black mt-1">
-                        ⚠️ {stepErrors.declaration}
-                      </p>
-                    )}
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Upload Document (PDF / Image):</span>
+                        {ownershipDoc ? (
+                          <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                            <span className="font-bold text-emerald-900 truncate">{ownershipDoc.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setOwnershipDoc(null)}
+                              className="text-rose-600 ml-2"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="w-full py-2 px-3 rounded-xl border border-dashed border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] flex items-center justify-center gap-1.5 cursor-pointer font-bold text-slate-600">
+                            <Upload size={14} />
+                            <span>Choose Document File</span>
+                            <input
+                              type="file"
+                              accept="image/*,.pdf"
+                              onChange={(e) => handleDocSelect(e, setOwnershipDoc)}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold leading-relaxed">
-                    ✨ <strong>What happens next:</strong> Upon clicking submit, your property will be transferred directly to the PointKey Admin Verification Queue. Once the admin team reviews and approves your submission, it will be published live for all tenants to explore!
+                  {/* 4. Supporting Documents (Electricity Bill & Tax Receipt) */}
+                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
+                    <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
+                      <FileText size={15} className="text-[#FF9A1F]" />
+                      <span>4. Supporting Verification Documents</span>
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      {/* Electricity Bill */}
+                      <div className="p-2.5 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-1.5">
+                        <b className="text-[11px] text-[#0b2545] block">Previous Month Electricity Bill</b>
+                        {electricityBill ? (
+                          <div className="flex items-center justify-between p-1.5 bg-white rounded-lg border border-emerald-200">
+                            <span className="font-bold text-emerald-900 truncate">{electricityBill.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setElectricityBill(null)}
+                              className="text-rose-600 ml-2"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="py-2 px-3 rounded-lg border border-dashed border-[#d8cba9] bg-white flex items-center justify-center gap-1.5 cursor-pointer font-bold text-slate-600 hover:border-[#1f4d3f]">
+                            <Upload size={14} />
+                            <span>Upload Electric Bill</span>
+                            <input
+                              type="file"
+                              accept="image/*,.pdf"
+                              onChange={(e) => handleDocSelect(e, setElectricityBill)}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
+
+                      {/* Tax Receipt */}
+                      <div className="p-2.5 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-1.5">
+                        <b className="text-[11px] text-[#0b2545] block">Property Tax Receipt</b>
+                        {taxReceipt ? (
+                          <div className="flex items-center justify-between p-1.5 bg-white rounded-lg border border-emerald-200">
+                            <span className="font-bold text-emerald-900 truncate">{taxReceipt.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setTaxReceipt(null)}
+                              className="text-rose-600 ml-2"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="py-2 px-3 rounded-lg border border-dashed border-[#d8cba9] bg-white flex items-center justify-center gap-1.5 cursor-pointer font-bold text-slate-600 hover:border-[#1f4d3f]">
+                            <Upload size={14} />
+                            <span>Upload Tax Receipt</span>
+                            <input
+                              type="file"
+                              accept="image/*,.pdf"
+                              onChange={(e) => handleDocSelect(e, setTaxReceipt)}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 5. ID Proof */}
+                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
+                    <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
+                      <ShieldCheck size={15} className="text-emerald-700" />
+                      <span>5. Owner / Lister ID Proof</span>
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Select ID Type:</span>
+                        <select
+                          value={idProofType}
+                          onChange={(e) => setIdProofType(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
+                        >
+                          <option value="Aadhar Card">Aadhar Card</option>
+                          <option value="Voter Card">Voter Card</option>
+                          <option value="Pan Card">Pan Card</option>
+                          <option value="Ration Card">Ration Card</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Upload ID Proof:</span>
+                        {idProof ? (
+                          <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                            <span className="font-bold text-emerald-900 truncate">{idProof.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setIdProof(null)}
+                              className="text-rose-600 ml-2"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="w-full py-2 px-3 rounded-xl border border-dashed border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] flex items-center justify-center gap-1.5 cursor-pointer font-bold text-slate-600">
+                            <Upload size={14} />
+                            <span>Choose ID File</span>
+                            <input
+                              type="file"
+                              accept="image/*,.pdf"
+                              onChange={(e) => handleDocSelect(e, setIdProof)}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 6. 4 Declarations (All Required by Document) */}
+                  <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
+                    <b className="text-amber-950 font-black block">6. Required Owner Declarations:</b>
+                    {[
+                      { state: declAccurate, setter: setDeclAccurate, text: 'I confirm that the information provided is accurate.' },
+                      { state: declPermission, setter: setDeclPermission, text: 'I confirm that I have the right/permission to list this property.' },
+                      { state: declTerms, setter: setDeclTerms, text: "I agree to the platform's Terms & Conditions and Listing Policy." },
+                      { state: declNoFraud, setter: setDeclNoFraud, text: 'I understand that misleading or fraudulent listings may be removed.' },
+                    ].map((item, i) => (
+                      <label key={i} className="flex items-start gap-2.5 cursor-pointer font-semibold text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={item.state}
+                          onChange={(e) => setItemState(e, item.setter)}
+                          className="mt-0.5 rounded text-[#1f4d3f] focus:ring-[#1f4d3f]"
+                        />
+                        <span>{item.text}</span>
+                      </label>
+                    ))}
+                    {stepErrors.declaration && (
+                      <p className="text-rose-600 text-[11px] font-bold pt-1">⚠️ {stepErrors.declaration}</p>
+                    )}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Error Summary Banner right above buttons if anything is missing */}
-            {activeErrorsList.length > 0 && (
-              <div className="shrink-0 mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-                <AlertTriangle size={16} className="text-rose-600 shrink-0" />
-                <div className="min-w-0">
-                  <span className="font-black">Required: </span>
-                  <span className="text-[11px] text-rose-700 font-medium">
-                    {activeErrorsList.join(' • ')}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Modal Footer Controls (Back / Next / Submit) */}
-            <div className="shrink-0 pt-3 border-t border-[#e5dac4] flex items-center justify-between gap-3 mt-2">
+            {/* Bottom Actions Footer */}
+            <div className="shrink-0 pt-3 border-t border-[#e8e0d3] flex items-center justify-between">
               {currentStep > 1 ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setStepErrors({});
-                    setCurrentStep(currentStep - 1);
-                    formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="px-4 py-2.5 rounded-xl border border-[#d8cba9] bg-white hover:bg-slate-50 text-[#17324D] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                  onClick={handleBack}
+                  className="px-5 py-2.5 rounded-xl border border-[#d8cba9] bg-white hover:bg-[#f6efdf] text-[#17324D] font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <ArrowLeft size={14} />
-                  <span>Previous</span>
+                  <span>Back</span>
                 </button>
               ) : (
                 <div />
               )}
 
-              {currentStep < 4 ? (
+              {currentStep < 3 ? (
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="px-6 py-2.5 rounded-xl bg-[#1f4d3f] hover:bg-[#15382e] text-white text-xs font-black shadow-md flex items-center gap-2 transition cursor-pointer"
+                  className="px-6 py-2.5 rounded-xl bg-[#1f4d3f] hover:bg-[#16372c] text-white font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Continue to Step {currentStep + 1}</span>
                   <ArrowRight size={14} />
@@ -2129,18 +1809,12 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               ) : (
                 <button
                   type="button"
-                  onClick={handleFinalSubmit}
-                  disabled={isSubmitting || !declarationAccepted}
-                  className="px-6 py-3 rounded-xl bg-[#FF9A1F] hover:bg-[#ea580c] text-white text-xs sm:text-sm font-black shadow-md flex items-center gap-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={handleSubmit}
+                  disabled={isSubmitting}
+                  className="px-7 py-3 rounded-xl bg-[#E85D04] hover:bg-[#d05303] text-white font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmitting ? (
-                    <span>Submitting to Admin Queue...</span>
-                  ) : (
-                    <>
-                      <span>Submit Property for Admin Verification</span>
-                      <ArrowRight size={16} />
-                    </>
-                  )}
+                  <span>{isSubmitting ? 'Submitting to Admin...' : 'Submit Property for Verification'}</span>
+                  <ArrowRight size={14} />
                 </button>
               )}
             </div>
@@ -2149,4 +1823,8 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
       </div>
     </div>
   );
+
+  function setItemState(e, setter) {
+    setter(e.target.checked);
+  }
 }

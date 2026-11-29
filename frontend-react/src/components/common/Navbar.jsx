@@ -1530,6 +1530,42 @@ export default function Navbar({
                       </small>
                     </div>
 
+                    {/* Switch Profile to Owner / Builder */}
+                    <button
+                      type="button"
+                      className="nav-mega-btn"
+                      style={{
+                        padding: '9px 12px',
+                        borderRadius: '8px',
+                        background: 'linear-gradient(135deg, #eff6ff, #f0fdf4)',
+                        border: '1px solid #93c5fd',
+                        color: '#1d4ed8',
+                        fontWeight: '700',
+                        fontSize: '12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: '6px',
+                      }}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        const nextRole = (user?.role || '').toUpperCase() === 'OWNER' ? 'TENANT' : 'OWNER';
+                        const updated = { ...user, role: nextRole };
+                        localStorage.setItem('prent_user', JSON.stringify(updated));
+                        window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: updated }));
+                        if (nextRole === 'OWNER') {
+                          navigate('/owner/my-listings');
+                        } else {
+                          navigate('/tenant/home');
+                        }
+                      }}
+                    >
+                      <span>🔄 Switch to {(user?.role || '').toUpperCase() === 'OWNER' ? 'Tenant' : 'Owner/Builder'}</span>
+                      <span style={{ fontSize: '10px', background: '#3b82f6', color: '#fff', padding: '1px 5px', borderRadius: '4px' }}>
+                        {(user?.role || 'TENANT').toUpperCase()}
+                      </span>
+                    </button>
+
                     {user.role === 'ADMIN' && (
                       <>
                         <button

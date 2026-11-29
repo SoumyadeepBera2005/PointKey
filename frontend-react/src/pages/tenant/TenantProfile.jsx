@@ -85,6 +85,48 @@ export default function TenantProfile() {
           </div>
         </div>
 
+        {/* Switch Profile to Owner / Builder */}
+        <div className="glass-card mt-4 p-4 border border-blue-200 bg-gradient-to-r from-blue-50/90 to-emerald-50/90 rounded-2xl flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-sm">
+              🏢
+            </div>
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-800">
+                Switch Profile to {(user?.role || '').toUpperCase() === 'OWNER' ? 'Tenant Mode' : 'Owner / Builder'}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {(user?.role || '').toUpperCase() === 'OWNER'
+                  ? 'Currently in Owner mode. Switch back to search and rent homes.'
+                  : 'Post properties, manage tenant bookings, and access Owner tools.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const nextRole = (user?.role || '').toUpperCase() === 'OWNER' ? 'TENANT' : 'OWNER';
+              const updated = { ...user, role: nextRole };
+              localStorage.setItem('prent_user', JSON.stringify(updated));
+              window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: updated }));
+              setToast({
+                type: 'success',
+                message: `Switched profile to ${nextRole === 'OWNER' ? 'Owner / Builder' : 'Tenant'}!`
+              });
+              setTimeout(() => {
+                if (nextRole === 'OWNER') {
+                  navigate('/owner/my-listings');
+                } else {
+                  navigate('/tenant/home');
+                }
+              }, 400);
+            }}
+            className="px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow transition whitespace-nowrap"
+          >
+            Switch to {(user?.role || '').toUpperCase() === 'OWNER' ? 'Tenant' : 'Owner / Builder'} →
+          </button>
+        </div>
+
         <div className="glass-card mt-4 divide-y divide-slate-100 overflow-hidden">
           {MENU.map(({ key, label, sub, icon: Icon, tone }) => (
             <button key={key} onClick={() => open(key)} className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition hover:bg-slate-50">

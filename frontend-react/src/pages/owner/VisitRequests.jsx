@@ -14,8 +14,38 @@ export default function VisitRequests() {
   const [busy, setBusy] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const load = () => api.get('/visits/owner-requests').then(({ data }) => setRequests(data.requests || [])).catch(() => {});
-  useEffect(() => { load(); }, []);
+  const load = () => {
+    let local = [];
+    try {
+      local = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+      if (Array.isArray(local) && local.length > 0) setRequests(local);
+    } catch {}
+    api
+      .get('/visits/owner-requests')
+      .then(({ data }) => {
+        if (data.requests && Array.isArray(data.requests)) {
+          const merged = [...local];
+          data.requests.forEach((r) => {
+            if (!merged.some((m) => m.id === r.id)) merged.push(r);
+          });
+          setRequests(merged);
+        }
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    load();
+    const handleUpdate = () => load();
+    window.addEventListener('prent_visit_updated', handleUpdate);
+    window.addEventListener('storage', handleUpdate);
+    const interval = setInterval(load, 4000);
+    return () => {
+      window.removeEventListener('prent_visit_updated', handleUpdate);
+      window.removeEventListener('storage', handleUpdate);
+      clearInterval(interval);
+    };
+  }, []);
 
   const act = async (id, status, extra = {}) => {
     setBusy(id + status);

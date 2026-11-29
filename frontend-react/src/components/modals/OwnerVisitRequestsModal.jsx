@@ -65,17 +65,63 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
   };
 
   // 1. Load ONLY real properties posted by the owner and their real visit requests
-  const loadData = async () => {
+  const loadData = async (isInitial = false) => {
     try {
-      setLoading(true);
-
-      // A. Load ONLY owner's actually posted properties from localStorage and API
+      // A. Load owner's properties from localStorage synchronously first (0ms latency)
       let userProps = [];
       try {
         const localProps = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
-        if (Array.isArray(localProps)) userProps = localProps;
+        if (Array.isArray(localProps)) userProps = [...localProps];
       } catch {}
 
+      try {
+        const verifiedProps = JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]');
+        if (Array.isArray(verifiedProps)) {
+          verifiedProps.forEach((vp) => {
+            const isOwner =
+              (user?.id && (String(vp.owner_id) === String(user.id) || String(vp.ownerId) === String(user.id))) ||
+              (user?.email && vp.owner_email && vp.owner_email.toLowerCase() === user.email.toLowerCase()) ||
+              (user?.phone && vp.owner_phone && vp.owner_phone === user.phone);
+            if (isOwner && !userProps.some((p) => String(p.id) === String(vp.id) || (p.property_code && p.property_code === vp.property_code))) {
+              userProps.push(vp);
+            }
+          });
+        }
+      } catch {}
+
+      // B. Load Visit Requests from localStorage
+      let allRequests = [];
+      try {
+        const localVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+        if (Array.isArray(localVisits)) allRequests = [...localVisits];
+      } catch {}
+
+      // Immediately populate state from localStorage so owner sees requests without waiting
+      if (userProps.length > 0) {
+        setProperties(userProps);
+      }
+      if (allRequests.length > 0 || userProps.length > 0) {
+        const validPropIds = new Set(userProps.map((p) => String(p.id)));
+        const validPropCodes = new Set(userProps.map((p) => String(p.property_code || '').trim()).filter(Boolean));
+        const validTitles = new Set(userProps.map((p) => String(p.title || '').trim().toLowerCase()).filter(Boolean));
+
+        const ownerMatchingVisits = allRequests.filter((r) => {
+          return (
+            validPropIds.has(String(r.property_id)) ||
+            validPropCodes.has(String(r.property_code || '').trim()) ||
+            (r.property_title && validTitles.has(String(r.property_title).trim().toLowerCase())) ||
+            (user?.id && String(r.owner_id) === String(user.id))
+          );
+        });
+        setRequests(ownerMatchingVisits);
+      }
+
+      // Only show full loading if we have zero data loaded anywhere
+      if (isInitial && userProps.length === 0 && allRequests.length === 0) {
+        setLoading(true);
+      }
+
+      // C. Asynchronously query backend API to merge remote changes
       try {
         const res = await api.get('/properties/owner/my-listings');
         if (res.data?.listings && Array.isArray(res.data.listings)) {
@@ -87,16 +133,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
             }
           });
           userProps = merged;
+          setProperties(merged);
         }
-      } catch {}
-
-      setProperties(userProps);
-
-      // B. Load Visit Requests from localStorage & API
-      let allRequests = [];
-      try {
-        const localVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
-        if (Array.isArray(localVisits)) allRequests = localVisits;
       } catch {}
 
       try {
@@ -113,14 +151,17 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         }
       } catch {}
 
-      // Filter requests: ONLY keep requests that belong to one of the owner's properties
+      // Recalculate matching visits
       const validPropIds = new Set(userProps.map((p) => String(p.id)));
       const validPropCodes = new Set(userProps.map((p) => String(p.property_code || '').trim()).filter(Boolean));
+      const validTitles = new Set(userProps.map((p) => String(p.title || '').trim().toLowerCase()).filter(Boolean));
 
       const ownerMatchingVisits = allRequests.filter((r) => {
         return (
           validPropIds.has(String(r.property_id)) ||
-          validPropCodes.has(String(r.property_code || '').trim())
+          validPropCodes.has(String(r.property_code || '').trim()) ||
+          (r.property_title && validTitles.has(String(r.property_title).trim().toLowerCase())) ||
+          (user?.id && String(r.owner_id) === String(user.id))
         );
       });
 
@@ -134,9 +175,16 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
   useEffect(() => {
     if (isOpen) {
-      loadData();
-      const interval = setInterval(loadData, 3500);
-      return () => clearInterval(interval);
+      loadData(true);
+      const onVisitUpdate = () => loadData(false);
+      window.addEventListener('prent_visit_updated', onVisitUpdate);
+      window.addEventListener('storage', onVisitUpdate);
+      const interval = setInterval(() => loadData(false), 4000);
+      return () => {
+        window.removeEventListener('prent_visit_updated', onVisitUpdate);
+        window.removeEventListener('storage', onVisitUpdate);
+        clearInterval(interval);
+      };
     }
   }, [isOpen]);
 
@@ -481,17 +529,37 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         ? properties
         : properties.filter((p) => p.id === selectedPropertyId || p.property_code === selectedPropertyId);
 
-    return targetProperties.map((prop) => {
+    const matchedPropIds = new Set();
+    const result = targetProperties.map((prop) => {
       const propRequests = filteredRequests.filter(
         (r) =>
           String(r.property_id) === String(prop.id) ||
-          (prop.property_code && String(r.property_code) === String(prop.property_code))
+          (prop.property_code && String(r.property_code) === String(prop.property_code)) ||
+          (prop.title && r.property_title && prop.title.trim().toLowerCase() === r.property_title.trim().toLowerCase())
       );
+      propRequests.forEach((pr) => matchedPropIds.add(pr.id));
       return {
         property: prop,
         requests: propRequests,
       };
     });
+
+    // If any request didn't match targetProperties, synthesize a container so the owner NEVER misses a request
+    const unmatchedRequests = filteredRequests.filter((r) => !matchedPropIds.has(r.id));
+    if (unmatchedRequests.length > 0 && selectedPropertyId === 'ALL') {
+      result.unshift({
+        property: {
+          id: unmatchedRequests[0].property_id || 'custom-prop',
+          title: unmatchedRequests[0].property_title || 'Direct Tenant Visit Request',
+          property_code: unmatchedRequests[0].property_code || 'VISIT',
+          locality: 'PointKey Verified Listing',
+          city: 'Kolkata',
+        },
+        requests: unmatchedRequests,
+      });
+    }
+
+    return result;
   }, [properties, requests, selectedPropertyId, statusFilter]);
 
   const totalFilteredCount = useMemo(() => {
@@ -539,8 +607,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={loadData}
-              disabled={loading}
+              onClick={() => loadData(false)}
               className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
               title="Refresh requests"
             >
@@ -632,9 +699,9 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {loading && (
+          {loading && properties.length === 0 && (
             <div className="py-12 text-center text-slate-400">
-              <RefreshCw className="animate-spin mx-auto mb-2" size={24} />
+              <RefreshCw className="animate-spin mx-auto mb-2 text-[#0B2545]" size={24} />
               <p className="text-xs font-bold">Loading your visit requests...</p>
             </div>
           )}
@@ -649,7 +716,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
             </div>
           )}
 
-          {!loading &&
+          {properties.length > 0 &&
             propertyWiseData.map(({ property, requests: propRequests }) => {
               const isPropBooked = property.booking_status === 'BOOKED';
 

@@ -128,6 +128,40 @@ export default function Navbar({
     };
   }, []);
 
+  // Protected actions: Prompt login/signup if user is not logged in
+  const handleProtectedPostProperty = () => {
+    if (!user) {
+      openAuthModal?.('input', 'owner', 'Please log in or sign up to post a property for free.');
+      return;
+    }
+    if (user?.account_status === 'BLOCKED') {
+      alert(`⛔ Account Blocked (Strike 2): You cannot post properties.\nReason: "${user.block_reason || 'Rule violation'}"`);
+      return;
+    }
+    if (user?.account_status === 'SUSPENDED') {
+      alert(`⚠️ Account Suspended (Strike 1): Property listing is disabled.\nReason: "${user.block_reason || 'Rule violation'}". Open NestAI to submit an unblock appeal.`);
+      return;
+    }
+    setShowPostPropertyModal(true);
+  };
+
+  const handleProtectedServices = () => {
+    if (!user) {
+      openAuthModal?.('input', 'tenant', 'Please log in or sign up to view and book doorstep home services.');
+      return;
+    }
+    setShowServiceDrawer(true);
+  };
+
+  const handleProtectedLocker = () => {
+    if (!user) {
+      openAuthModal?.('input', 'tenant', 'Please log in or sign up to access PointKey Locker & Financial services.');
+      return;
+    }
+    onOpenExpenses?.();
+    onSwitchPillar?.('BudgetKart');
+  };
+
   const locationRef = useRef(null);
   const notifyRef = useRef(null);
   const profileRef = useRef(null);
@@ -1064,10 +1098,14 @@ export default function Navbar({
                 type="button"
                 className="nav-trigger"
                 onClick={() => {
+                  if (!user) {
+                    openAuthModal?.('input', 'owner', 'Please log in or sign up to post a property or manage listings.');
+                    return;
+                  }
                   if (isOwnerOrHasPosted) {
                     setShowMyPropertiesModal(true);
                   } else {
-                    setShowPostPropertyModal(true);
+                    handleProtectedPostProperty();
                   }
                 }}
               >
@@ -1083,7 +1121,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowPostPropertyModal(true)}
+                          onClick={handleProtectedPostProperty}
                         >
                           Post Property FREE
                         </button>
@@ -1092,7 +1130,13 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowMyPropertiesModal(true)}
+                          onClick={() => {
+                            if (!user) {
+                              openAuthModal?.('input', 'owner', 'Please log in or sign up to view your properties.');
+                              return;
+                            }
+                            setShowMyPropertiesModal(true);
+                          }}
                         >
                           🏠 My Properties &amp; Verification Tracker
                         </button>
@@ -1101,7 +1145,13 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowVisitRequestsModal(true)}
+                          onClick={() => {
+                            if (!user) {
+                              openAuthModal?.('input', 'owner', 'Please log in or sign up to view visit requests.');
+                              return;
+                            }
+                            setShowVisitRequestsModal(true);
+                          }}
                         >
                           📅 Visit Requests (Confirm &amp; Reschedule)
                         </button>
@@ -1110,10 +1160,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenServices?.();
-                            onSwitchPillar?.('FacilityKart');
-                          }}
+                          onClick={handleProtectedServices}
                         >
                           Home Care for Your Property
                         </button>
@@ -1127,7 +1174,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowPostPropertyModal(true)}
+                          onClick={handleProtectedPostProperty}
                         >
                           New Projects &amp; Society Units
                         </button>
@@ -1136,7 +1183,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowPostPropertyModal(true)}
+                          onClick={handleProtectedPostProperty}
                         >
                           Bulk Unit Onboarding
                         </button>
@@ -1145,7 +1192,13 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowVisitRequestsModal(true)}
+                          onClick={() => {
+                            if (!user) {
+                              openAuthModal?.('input', 'owner', 'Please log in or sign up to view visit requests.');
+                              return;
+                            }
+                            setShowVisitRequestsModal(true);
+                          }}
                         >
                           📅 Tenant Visit Requests
                         </button>
@@ -1161,10 +1214,7 @@ export default function Navbar({
               <button
                 type="button"
                 className="nav-trigger"
-                onClick={() => {
-                  onOpenServices?.();
-                  onSwitchPillar?.('FacilityKart');
-                }}
+                onClick={handleProtectedServices}
               >
                 <span>For Facilities</span>
                 <span className="chevron">▼</span>
@@ -1178,7 +1228,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowServiceDrawer(true)}
+                          onClick={handleProtectedServices}
                         >
                           WaterJar &amp; GasGo
                         </button>
@@ -1187,7 +1237,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowServiceDrawer(true)}
+                          onClick={handleProtectedServices}
                         >
                           Tiffin &amp; Grocery Delivery
                         </button>
@@ -1196,7 +1246,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowServiceDrawer(true)}
+                          onClick={handleProtectedServices}
                         >
                           Laundry &amp; Ironing
                         </button>
@@ -1210,7 +1260,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowServiceDrawer(true)}
+                          onClick={handleProtectedServices}
                         >
                           Cleaning, Cook &amp; Repairs
                         </button>
@@ -1219,7 +1269,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => setShowServiceDrawer(true)}
+                          onClick={handleProtectedServices}
                         >
                           MiniMove &amp; Setup
                         </button>
@@ -1228,10 +1278,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenServices?.();
-                            onSwitchPillar?.('FacilityKart');
-                          }}
+                          onClick={handleProtectedServices}
                         >
                           FlatMate &amp; Lifestyle
                         </button>
@@ -1245,10 +1292,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenServices?.();
-                            onSwitchPillar?.('FacilityKart');
-                          }}
+                          onClick={handleProtectedServices}
                         >
                           All Facilities
                         </button>
@@ -1257,10 +1301,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenServices?.();
-                            onSwitchPillar?.('FacilityKart');
-                          }}
+                          onClick={handleProtectedServices}
                         >
                           Home Services
                         </button>
@@ -1269,10 +1310,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenServices?.();
-                            onSwitchPillar?.('FacilityKart');
-                          }}
+                          onClick={handleProtectedServices}
                         >
                           Delivery Services
                         </button>
@@ -1288,10 +1326,7 @@ export default function Navbar({
               <button
                 type="button"
                 className="nav-trigger"
-                onClick={() => {
-                  onOpenExpenses?.();
-                  onSwitchPillar?.('BudgetKart');
-                }}
+                onClick={handleProtectedLocker}
               >
                 <span>For Locker</span>
                 <span className="chevron">▼</span>
@@ -1305,10 +1340,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenExpenses?.();
-                            onSwitchPillar?.('BudgetKart');
-                          }}
+                          onClick={handleProtectedLocker}
                         >
                           Rent bills
                         </button>
@@ -1317,10 +1349,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenExpenses?.();
-                            onSwitchPillar?.('BudgetKart');
-                          }}
+                          onClick={handleProtectedLocker}
                         >
                           Electricity &amp; water bills
                         </button>
@@ -1329,10 +1358,7 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenExpenses?.();
-                            onSwitchPillar?.('BudgetKart');
-                          }}
+                          onClick={handleProtectedLocker}
                         >
                           Service bills
                         </button>
@@ -1419,17 +1445,7 @@ export default function Navbar({
             {/* Post Property Button */}
             <button
               type="button"
-              onClick={() => {
-                if (user?.account_status === 'BLOCKED') {
-                  alert(`⛔ Account Blocked (Strike 2): You cannot post properties.\nReason: "${user.block_reason || 'Rule violation'}"`);
-                  return;
-                }
-                if (user?.account_status === 'SUSPENDED') {
-                  alert(`⚠️ Account Suspended (Strike 1): Property listing is disabled.\nReason: "${user.block_reason || 'Rule violation'}". Open NestAI to submit an unblock appeal.`);
-                  return;
-                }
-                setShowPostPropertyModal(true);
-              }}
+              onClick={handleProtectedPostProperty}
               className="pk-post-btn"
             >
               <span>＋</span>
@@ -1440,7 +1456,7 @@ export default function Navbar({
             {/* Service Cart / Bag */}
             <button
               type="button"
-              onClick={() => setShowServiceDrawer(true)}
+              onClick={handleProtectedServices}
               className="pk-nav-icon-btn"
               title="Everyday Service Bag"
               aria-label="Everyday Service Bag"
@@ -1756,7 +1772,15 @@ export default function Navbar({
               className="pk-mobile-nav-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                navigate('/owner');
+                if (!user) {
+                  openAuthModal?.('input', 'owner', 'Please log in or sign up to post a property or manage listings.');
+                  return;
+                }
+                if (isOwnerOrHasPosted) {
+                  setShowMyPropertiesModal(true);
+                } else {
+                  handleProtectedPostProperty();
+                }
               }}
             >
               🏢 For Owners / Builders
@@ -1766,8 +1790,7 @@ export default function Navbar({
               className="pk-mobile-nav-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                onOpenServices?.();
-                onSwitchPillar?.('FacilityKart');
+                handleProtectedServices();
               }}
             >
               🛠️ For Facilities
@@ -1777,8 +1800,7 @@ export default function Navbar({
               className="pk-mobile-nav-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                onOpenExpenses?.();
-                onSwitchPillar?.('BudgetKart');
+                handleProtectedLocker();
               }}
             >
               💼 For Locker
@@ -1796,7 +1818,7 @@ export default function Navbar({
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  setShowServiceDrawer(true);
+                  handleProtectedServices();
                 }}
                 className="pk-post-btn"
                 style={{ justifyContent: 'center', background: '#153858' }}

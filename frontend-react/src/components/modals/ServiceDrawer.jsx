@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { HOME_SERVICES_DATA } from '../../data/homeServicesData';
 
 export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
+  const { user, openAuthModal } = useAuth();
   const [cart, setCart] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('prent_service_cart') || '{}');
@@ -12,15 +14,23 @@ export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
 
   const [bookingSuccess, setBookingSuccess] = useState(false);
 
+  // Authentication Guard: Disallow viewing doorstep services without login/signup
+  useEffect(() => {
+    if (isOpen && !user) {
+      onClose();
+      openAuthModal?.('input', 'tenant', 'Please log in or sign up to view and book doorstep services.');
+    }
+  }, [isOpen, user, onClose, openAuthModal]);
+
   // Sync cart from localStorage when opened
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && user) {
       try {
         const saved = JSON.parse(localStorage.getItem('prent_service_cart') || '{}');
         setCart(saved);
       } catch {}
     }
-  }, [isOpen]);
+  }, [isOpen, user]);
 
   useEffect(() => {
     try {
@@ -30,7 +40,7 @@ export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
     } catch {}
   }, [cart, onCartCountChange]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !user) return null;
 
   const updateQuantity = (id, delta) => {
     setCart((prev) => {

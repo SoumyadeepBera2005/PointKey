@@ -31,12 +31,22 @@ import { publishRealtime } from '../../services/realtimeSync';
 import { compressImageToDataUrl, storeMediaBlob } from '../../utils/mediaStorage';
 
 export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, openAuthModal } = useAuth();
   const navigate = useNavigate();
   const formContainerRef = useRef(null);
 
+  // Authentication Guard: Disallow viewing/submitting Post Property without login/signup
+  useEffect(() => {
+    if (isOpen && !user) {
+      onClose();
+      openAuthModal?.('input', 'owner', 'Please log in or sign up to post a property for free.');
+    }
+  }, [isOpen, user, onClose, openAuthModal]);
+
   // Active step: 1 | 2 | 3
   const [currentStep, setCurrentStep] = useState(1);
+
+  if (!isOpen || !user) return null;
 
   // ==========================================
   // STEP 1: LOCATION & PROPERTY DETAILS

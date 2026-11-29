@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const db = require('../config/db');
 
 const VALID_SLOTS = ['10:00-11:00 AM', '11:00-12:00 PM', '3:00-4:00 PM', '4:00-5:00 PM', '7:00-8:00 PM', '8:00-9:00 PM'];
@@ -37,13 +38,14 @@ async function requestVisit(req, res, next) {
       await conn.rollback();
       return res.status(409).json({ message: 'This slot is already booked for that date' });
     }
+    const visitId = crypto.randomUUID();
     await conn.query(
       `INSERT INTO visit_bookings (id, property_id, tenant_id, owner_id, payment_id, visit_date, time_window, time_slot, status)
-       VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, 'REQUESTED')`,
-      [property_id, req.user.id, property.owner_id, payment.id, visit_date, SLOT_WINDOW[time_slot], time_slot]
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED')`,
+      [visitId, property_id, req.user.id, property.owner_id, payment.id, visit_date, SLOT_WINDOW[time_slot], time_slot]
     );
     await conn.commit();
-    res.status(201).json({ message: 'Visit requested — awaiting owner confirmation', time_slot, visit_date });
+    res.status(201).json({ id: visitId, message: 'Visit requested — awaiting owner confirmation', time_slot, visit_date });
   } catch (e) {
     try { await conn.rollback(); } catch { /* noop */ }
     next(e);

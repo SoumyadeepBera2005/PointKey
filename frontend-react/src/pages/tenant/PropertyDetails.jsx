@@ -294,11 +294,23 @@ export default function PropertyDetails() {
   }, [id]);
 
   // Active Visit Tracking and Sync
+  const pickBestVisit = (list) => {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const priority = { BOOKED: 5, COMPLETED: 4, CONFIRMED: 3, RESCHEDULED: 2, REQUESTED: 1, UNBOOKED: 0, CANCELLED: 0 };
+    return [...list].sort((a, b) => {
+      const pa = priority[String(a.status || '').toUpperCase()] ?? 0;
+      const pb = priority[String(b.status || '').toUpperCase()] ?? 0;
+      if (pb !== pa) return pb - pa;
+      return new Date(b.confirmed_at || b.rescheduled_at || b.created_at || 0) - new Date(a.confirmed_at || a.rescheduled_at || a.created_at || 0);
+    })[0];
+  };
+
   const checkActiveVisit = () => {
+    let localFound = null;
     try {
       const localVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
       if (Array.isArray(localVisits)) {
-        const found = localVisits.find((v) => {
+        const matchingLocal = localVisits.filter((v) => {
           const propMatches =
             String(v.property_id) === String(id) ||
             (property?.property_code && String(v.property_code) === String(property.property_code));
@@ -306,37 +318,52 @@ export default function PropertyDetails() {
           if (user?.id && v.tenant_id && String(v.tenant_id) === String(user.id)) return true;
           if (user?.email && v.tenant_email && v.tenant_email.toLowerCase() === user.email.toLowerCase()) return true;
           if (user?.phone && v.tenant_phone && v.tenant_phone === user.phone) return true;
-          return true;
+          return !user?.id || !v.tenant_id;
         });
-        if (found) {
+        localFound = pickBestVisit(matchingLocal);
+        if (localFound) {
           setActiveVisit((prev) => {
-            if (prev && prev.id === found.id && prev.status === found.status && prev.visit_date === found.visit_date && prev.time_slot === found.time_slot) {
+            if (prev && prev.id === localFound.id && prev.status === localFound.status && prev.visit_date === localFound.visit_date && prev.time_slot === localFound.time_slot) {
               return prev;
             }
-            return found;
+            return localFound;
           });
-          return;
         }
       }
     } catch {}
 
+    // Always check backend API as well so cross-device / cross-tab owner confirmations sync immediately
     if (user?.id) {
       api
         .get('/visits/mine')
         .then(({ data }) => {
           if (data?.visits && Array.isArray(data.visits)) {
-            const found = data.visits.find(
+            const matchingApi = data.visits.filter(
               (v) =>
                 String(v.property_id) === String(id) ||
                 (property?.property_code && String(v.property_code) === String(property.property_code))
             );
-            if (found) {
-              setActiveVisit((prev) => {
-                if (prev && prev.id === found.id && prev.status === found.status && prev.visit_date === found.visit_date && prev.time_slot === found.time_slot) {
-                  return prev;
-                }
-                return found;
-              });
+            const apiFound = pickBestVisit(matchingApi);
+            if (apiFound) {
+              // Sync backend visit into localStorage so local cache stays fresh
+              try {
+                const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+                const idx = raw.findIndex((r) => r.id === apiFound.id);
+                const updatedLocal = idx >= 0
+                  ? raw.map((r) => (r.id === apiFound.id ? { ...r, ...apiFound } : r))
+                  : [apiFound, ...raw];
+                localStorage.setItem('prent_visit_requests', JSON.stringify(updatedLocal));
+              } catch {}
+
+              const best = pickBestVisit([localFound, apiFound].filter(Boolean));
+              if (best) {
+                setActiveVisit((prev) => {
+                  if (prev && prev.id === best.id && prev.status === best.status && prev.visit_date === best.visit_date && prev.time_slot === best.time_slot) {
+                    return prev;
+                  }
+                  return best;
+                });
+              }
             }
           }
         })
@@ -357,14 +384,24 @@ export default function PropertyDetails() {
       }
     };
 
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkActiveVisit();
+      }
+    };
+
     window.addEventListener('prent_visit_updated', handleVisitUpdate);
     window.addEventListener('storage', handleVisitUpdate);
+    window.addEventListener('focus', checkActiveVisit);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
-    const pollInterval = setInterval(checkActiveVisit, 6000);
+    const pollInterval = setInterval(checkActiveVisit, 3000);
 
     return () => {
       window.removeEventListener('prent_visit_updated', handleVisitUpdate);
       window.removeEventListener('storage', handleVisitUpdate);
+      window.removeEventListener('focus', checkActiveVisit);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       clearInterval(pollInterval);
     };
   }, [id, property?.property_code, user?.id]);

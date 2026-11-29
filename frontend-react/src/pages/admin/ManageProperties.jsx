@@ -113,8 +113,8 @@ export default function ManageProperties() {
   const [editProperty, setEditProperty] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
-  const loadProperties = async () => {
-    setLoading(true);
+  const loadProperties = async (isInitial = false) => {
+    if (isInitial) setLoading(true);
     try {
       // 1. Fetch from backend API
       let serverProps = [];
@@ -219,24 +219,24 @@ export default function ManageProperties() {
       list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
       setProperties(list);
     } catch {
-      setProperties([]);
+      if (isInitial) setProperties([]);
     } finally {
-      setLoading(false);
+      if (isInitial) setLoading(false);
     }
   };
 
   // Listen for real-time status updates, new posts, and cross-browser live sync without page refresh
   useEffect(() => {
-    loadProperties();
+    loadProperties(true);
 
     // 1. High-frequency live sync timer (every 3.5 seconds) ensuring zero-refresh updates across separate devices
     const pollInterval = setInterval(() => {
-      loadProperties();
+      loadProperties(false);
     }, 3500);
 
     // 2. Instantaneous event listeners
-    const handleSync = () => loadProperties();
-    const unsubscribe = subscribeRealtime(() => loadProperties());
+    const handleSync = () => loadProperties(false);
+    const unsubscribe = subscribeRealtime(() => loadProperties(false));
     window.addEventListener('prent_property_status_changed', handleSync);
     window.addEventListener('prent_property_verified', handleSync);
     window.addEventListener('prent_property_modified', handleSync);

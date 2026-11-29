@@ -146,9 +146,9 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
   const [bookingFilter, setBookingFilter] = useState('ALL'); // 'ALL' | 'UNBOOKED' | 'BOOKED'
 
   // Sync properties posted by this user from localStorage & backend
-  const loadUserProperties = async () => {
+  const loadUserProperties = async (isInitial = false) => {
     try {
-      setLoading(true);
+      if (isInitial) setLoading(true);
 
       // 1. Load user posted properties from local storage
       let localPosted = [];
@@ -263,14 +263,14 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
       console.warn('Failed to load user properties:', err);
       setProperties([]);
     } finally {
-      setLoading(false);
+      if (isInitial) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (isOpen) {
-      loadUserProperties();
-      const interval = setInterval(loadUserProperties, 3500);
+      loadUserProperties(true);
+      const interval = setInterval(() => loadUserProperties(false), 3500);
       return () => clearInterval(interval);
     }
   }, [isOpen, user]);
@@ -278,11 +278,11 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
   // Real-time listener: status changes by Admin update immediately across all open tabs!
   useEffect(() => {
     const handleStatusSync = () => {
-      loadUserProperties();
+      loadUserProperties(false);
     };
 
     const unsubscribe = subscribeRealtime(() => {
-      loadUserProperties();
+      loadUserProperties(false);
     });
 
     window.addEventListener('prent_property_status_changed', handleStatusSync);

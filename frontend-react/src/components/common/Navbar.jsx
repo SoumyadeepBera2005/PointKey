@@ -7,6 +7,7 @@ import { subscribeRealtime } from '../../services/realtimeSync';
 import PostPropertyModal from '../modals/PostPropertyModal';
 import MyPropertiesModal from '../modals/MyPropertiesModal';
 import OwnerVisitRequestsModal from '../modals/OwnerVisitRequestsModal';
+import TenantBookedPropertiesModal from '../modals/TenantBookedPropertiesModal';
 import ServiceDrawer from '../modals/ServiceDrawer';
 
 function getRecentLocationsStorageKey(currentUser) {
@@ -56,6 +57,7 @@ export default function Navbar({
   const [showPostPropertyModal, setShowPostPropertyModal] = useState(false);
   const [showMyPropertiesModal, setShowMyPropertiesModal] = useState(false);
   const [showVisitRequestsModal, setShowVisitRequestsModal] = useState(false);
+  const [showBookedPropertiesModal, setShowBookedPropertiesModal] = useState(false);
 
   // Detect whether the current user has posted a property or is an owner/builder
   const [hasPostedProps, setHasPostedProps] = useState(() => {
@@ -1702,6 +1704,24 @@ export default function Navbar({
                       💳 My Payments
                     </button>
 
+                    <button
+                      type="button"
+                      className="nav-mega-btn"
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: '8px',
+                        fontWeight: '700',
+                        color: '#1f4d3f',
+                        background: '#edf7f2',
+                      }}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setShowBookedPropertiesModal(true);
+                      }}
+                    >
+                      🏠 Book Property
+                    </button>
+
                     {/* ONLY SHOW MY PROPERTIES AND VISIT REQUESTS WHEN USER IS OWNER / HAS POSTED PROPERTY */}
                     {isOwnerOrHasPosted && (
                       <>
@@ -1947,6 +1967,12 @@ export default function Navbar({
       <OwnerVisitRequestsModal
         isOpen={showVisitRequestsModal}
         onClose={() => setShowVisitRequestsModal(false)}
+      />
+
+      {/* TENANT BOOKED PROPERTIES & SCHEDULE TRACKER MODAL */}
+      <TenantBookedPropertiesModal
+        isOpen={showBookedPropertiesModal}
+        onClose={() => setShowBookedPropertiesModal(false)}
       />
 
       {/* SERVICE CART DRAWER */}

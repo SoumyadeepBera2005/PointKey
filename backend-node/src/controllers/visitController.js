@@ -58,8 +58,9 @@ async function requestVisit(req, res, next) {
 async function myVisits(req, res, next) {
   try {
     const [rows] = await db.query(
-      `SELECT v.*, p.title AS property_title, p.property_code FROM visit_bookings v
-       JOIN properties p ON p.id = v.property_id WHERE v.tenant_id = ? ORDER BY v.visit_date DESC`,
+      `SELECT v.*, p.title AS property_title, p.property_code, p.locality, p.city, p.rent_amount, p.cover_url, p.booking_status, p.owner_id
+       FROM visit_bookings v
+       JOIN properties p ON p.id = v.property_id WHERE v.tenant_id = ? ORDER BY v.visit_date DESC, v.created_at DESC`,
       [req.user.id]
     );
     res.json({ visits: rows });
@@ -82,11 +83,11 @@ async function ownerRequests(req, res, next) {
   } catch (e) { next(e); }
 }
 
-// PATCH /api/v1/visits/:id/status  { status: CONFIRMED|RESCHEDULED|COMPLETED|CANCELLED, visit_date?, time_slot? }
+// PATCH /api/v1/visits/:id/status  { status: REQUESTED|CONFIRMED|RESCHEDULED|COMPLETED|CANCELLED, visit_date?, time_slot? }
 async function updateVisitStatus(req, res, next) {
   try {
     const { status, visit_date, time_slot } = req.body;
-    if (!['CONFIRMED', 'RESCHEDULED', 'COMPLETED', 'CANCELLED'].includes(status)) {
+    if (!['REQUESTED', 'CONFIRMED', 'RESCHEDULED', 'COMPLETED', 'CANCELLED'].includes(status)) {
       return res.status(400).json({ message: 'Invalid status' });
     }
     const [[visit]] = await db.query('SELECT * FROM visit_bookings WHERE id = ?', [req.params.id]);
@@ -99,11 +100,11 @@ async function updateVisitStatus(req, res, next) {
     const isAdmin = req.user.role === 'ADMIN';
     if (!isOwner && !isTenant && !isAdmin) return res.status(403).json({ message: 'Forbidden' });
 
-    if (status === 'RESCHEDULED') {
+    if (status === 'RESCHEDULED' || status === 'REQUESTED') {
       if (time_slot && !VALID_SLOTS.includes(time_slot)) return res.status(400).json({ message: 'Invalid time_slot' });
       await db.query(
         'UPDATE visit_bookings SET status = ?, visit_date = COALESCE(?, visit_date), time_slot = COALESCE(?, time_slot), time_window = COALESCE(?, time_window) WHERE id = ?',
-        ['RESCHEDULED', visit_date || null, time_slot || null, time_slot ? SLOT_WINDOW[time_slot] : null, req.params.id]
+        [status, visit_date || null, time_slot || null, time_slot ? SLOT_WINDOW[time_slot] : null, req.params.id]
       );
     } else {
       await db.query('UPDATE visit_bookings SET status = ? WHERE id = ?', [status, req.params.id]);

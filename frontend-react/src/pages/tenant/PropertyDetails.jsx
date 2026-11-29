@@ -693,16 +693,17 @@ export default function PropertyDetails() {
       );
     }
 
-    if (activeVisit.status === 'CONFIRMED' || activeVisit.status === 'BOOKED') {
+    const activeStatus = String(activeVisit.status || '').toUpperCase();
+    if (activeStatus === 'CONFIRMED' || activeStatus === 'BOOKED' || activeStatus === 'COMPLETED') {
       return (
         <div className="w-full rounded-2xl p-4 bg-gradient-to-br from-emerald-50 via-teal-50 to-[#edf7f2] border-2 border-emerald-500 shadow-md">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-emerald-950 font-black text-sm">
               <CheckCircle2 size={20} className="text-emerald-600 shrink-0" />
-              <span>Visit Confirmed by Owner!</span>
+              <span>{activeStatus === 'BOOKED' || activeStatus === 'COMPLETED' ? 'Visit Confirmed & Completed!' : 'Visit Confirmed by Owner!'}</span>
             </div>
             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-200/80 px-2.5 py-0.5 rounded-full border border-emerald-300">
-              Confirmed
+              {activeStatus === 'BOOKED' ? 'Booked' : 'Confirmed'}
             </span>
           </div>
 

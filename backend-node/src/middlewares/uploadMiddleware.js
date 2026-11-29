@@ -17,7 +17,7 @@ const ALLOWED = /jpeg|jpg|png|webp|mp4|mov|webm|pdf/;
 
 const uploadMiddleware = multer({
   storage,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB for short room videos and verification docs
+  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB for short room videos and verification docs
   fileFilter: (_req, file, cb) => {
     const ok = ALLOWED.test(path.extname(file.originalname).toLowerCase());
     if (!ok) return cb(new Error('Only images (jpg/png/webp), videos (mp4/mov/webm), and PDF documents are allowed'));

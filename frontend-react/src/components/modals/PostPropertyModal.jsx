@@ -182,7 +182,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   const [photoLiving, setPhotoLiving] = useState(null);
   const [photoOutside, setPhotoOutside] = useState(null);
 
-  // Video Upload (Max 20MB)
+  // Video Upload (Max 100MB)
   const [videoFile, setVideoFile] = useState(null);
   const [videoError, setVideoError] = useState('');
 
@@ -333,8 +333,8 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
     if (!file) return;
 
     const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-    if (file.size > 22 * 1024 * 1024) {
-      setVideoError(`Video file size is ${sizeMB} MB. Please upload a video under 20MB.`);
+    if (file.size > 100 * 1024 * 1024) {
+      setVideoError(`Video file size is ${sizeMB} MB. Please upload a video under 100MB.`);
       return;
     }
 
@@ -429,7 +429,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
 
     // 2. Video is mandatory
     if (!videoFile) {
-      errors.video = 'Property walkthrough video is required (up to 20MB).';
+      errors.video = 'Property walkthrough video is required (up to 100MB).';
     }
 
     // 3. Ownership document is mandatory
@@ -2000,7 +2000,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                     <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Video size={15} className="text-[#FF9A1F]" />
-                        <span>2. Property Walkthrough Video (Max 20MB) <span className="text-rose-500">*</span></span>
+                        <span>2. Property Walkthrough Video (Max 100MB) <span className="text-rose-500">*</span></span>
                       </span>
                       <span className="text-[10px] text-slate-500">Cover all portions of the property</span>
                     </label>
@@ -2026,7 +2026,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       }`}>
                         <Upload size={22} className={stepErrors.video ? 'text-rose-500 mb-1' : 'text-slate-400 mb-1'} />
                         <b className={`text-xs ${stepErrors.video ? 'text-rose-900' : 'text-[#0b2545]'}`}>Upload Walkthrough Video *</b>
-                        <span className={`text-[10px] ${stepErrors.video ? 'text-rose-700' : 'text-slate-500'}`}>MP4, WebM or MOV up to 20MB (Mandatory)</span>
+                        <span className={`text-[10px] ${stepErrors.video ? 'text-rose-700' : 'text-slate-500'}`}>MP4, WebM or MOV up to 100MB (Mandatory)</span>
                         <input
                           type="file"
                           accept="video/mp4,video/webm,video/quicktime"

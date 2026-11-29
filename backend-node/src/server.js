@@ -22,8 +22,8 @@ registerChatHandler(io);
 app.set('io', io);
 
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || '*' }));
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+app.use(express.json({ limit: '105mb' }));
+app.use(express.urlencoded({ limit: '105mb', extended: true }));
 app.use('/uploads', express.static(uploadDir));
 
 app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok', service: 'prent-backend', time: new Date().toISOString() }));

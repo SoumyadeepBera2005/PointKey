@@ -132,18 +132,30 @@ export default function ManageProperties() {
       const pendingAdmin = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');
       const verifiedAdmin = JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]');
 
+      const deletedIds = new Set(
+        JSON.parse(localStorage.getItem('prent_deleted_property_ids') || '[]').map(String)
+      );
+
       const propMap = new Map();
 
-      // Seed with server properties (SERVER IS AUTHORITATIVE SOURCE OF TRUTH)
+      // Seed with server properties (SERVER IS AUTHORITATIVE SOURCE OF TRUTH), ignoring deleted IDs
       serverProps.forEach((p) => {
-        if (p && p.id) propMap.set(String(p.id), { ...p });
+        if (p && p.id) {
+          const key = String(p.id);
+          const code = p.property_code ? String(p.property_code) : '';
+          if (deletedIds.has(key) || (code && deletedIds.has(code))) return;
+          propMap.set(key, { ...p });
+        }
       });
 
-      // Merge local collections safely: NEVER overwrite server Data URLs with local stale paths
+      // Merge local collections safely: ignore deleted items
       const mergeLocalList = (list) => {
         list.forEach((p) => {
           if (!p || !p.id) return;
           const key = String(p.id);
+          const code = p.property_code ? String(p.property_code) : '';
+          if (deletedIds.has(key) || (code && deletedIds.has(code))) return;
+
           const serverProp = propMap.get(key);
           if (!serverProp) {
             propMap.set(key, { ...p });
@@ -417,18 +429,40 @@ export default function ManageProperties() {
   // Delete Property
   const handleDeleteProperty = async (id) => {
     try {
+      const targetProp = properties.find((p) => String(p.id) === String(id) || String(p.property_code) === String(id));
+      const strId = String(id);
+      const code = targetProp?.property_code ? String(targetProp.property_code) : null;
+
+      // 1. Delete on backend API
       try {
-        await api.delete(`/admin/properties/${id}`);
+        await api.delete(`/admin/properties/${encodeURIComponent(id)}`);
       } catch (err) {
         console.warn('Backend delete fallback:', err);
       }
+      try {
+        await api.delete(`/properties/${encodeURIComponent(id)}`).catch(() => {});
+      } catch {}
 
-      // Remove from localStorage
+      // 2. Persist in prent_deleted_property_ids blacklist so it never resurrects
+      try {
+        const deletedList = JSON.parse(localStorage.getItem('prent_deleted_property_ids') || '[]');
+        const deletedSet = new Set(Array.isArray(deletedList) ? deletedList.map(String) : []);
+        deletedSet.add(strId);
+        if (code) deletedSet.add(code);
+        localStorage.setItem('prent_deleted_property_ids', JSON.stringify(Array.from(deletedSet)));
+      } catch {}
+
+      // 3. Purge from all local storage caches
       const removeFromStorage = (key) => {
         try {
           const list = JSON.parse(localStorage.getItem(key) || '[]');
           if (Array.isArray(list)) {
-            const filtered = list.filter((item) => item.id !== id);
+            const filtered = list.filter((item) => {
+              if (!item) return false;
+              if (String(item.id) === strId) return false;
+              if (code && String(item.property_code) === code) return false;
+              return true;
+            });
             localStorage.setItem(key, JSON.stringify(filtered));
           }
         } catch { }
@@ -436,10 +470,15 @@ export default function ManageProperties() {
       removeFromStorage('prent_user_posted_properties');
       removeFromStorage('prent_pending_admin_properties');
       removeFromStorage('prent_verified_admin_properties');
+      removeFromStorage('prent_custom_properties');
 
-      setProperties((prev) => prev.filter((p) => p.id !== id));
+      setProperties((prev) => prev.filter((p) => String(p.id) !== strId && (!code || String(p.property_code) !== code)));
       setDeleteConfirmId(null);
-      window.dispatchEvent(new CustomEvent('prent_property_modified', { detail: { id, deleted: true } }));
+
+      // 4. Broadcast deletion across all components and devices
+      publishRealtime('PROPERTY_DELETED', { id: strId, property_code: code });
+      window.dispatchEvent(new CustomEvent('prent_property_deleted', { detail: { id: strId, property_code: code } }));
+      window.dispatchEvent(new CustomEvent('prent_property_modified', { detail: { id: strId, deleted: true } }));
       window.dispatchEvent(new Event('storage'));
     } catch (err) {
       alert('Failed to delete property: ' + err.message);

@@ -20,7 +20,20 @@ export default function SearchResults() {
     const q = new URLSearchParams(params);
     if (!q.get('lat') && coords?.lat) { q.set('lat', coords.lat); q.set('lng', coords.lng); }
     api.get(`/properties/search?${q.toString()}`)
-      .then(({ data }) => setResults(data.results || []))
+      .then(({ data }) => {
+        const deletedIds = new Set(
+          JSON.parse(localStorage.getItem('prent_deleted_property_ids') || '[]').map(String)
+        );
+        const raw = data.results || [];
+        const filtered = raw.filter((p) => {
+          if (!p || !p.id) return false;
+          if (deletedIds.has(String(p.id)) || (p.property_code && deletedIds.has(String(p.property_code)))) return false;
+          const vStatus = String(p.verification_status || '').toUpperCase();
+          if (vStatus === 'PENDING' || vStatus === 'UNDER_REVIEW' || vStatus === 'REJECTED') return false;
+          return vStatus === 'VERIFIED' || p.verified === true || p.is_verified === true;
+        });
+        setResults(filtered);
+      })
       .catch((err) => setError(err.response?.data?.message || 'Search failed'))
       .finally(() => setLoading(false));
   }, [params, coords]);

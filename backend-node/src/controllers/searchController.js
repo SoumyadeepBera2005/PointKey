@@ -17,8 +17,13 @@ async function searchProperties(req, res, next) {
     const cached = await cacheGet(cacheKey);
     if (cached) return res.json(JSON.parse(cached));
 
-    const where = ['p.booking_status = ?']; // unbooked only by default
+    const where = ['p.booking_status = ?'];
     const params = ['UNBOOKED'];
+
+    // By default, only admin-verified properties are visible to tenants/browsing users
+    if (q.all_status !== 'true') {
+      where.push("p.verification_status = 'VERIFIED'");
+    }
 
     // --- Identity-driven category rules ---
     const gender = (q.gender || '').toUpperCase();       // MALE | FEMALE | FAMILY

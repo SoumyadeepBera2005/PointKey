@@ -775,18 +775,41 @@ async function adminUpdateProperty(req, res, next) {
 // DELETE /api/v1/admin/properties/:id  (admin deletes property)
 async function adminDeleteProperty(req, res, next) {
   try {
-    const [[prop]] = await db.query('SELECT id, title, property_code, owner_id FROM properties WHERE id = ?', [req.params.id]);
-    if (!prop) return res.status(404).json({ message: 'Property not found' });
+    const targetId = req.params.id;
+    const [[prop]] = await db.query(
+      'SELECT id, title, property_code, owner_id FROM properties WHERE id = ? OR property_code = ?',
+      [targetId, targetId]
+    );
+    if (!prop) {
+      // Even if not in DB, return success so client can clean up local caches
+      return res.json({ message: 'Property already removed', id: targetId });
+    }
 
-    // Clean up dependent tables if needed
-    try { await db.query('DELETE FROM property_media WHERE property_id = ?', [req.params.id]); } catch {}
-    try { await db.query('DELETE FROM visits WHERE property_id = ?', [req.params.id]); } catch {}
-    try { await db.query('DELETE FROM ratings WHERE property_id = ?', [req.params.id]); } catch {}
-    try { await db.query('DELETE FROM properties WHERE id = ?', [req.params.id]); } catch {}
+    const propId = prop.id;
+
+    // Clean up dependent tables
+    try { await db.query('DELETE FROM property_media WHERE property_id = ?', [propId]); } catch {}
+    try { await db.query('DELETE FROM visits WHERE property_id = ?', [propId]); } catch {}
+    try { await db.query('DELETE FROM ratings WHERE property_id = ?', [propId]); } catch {}
+    try { await db.query('DELETE FROM messages WHERE property_id = ?', [propId]); } catch {}
+    try { await db.query('DELETE FROM payments WHERE property_id = ?', [propId]); } catch {}
+    try { await db.query('DELETE FROM properties WHERE id = ? OR property_code = ?', [propId, prop.property_code]); } catch {}
+
+    // Invalidate Redis cache if available
+    try {
+      const { cacheDelPattern } = require('../config/redis');
+      if (cacheDelPattern) await cacheDelPattern('search:*');
+    } catch {}
+
+    // Emit realtime event
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('property_deleted', { id: propId, property_code: prop.property_code });
+    }
 
     if (prop.owner_id) {
       await dispatchUserStatusNotification(
-        req.app.get('io'),
+        io,
         prop.owner_id,
         'ACTIVE',
         0,
@@ -797,7 +820,7 @@ async function adminDeleteProperty(req, res, next) {
       );
     }
 
-    res.json({ message: 'Property deleted successfully', id: req.params.id });
+    res.json({ message: 'Property deleted successfully', id: propId, property_code: prop.property_code });
   } catch (e) { next(e); }
 }
 

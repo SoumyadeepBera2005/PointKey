@@ -260,17 +260,75 @@ export default function TenantHome() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Helper to get persistent set of deleted property IDs
+  const getDeletedPropertyIds = useCallback(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem('prent_deleted_property_ids') || '[]');
+      return new Set(Array.isArray(list) ? list.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  }, []);
+
+  // Purge any deleted properties from localStorage caches on mount
+  useEffect(() => {
+    try {
+      const deletedIds = getDeletedPropertyIds();
+      if (deletedIds.size > 0) {
+        const cleanStorage = (key) => {
+          const raw = JSON.parse(localStorage.getItem(key) || '[]');
+          if (Array.isArray(raw)) {
+            const cleaned = raw.filter((p) => {
+              if (!p || !p.id) return false;
+              const id = String(p.id);
+              const code = p.property_code ? String(p.property_code) : '';
+              return !deletedIds.has(id) && (!code || !deletedIds.has(code));
+            });
+            localStorage.setItem(key, JSON.stringify(cleaned));
+          }
+        };
+        cleanStorage('prent_user_posted_properties');
+        cleanStorage('prent_verified_admin_properties');
+        cleanStorage('prent_pending_admin_properties');
+      }
+    } catch {}
+  }, [getDeletedPropertyIds]);
+
+  // Helper to check if a property is genuinely verified & approved by Admin
+  const isApprovedAndVerified = useCallback((p) => {
+    if (!p) return false;
+    const vStatus = String(p.verification_status || '').toUpperCase();
+    // Strictly block PENDING, UNDER_REVIEW, and REJECTED listings from public tenant feed
+    if (vStatus === 'PENDING' || vStatus === 'UNDER_REVIEW' || vStatus === 'REJECTED') {
+      return false;
+    }
+    return vStatus === 'VERIFIED' || p.verified === true || p.is_verified === true;
+  }, []);
+
   // Fetch live properties from backend
   const loadLiveFeedProperties = useCallback(() => {
-    // 1. Load user posted properties (excluding BOOKED properties)
+    const deletedIds = getDeletedPropertyIds();
+
+    // 1. Load user posted properties (STRICTLY ADMIN-VERIFIED and NOT DELETED / NOT BOOKED)
     let userActive = [];
     try {
       const userPosted = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
       if (Array.isArray(userPosted)) {
         userActive = userPosted
-          .filter((p) => p.booking_status !== 'BOOKED')
+          .filter((p) => {
+            if (!p || !p.id) return false;
+            const strId = String(p.id);
+            const strCode = String(p.property_code || '');
+            if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) {
+              return false;
+            }
+            if (p.booking_status === 'BOOKED') return false;
+            // Admin approval requirement: ONLY verified properties can be shown to tenants
+            return isApprovedAndVerified(p);
+          })
           .map((p) => ({
             id: String(p.id),
+            property_code: p.property_code,
             title: p.title,
             location: p.locality || p.city || 'Kolkata',
             city: p.city || 'Kolkata',
@@ -288,20 +346,31 @@ export default function TenantHome() {
               (p.images && p.images[0]) ||
               'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
             verified: true,
+            verification_status: 'VERIFIED',
             booking_status: p.booking_status || 'UNBOOKED',
           }));
       }
     } catch {}
 
     api
-      .get('/properties/search?limit=100')
+      .get('/properties/search?limit=100&verified=true')
       .then(({ data }) => {
         let backendMapped = [];
         if (data?.results?.length > 0) {
           backendMapped = data.results
-            .filter((p) => p.booking_status !== 'BOOKED')
+            .filter((p) => {
+              if (!p || !p.id) return false;
+              const strId = String(p.id);
+              const strCode = String(p.property_code || '');
+              if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) {
+                return false;
+              }
+              if (p.booking_status === 'BOOKED') return false;
+              return isApprovedAndVerified(p);
+            })
             .map((p) => ({
               id: String(p.id),
+              property_code: p.property_code,
               title: p.title,
               location: p.locality || p.city || 'Kolkata',
               city: p.city || 'Kolkata',
@@ -319,6 +388,7 @@ export default function TenantHome() {
                 p.image ||
                 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
               verified: true,
+              verification_status: 'VERIFIED',
               booking_status: p.booking_status || 'UNBOOKED',
             }));
         }
@@ -333,11 +403,9 @@ export default function TenantHome() {
         setProperties(combined);
       })
       .catch(() => {
-        if (userActive.length > 0) {
-          setProperties(userActive);
-        }
+        setProperties(userActive);
       });
-  }, []);
+  }, [getDeletedPropertyIds, isApprovedAndVerified]);
 
   useEffect(() => {
     loadLiveFeedProperties();
@@ -347,13 +415,37 @@ export default function TenantHome() {
       loadLiveFeedProperties();
     }, 4000);
 
+    const handlePropertyDeleted = (e) => {
+      const deletedId = e.detail?.id ? String(e.detail.id) : null;
+      const deletedCode = e.detail?.property_code ? String(e.detail.property_code) : null;
+      if (deletedId || deletedCode) {
+        setProperties((prev) =>
+          prev.filter((p) => String(p.id) !== deletedId && (!deletedCode || String(p.property_code || '') !== deletedCode))
+        );
+        setVerifiedCustomProps((prev) =>
+          prev.filter((p) => String(p.id) !== deletedId && (!deletedCode || String(p.property_code || '') !== deletedCode))
+        );
+      }
+      loadLiveFeedProperties();
+    };
+
     const handleSync = () => loadLiveFeedProperties();
     const unsubscribe = subscribeRealtime((event) => {
-      if (event?.type?.includes('PROPERTY') || event?.type?.includes('VERIFIED')) {
+      if (event?.type === 'PROPERTY_DELETED') {
+        handlePropertyDeleted({ detail: event.payload || {} });
+      } else if (event?.type?.includes('PROPERTY') || event?.type?.includes('VERIFIED')) {
         loadLiveFeedProperties();
       }
     });
 
+    window.addEventListener('prent_property_deleted', handlePropertyDeleted);
+    window.addEventListener('prent_property_modified', (e) => {
+      if (e.detail?.deleted) {
+        handlePropertyDeleted(e);
+      } else {
+        handleSync();
+      }
+    });
     window.addEventListener('prent_property_status_changed', handleSync);
     window.addEventListener('prent_property_verified', handleSync);
     window.addEventListener('prent_new_pending_property', handleSync);
@@ -366,6 +458,7 @@ export default function TenantHome() {
     return () => {
       clearInterval(interval);
       unsubscribe();
+      window.removeEventListener('prent_property_deleted', handlePropertyDeleted);
       window.removeEventListener('prent_property_status_changed', handleSync);
       window.removeEventListener('prent_property_verified', handleSync);
       window.removeEventListener('prent_new_pending_property', handleSync);
@@ -415,7 +508,16 @@ export default function TenantHome() {
   // Real-time synchronization of Admin-verified custom owner/builder listings
   const [verifiedCustomProps, setVerifiedCustomProps] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]');
+      const deletedIds = getDeletedPropertyIds();
+      const list = JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]');
+      return (Array.isArray(list) ? list : []).filter((p) => {
+        if (!p || !p.id) return false;
+        const strId = String(p.id);
+        const strCode = String(p.property_code || '');
+        if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) return false;
+        if (p.booking_status === 'BOOKED') return false;
+        return isApprovedAndVerified(p);
+      });
     } catch {
       return [];
     }
@@ -424,7 +526,18 @@ export default function TenantHome() {
   useEffect(() => {
     const syncVerified = () => {
       try {
-        setVerifiedCustomProps(JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]'));
+        const deletedIds = getDeletedPropertyIds();
+        const list = JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]');
+        setVerifiedCustomProps(
+          (Array.isArray(list) ? list : []).filter((p) => {
+            if (!p || !p.id) return false;
+            const strId = String(p.id);
+            const strCode = String(p.property_code || '');
+            if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) return false;
+            if (p.booking_status === 'BOOKED') return false;
+            return isApprovedAndVerified(p);
+          })
+        );
       } catch { }
     };
     const unsubscribe = subscribeRealtime((event) => {
@@ -437,21 +550,35 @@ export default function TenantHome() {
       window.removeEventListener('prent_property_verified', syncVerified);
       window.removeEventListener('storage', syncVerified);
     };
-  }, []);
+  }, [getDeletedPropertyIds, isApprovedAndVerified]);
 
   // Combined property pool: real admin verified custom properties + live backend properties
   const allProperties = useMemo(() => {
+    const deletedIds = getDeletedPropertyIds();
     const pool = [...verifiedCustomProps, ...properties];
     const seen = new Set();
     const deduped = [];
     for (const p of pool) {
-      if (p && p.id && !seen.has(String(p.id))) {
-        seen.add(String(p.id));
-        deduped.push(p);
+      if (p && p.id) {
+        const strId = String(p.id);
+        const strCode = String(p.property_code || '');
+        if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) {
+          continue;
+        }
+        if (!isApprovedAndVerified(p)) {
+          continue;
+        }
+        if (p.booking_status === 'BOOKED') {
+          continue;
+        }
+        if (!seen.has(strId)) {
+          seen.add(strId);
+          deduped.push(p);
+        }
       }
     }
     return deduped;
-  }, [properties, verifiedCustomProps]);
+  }, [properties, verifiedCustomProps, getDeletedPropertyIds, isApprovedAndVerified]);
 
   // Filter properties
   const filteredListings = allProperties.filter((prop) => {

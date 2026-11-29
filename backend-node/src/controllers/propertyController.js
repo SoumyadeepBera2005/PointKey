@@ -356,7 +356,23 @@ async function deleteProperty(req, res, next) {
     if (prop.verification_status === 'VERIFIED' && !isAdmin) {
       return res.status(403).json({ message: 'Verified listings can only be deleted by Administration' });
     }
+    try { await db.query('DELETE FROM property_media WHERE property_id = ?', [req.params.id]); } catch {}
+    try { await db.query('DELETE FROM visits WHERE property_id = ?', [req.params.id]); } catch {}
+    try { await db.query('DELETE FROM ratings WHERE property_id = ?', [req.params.id]); } catch {}
+    try { await db.query('DELETE FROM messages WHERE property_id = ?', [req.params.id]); } catch {}
+    try { await db.query('DELETE FROM payments WHERE property_id = ?', [req.params.id]); } catch {}
     await db.query('DELETE FROM properties WHERE id = ?', [req.params.id]);
+
+    try {
+      const { cacheDelPattern } = require('../config/redis');
+      if (cacheDelPattern) await cacheDelPattern('search:*');
+    } catch {}
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('property_deleted', { id: req.params.id });
+    }
+
     if (isAdmin) {
       await db.query(
         "INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, details) VALUES (?, 'DELETE_PROPERTY', 'PROPERTY', ?, ?)",

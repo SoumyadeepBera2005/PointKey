@@ -46,8 +46,6 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   // Active step: 1 | 2 | 3
   const [currentStep, setCurrentStep] = useState(1);
 
-  if (!isOpen || !user) return null;
-
   // ==========================================
   // STEP 1: LOCATION & PROPERTY DETAILS
   // ==========================================
@@ -183,17 +181,17 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
 
   // Auto-fetch GPS on opening if not available
   useEffect(() => {
-    if (isOpen && !liveLocation && !isFetchingLocation) {
+    if (isOpen && user && !liveLocation && !isFetchingLocation) {
       fetchLiveLocation();
     }
-  }, [isOpen]);
+  }, [isOpen, user]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !user) return null;
 
   // ==========================================
   // GPS LOCATION FETCHER
   // ==========================================
-  const fetchLiveLocation = () => {
+  function fetchLiveLocation() {
     if (!navigator.geolocation) {
       setLocationError('Geolocation is not supported by your browser.');
       return;

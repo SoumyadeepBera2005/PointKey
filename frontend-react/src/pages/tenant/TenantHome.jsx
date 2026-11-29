@@ -308,6 +308,13 @@ export default function TenantHome() {
   // Fetch live properties from backend
   const loadLiveFeedProperties = useCallback(() => {
     const deletedIds = getDeletedPropertyIds();
+    let bookedIds = new Set();
+    try {
+      const bookedArr = JSON.parse(localStorage.getItem('prent_booked_properties') || '[]');
+      if (Array.isArray(bookedArr)) {
+        bookedIds = new Set(bookedArr.map((b) => String(typeof b === 'object' ? b.id : b)));
+      }
+    } catch {}
 
     // 1. Load user posted properties (STRICTLY ADMIN-VERIFIED and NOT DELETED / NOT BOOKED)
     let userActive = [];
@@ -322,7 +329,7 @@ export default function TenantHome() {
             if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) {
               return false;
             }
-            if (p.booking_status === 'BOOKED') return false;
+            if (String(p.booking_status || '').toUpperCase() === 'BOOKED' || bookedIds.has(strId)) return false;
             // Admin approval requirement: ONLY verified properties can be shown to tenants
             return isApprovedAndVerified(p);
           })
@@ -365,7 +372,7 @@ export default function TenantHome() {
               if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) {
                 return false;
               }
-              if (p.booking_status === 'BOOKED') return false;
+              if (String(p.booking_status || '').toUpperCase() === 'BOOKED' || bookedIds.has(strId)) return false;
               return isApprovedAndVerified(p);
             })
             .map((p) => ({
@@ -433,6 +440,13 @@ export default function TenantHome() {
     const unsubscribe = subscribeRealtime((event) => {
       if (event?.type === 'PROPERTY_DELETED') {
         handlePropertyDeleted({ detail: event.payload || {} });
+      } else if (event?.type === 'PROPERTY_BOOKED') {
+        const bookedId = String(event.payload?.id || event.payload?.property_id || '');
+        if (bookedId) {
+          setProperties((prev) => prev.filter((p) => String(p.id) !== bookedId));
+          setVerifiedCustomProps((prev) => prev.filter((p) => String(p.id) !== bookedId));
+        }
+        loadLiveFeedProperties();
       } else if (event?.type?.includes('PROPERTY') || event?.type?.includes('VERIFIED')) {
         loadLiveFeedProperties();
       }

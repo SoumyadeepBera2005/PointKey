@@ -43,5 +43,16 @@ async function cacheDel(key) {
   try { if (redis) await redis.del(key); } catch { /* best effort */ }
   memStore.delete(key);
 }
+async function cacheFlushPrefix(prefix) {
+  for (const k of memStore.keys()) {
+    if (String(k).startsWith(prefix)) memStore.delete(k);
+  }
+  try {
+    if (redis) {
+      const keys = await redis.keys(`${prefix}*`);
+      if (keys && keys.length > 0) await redis.del(...keys);
+    }
+  } catch { /* best effort */ }
+}
 
-module.exports = { redis, cacheGet, cacheSet, cacheDel };
+module.exports = { redis, cacheGet, cacheSet, cacheDel, cacheFlushPrefix };

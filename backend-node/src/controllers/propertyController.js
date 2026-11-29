@@ -112,7 +112,13 @@ async function getProperty(req, res, next) {
       }
     }
     property.automated_tour_available = true;
-    res.json({ property, unlocked: Boolean(req.isPropertyUnlocked) });
+    const isOwnerOrAdmin = Boolean(req.user && (raw.owner_id === req.user.id || req.user.role === 'ADMIN'));
+    const bookedByOther = Boolean(
+      String(raw.booking_status || '').toUpperCase() === 'BOOKED' &&
+      !req.isPropertyUnlocked &&
+      !isOwnerOrAdmin
+    );
+    res.json({ property, unlocked: Boolean(req.isPropertyUnlocked), booked_by_other: bookedByOther });
   } catch (e) { next(e); }
 }
 

@@ -1,11 +1,12 @@
 const crypto = require('crypto');
 const db = require('../config/db');
 const razorpay = require('../config/razorpay');
+const { cacheFlushPrefix } = require('../config/redis');
 
 /**
  * POST /api/v1/payments/checkout  { property_id, amount?, payment_method }
- * Creates a Razorpay order. Sandbox mode (no keys configured) creates a fake
- * order id so the full unlock flow is demoable end-to-end.
+ * Creates a Razorpay order. Blocks checkout if the property is already booked
+ * or another tenant already has a SUCCESS payment for it.
  */
 async function checkout(req, res, next) {
   try {
@@ -14,8 +15,31 @@ async function checkout(req, res, next) {
 
     let property = null;
     try {
-      const [[dbProp]] = await db.query('SELECT rent_amount, advance_amount FROM properties WHERE id = ?', [property_id]);
+      const [[dbProp]] = await db.query(
+        'SELECT id, rent_amount, advance_amount, booking_status FROM properties WHERE id = ?',
+        [property_id]
+      );
       property = dbProp;
+    } catch {}
+
+    if (property && String(property.booking_status || '').toUpperCase() === 'BOOKED') {
+      return res.status(409).json({
+        message: 'Already Booked — another tenant has already paid and booked this property.',
+        already_booked: true,
+      });
+    }
+
+    try {
+      const [[existingSuccess]] = await db.query(
+        "SELECT id, payer_id FROM payments WHERE property_id = ? AND status = 'SUCCESS' AND payer_id != ? LIMIT 1",
+        [property_id, req.user.id]
+      );
+      if (existingSuccess) {
+        return res.status(409).json({
+          message: 'Already Booked — another tenant has already paid and booked this property.',
+          already_booked: true,
+        });
+      }
     } catch {}
 
     // Fallback: support sample/demo/local properties so checkout works smoothly across all listings
@@ -63,41 +87,93 @@ async function checkout(req, res, next) {
 
 /**
  * POST /api/v1/payments/verify  { order_id, razorpay_payment_id?, razorpay_signature? }
- * Called by the frontend after Razorpay Checkout.
- * Sandbox orders are marked SUCCESS immediately.
+ * Atomically locks the property row so only the first tenant to complete payment
+ * wins the booking; any concurrent tenant gets 409 Already Booked.
  */
 async function verify(req, res, next) {
+  const conn = await db.getConnection();
   try {
     const { order_id, razorpay_payment_id, razorpay_signature } = req.body;
     const isSandbox = String(order_id).startsWith('order_sandbox_');
     let payment = null;
     try {
-      const [[foundPayment]] = await db.query('SELECT * FROM payments WHERE gateway_order_id = ? AND payer_id = ?', [order_id, req.user.id]);
+      const [[foundPayment]] = await conn.query(
+        'SELECT * FROM payments WHERE gateway_order_id = ? AND payer_id = ?',
+        [order_id, req.user.id]
+      );
       payment = foundPayment;
     } catch {}
 
     if (!payment) {
       if (isSandbox) {
-        return res.json({ message: 'Payment verified — property unlocked', status: 'SUCCESS' });
+        return res.json({ message: 'Payment verified — property booked & unlocked', status: 'SUCCESS', booked: true });
       }
       return res.status(404).json({ message: 'Payment not found' });
     }
+
     if (!isSandbox) {
       const expected = crypto
         .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET || '')
         .update(`${order_id}|${razorpay_payment_id}`)
         .digest('hex');
       if (expected !== razorpay_signature) {
-        await db.query("UPDATE payments SET status = 'FAILED' WHERE id = ?", [payment.id]);
+        await conn.query("UPDATE payments SET status = 'FAILED' WHERE id = ?", [payment.id]);
         return res.status(400).json({ message: 'Signature verification failed' });
       }
     }
-    await db.query(
+
+    await conn.beginTransaction();
+
+    // Row-level lock on the property to prevent concurrent double-booking
+    const [[lockedProp]] = await conn.query(
+      'SELECT id, booking_status FROM properties WHERE id = ? FOR UPDATE',
+      [payment.property_id]
+    );
+    const [[otherWinner]] = await conn.query(
+      "SELECT id FROM payments WHERE property_id = ? AND status = 'SUCCESS' AND payer_id != ? LIMIT 1",
+      [payment.property_id, req.user.id]
+    );
+
+    if ((lockedProp && String(lockedProp.booking_status || '').toUpperCase() === 'BOOKED') || otherWinner) {
+      await conn.query(
+        "UPDATE payments SET status = ?, gateway_txn_id = ?, refund_reason = ? WHERE id = ?",
+        [
+          isSandbox ? 'FAILED' : 'REFUND_REQUESTED',
+          razorpay_payment_id || `txn_conflict_${Date.now()}`,
+          'Already Booked by another tenant',
+          payment.id,
+        ]
+      );
+      await conn.commit();
+      return res.status(409).json({
+        message: 'Already Booked! Another tenant completed payment just before you.',
+        already_booked: true,
+      });
+    }
+
+    await conn.query(
       "UPDATE payments SET status = 'SUCCESS', gateway_txn_id = ? WHERE id = ?",
       [razorpay_payment_id || `txn_sandbox_${Date.now()}`, payment.id]
     );
-    res.json({ message: 'Payment verified — property unlocked', status: 'SUCCESS' });
-  } catch (e) { next(e); }
+    await conn.query(
+      "UPDATE properties SET booking_status = 'BOOKED' WHERE id = ?",
+      [payment.property_id]
+    );
+    await conn.commit();
+
+    await cacheFlushPrefix('search:');
+    try {
+      const io = req.app.get('io');
+      if (io) io.emit('property_status_changed', { id: payment.property_id, booking_status: 'BOOKED' });
+    } catch {}
+
+    res.json({ message: 'Payment verified — property booked & unlocked!', status: 'SUCCESS', booked: true });
+  } catch (e) {
+    try { await conn.rollback(); } catch {}
+    next(e);
+  } finally {
+    conn.release();
+  }
 }
 
 // POST /api/v1/payments/webhook  (Razorpay → server; no auth, signature-verified)
@@ -113,10 +189,23 @@ async function webhook(req, res) {
     const event = req.body.event;
     const entity = req.body?.payload?.payment?.entity;
     if (event === 'payment.captured' && entity) {
-      await db.query(
-        "UPDATE payments SET status = 'SUCCESS', gateway_txn_id = ? WHERE gateway_order_id = ?",
-        [entity.id, entity.order_id]
-      );
+      const [[payRow]] = await db.query('SELECT * FROM payments WHERE gateway_order_id = ?', [entity.order_id]);
+      if (payRow) {
+        const [[propRow]] = await db.query('SELECT booking_status FROM properties WHERE id = ?', [payRow.property_id]);
+        if (propRow && String(propRow.booking_status || '').toUpperCase() === 'BOOKED') {
+          await db.query(
+            "UPDATE payments SET status = 'REFUND_REQUESTED', gateway_txn_id = ?, refund_reason = 'Already Booked by another tenant' WHERE id = ?",
+            [entity.id, payRow.id]
+          );
+        } else {
+          await db.query(
+            "UPDATE payments SET status = 'SUCCESS', gateway_txn_id = ? WHERE id = ?",
+            [entity.id, payRow.id]
+          );
+          await db.query("UPDATE properties SET booking_status = 'BOOKED' WHERE id = ?", [payRow.property_id]);
+          await cacheFlushPrefix('search:');
+        }
+      }
     } else if (event === 'payment.failed' && entity) {
       await db.query("UPDATE payments SET status = 'FAILED' WHERE gateway_order_id = ?", [entity.order_id]);
     }

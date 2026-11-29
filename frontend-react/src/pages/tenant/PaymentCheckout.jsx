@@ -38,11 +38,49 @@ export default function PaymentCheckout() {
   const [property, setProperty] = useState(null);
   const [method, setMethod] = useState('UPI');
   const [busy, setBusy] = useState(false);
+  const [alreadyBooked, setAlreadyBooked] = useState(false);
   const [toast, setToast] = useState(null);
+
+  const markPropertyBookedLocally = (bookedByMe = true) => {
+    try {
+      const updateList = (key) => {
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        if (Array.isArray(list)) {
+          const next = list.map((p) =>
+            String(p.id) === String(id) || String(p.property_code) === String(id)
+              ? { ...p, booking_status: 'BOOKED' }
+              : p
+          );
+          localStorage.setItem(key, JSON.stringify(next));
+        }
+      };
+      updateList('prent_user_posted_properties');
+      updateList('prent_verified_admin_properties');
+      updateList('prent_pending_admin_properties');
+
+      const bookedList = JSON.parse(localStorage.getItem('prent_booked_properties') || '[]');
+      if (!bookedList.some((b) => String(b.id) === String(id))) {
+        bookedList.unshift({
+          ...(property || { id }),
+          id: String(id),
+          booking_status: 'BOOKED',
+          booked_by_id: bookedByMe ? user?.id : 'other',
+          booked_at: new Date().toISOString(),
+        });
+        localStorage.setItem('prent_booked_properties', JSON.stringify(bookedList));
+      }
+      window.dispatchEvent(new CustomEvent('prent_property_status_changed', { detail: { id, booking_status: 'BOOKED' } }));
+      publishRealtime('PROPERTY_BOOKED', { id: String(id), property_id: String(id), booking_status: 'BOOKED', booked_by_id: bookedByMe ? user?.id : 'other' });
+    } catch {}
+  };
 
   useEffect(() => {
     // 1. Check local storage first for user-posted or admin-verified property
     try {
+      const bookedList = JSON.parse(localStorage.getItem('prent_booked_properties') || '[]');
+      const isLocallyBooked = bookedList.some((b) => String(b.id) === String(id) && b.booked_by_id !== user?.id);
+      if (isLocallyBooked) setAlreadyBooked(true);
+
       const localProps = [
         ...JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]'),
         ...JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]'),
@@ -52,6 +90,9 @@ export default function PaymentCheckout() {
         (lp) => String(lp.id) === String(id) || String(lp.property_code) === String(id)
       );
       if (matched) {
+        if (String(matched.booking_status || '').toUpperCase() === 'BOOKED') {
+          setAlreadyBooked(true);
+        }
         setProperty({
           id: matched.id,
           title: matched.title,
@@ -60,6 +101,7 @@ export default function PaymentCheckout() {
           property_code: matched.property_code || id,
           rent_amount: matched.rent_amount || matched.price || 5000,
           advance_amount: matched.advance_amount || matched.deposit || 1000,
+          booking_status: matched.booking_status,
         });
       }
     } catch {}
@@ -68,6 +110,9 @@ export default function PaymentCheckout() {
     api.get(`/properties/${id}`)
       .then(({ data }) => {
         if (data?.property) setProperty(data.property);
+        if (data?.booked_by_other || (String(data?.property?.booking_status || '').toUpperCase() === 'BOOKED' && !data?.unlocked)) {
+          setAlreadyBooked(true);
+        }
       })
       .catch(() => {
         // Fallback for sample demo properties
@@ -106,6 +151,15 @@ export default function PaymentCheckout() {
         razorpay_signature: razorpayResponse.razorpay_signature,
       });
     } catch (e) {
+      if (e.response?.status === 409 || e.response?.data?.already_booked) {
+        setAlreadyBooked(true);
+        markPropertyBookedLocally(false);
+        setToast({
+          type: 'error',
+          message: e.response?.data?.message || '⛔ Already Booked! Another tenant completed payment just before you.',
+        });
+        return;
+      }
       console.warn('Verify notice:', e.message);
     }
 
@@ -117,15 +171,22 @@ export default function PaymentCheckout() {
       }
     } catch {}
 
+    // Mark property as BOOKED so other tenants cannot see or book it
+    markPropertyBookedLocally(true);
+
     // Real-time broadcast so PropertyDetails tab instantly unlocks
     publishRealtime('PROPERTY_UNLOCKED', { property_id: id });
     window.dispatchEvent(new CustomEvent('prent_property_unlocked', { detail: { id } }));
 
-    setToast({ type: 'success', message: 'Payment successful — property unlocked!' });
+    setToast({ type: 'success', message: 'Payment successful — property booked & unlocked!' });
     setTimeout(() => navigate(`/tenant/property/${id}`), 1000);
   };
 
   const pay = async () => {
+    if (alreadyBooked) {
+      setToast({ type: 'error', message: '⛔ Already Booked! Another tenant has already paid and booked this property.' });
+      return;
+    }
     if (isSuspended) {
       setToast({ type: 'error', message: '⚠️ Payments are disabled: Your account is suspended for rule violations (Strike 1). Appeal via chatbot.' });
       return;
@@ -141,6 +202,15 @@ export default function PaymentCheckout() {
         const res = await api.post('/payments/checkout', { property_id: id, payment_method: method });
         order = res.data;
       } catch (checkoutErr) {
+        if (checkoutErr.response?.status === 409 || checkoutErr.response?.data?.already_booked) {
+          setAlreadyBooked(true);
+          markPropertyBookedLocally(false);
+          setToast({
+            type: 'error',
+            message: checkoutErr.response?.data?.message || '⛔ Already Booked! Another tenant has already booked this property.',
+          });
+          return;
+        }
         console.warn('Checkout API notice, falling back to sandbox order:', checkoutErr.message);
         order = {
           order_id: `order_sandbox_${Date.now()}`,
@@ -196,6 +266,16 @@ export default function PaymentCheckout() {
               </div>
             </div>
           )}
+          {alreadyBooked && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-900">
+              <Ban size={18} className="shrink-0 text-rose-600 mt-0.5" />
+              <div>
+                <strong className="block font-bold">Already Booked</strong>
+                <span>Another tenant has already completed payment and booked this property. You cannot book or pay for it.</span>
+              </div>
+            </div>
+          )}
+
           {isSuspended && (
             <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
               <AlertTriangle size={18} className="shrink-0 text-amber-600 mt-0.5" />
@@ -221,14 +301,14 @@ export default function PaymentCheckout() {
           </p>
           <div className="mt-4 space-y-2">
             {METHODS.map(({ id: mid, label, icon: Icon }) => (
-              <button key={mid} onClick={() => setMethod(mid)} disabled={isSuspended || isBlocked} role="radio" aria-checked={method === mid} className={`flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left text-sm font-semibold transition ${method === mid ? 'border-trust bg-emerald-50/50 text-trust shadow-md' : 'border-slate-200 text-slate-600 hover:border-emerald-300'} ${isSuspended || isBlocked ? 'opacity-50 cursor-not-allowed' : ''}`}>
+              <button key={mid} onClick={() => setMethod(mid)} disabled={alreadyBooked || isSuspended || isBlocked} role="radio" aria-checked={method === mid} className={`flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left text-sm font-semibold transition ${method === mid ? 'border-trust bg-emerald-50/50 text-trust shadow-md' : 'border-slate-200 text-slate-600 hover:border-emerald-300'} ${alreadyBooked || isSuspended || isBlocked ? 'opacity-50 cursor-not-allowed' : ''}`}>
                 <Icon size={20} /> {label}
                 <span className={`ml-auto h-4 w-4 rounded-full border-2 ${method === mid ? 'border-trust bg-trust' : 'border-slate-300'}`} />
               </button>
             ))}
           </div>
-          <Button className={`mt-5 w-full ${isSuspended || isBlocked ? '!bg-slate-400 !cursor-not-allowed hover:!bg-slate-400' : ''}`} onClick={pay} disabled={busy || isSuspended || isBlocked}>
-            {busy ? <Loader2 className="animate-spin" size={18} /> : isSuspended ? 'Payment Disabled (Account Suspended)' : isBlocked ? 'Permanently Blocked' : <>Pay {property ? formatINR(property.advance_amount) : ''} &amp; Unlock</>}
+          <Button className={`mt-5 w-full ${alreadyBooked || isSuspended || isBlocked ? '!bg-slate-400 !cursor-not-allowed hover:!bg-slate-400' : ''}`} onClick={pay} disabled={busy || alreadyBooked || isSuspended || isBlocked}>
+            {busy ? <Loader2 className="animate-spin" size={18} /> : alreadyBooked ? 'Already Booked' : isSuspended ? 'Payment Disabled (Account Suspended)' : isBlocked ? 'Permanently Blocked' : <>Pay {property ? formatINR(property.advance_amount) : ''} &amp; Unlock</>}
           </Button>
           <p className="mt-2 text-center text-[10px] text-slate-400">Payments processed securely by Razorpay. Never share your OTP/PIN.</p>
         </div>

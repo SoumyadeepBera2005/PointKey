@@ -51,6 +51,7 @@ export default function PropertyDetails() {
 
   const [property, setProperty] = useState(null);
   const [unlocked, setUnlocked] = useState(false);
+  const [bookedByOther, setBookedByOther] = useState(false);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
   const [rating, setRating] = useState(0);
@@ -123,6 +124,7 @@ export default function PropertyDetails() {
         }
         setProperty(prop);
         setUnlocked(Boolean(data.unlocked || isLocallyUnlocked));
+        setBookedByOther(Boolean(data.booked_by_other));
       })
       .catch(() => {
         // 1. Check local storage first for user-posted or admin-verified property!
@@ -925,7 +927,17 @@ export default function PropertyDetails() {
 
             {/* Unlock & Visit Action Section */}
             <div className="mt-6">
-              {!unlocked ? (
+              {bookedByOther ? (
+                <div className="w-full rounded-2xl p-4 bg-rose-50 border-2 border-rose-300 text-center space-y-1.5">
+                  <div className="flex items-center justify-center gap-2 text-rose-800 font-black text-sm">
+                    <Lock size={16} className="text-rose-600" />
+                    <span>Already Booked</span>
+                  </div>
+                  <p className="text-xs text-rose-700 font-medium">
+                    Another tenant has already completed payment and booked this property.
+                  </p>
+                </div>
+              ) : !unlocked ? (
                 <div className="space-y-2.5">
                   <button
                     type="button"

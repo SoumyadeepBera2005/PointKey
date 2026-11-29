@@ -6,6 +6,7 @@ import PropertyCard from '../../components/property/PropertyCard';
 import Skeleton from '../../components/ui/Skeleton';
 import { useLocation } from '../../context/LocationContext';
 import api from '../../services/api';
+import { subscribeRealtime } from '../../services/realtimeSync';
 
 export default function SearchResults() {
   const [params] = useSearchParams();
@@ -24,10 +25,14 @@ export default function SearchResults() {
         const deletedIds = new Set(
           JSON.parse(localStorage.getItem('prent_deleted_property_ids') || '[]').map(String)
         );
+        const bookedIds = new Set(
+          JSON.parse(localStorage.getItem('prent_booked_properties') || '[]').map((b) => String(b.id || b))
+        );
         const raw = data.results || [];
         const filtered = raw.filter((p) => {
           if (!p || !p.id) return false;
           if (deletedIds.has(String(p.id)) || (p.property_code && deletedIds.has(String(p.property_code)))) return false;
+          if (String(p.booking_status || '').toUpperCase() === 'BOOKED' || bookedIds.has(String(p.id))) return false;
           const vStatus = String(p.verification_status || '').toUpperCase();
           if (vStatus === 'PENDING' || vStatus === 'UNDER_REVIEW' || vStatus === 'REJECTED') return false;
           return vStatus === 'VERIFIED' || p.verified === true || p.is_verified === true;
@@ -36,6 +41,16 @@ export default function SearchResults() {
       })
       .catch((err) => setError(err.response?.data?.message || 'Search failed'))
       .finally(() => setLoading(false));
+
+    const unsubscribe = subscribeRealtime((event) => {
+      if (event?.type === 'PROPERTY_BOOKED' || event?.type === 'PROPERTY_STATUS_CHANGED') {
+        const bookedId = String(event.payload?.id || event.payload?.property_id || '');
+        if (bookedId && event.payload?.booking_status !== 'UNBOOKED') {
+          setResults((prev) => prev.filter((p) => String(p.id) !== bookedId));
+        }
+      }
+    });
+    return () => unsubscribe();
   }, [params, coords]);
 
   const activeFilters = [...params.entries()].filter(([k]) => !['lat', 'lng', 'radiusKm', 'limit'].includes(k));

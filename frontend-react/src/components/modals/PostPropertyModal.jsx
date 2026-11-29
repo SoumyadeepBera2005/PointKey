@@ -23,7 +23,8 @@ import {
   Eye,
   Edit3,
   ShieldCheck,
-  FileCheck
+  FileCheck,
+  User
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -111,7 +112,37 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   const [listerType, setListerType] = useState('Owner');
 
   // ==========================================
-  // STEP 2: RENTAL DETAILS
+  // STEP 2: OWNER / LISTER DETAILS (NEW STEP)
+  // ==========================================
+  const [ownerFullName, setOwnerFullName] = useState(user?.name || user?.full_name || '');
+  const [ownerRole, setOwnerRole] = useState('Owner');
+  const [ownerPhone, setOwnerPhone] = useState(user?.phone || '');
+  const [ownerWhatsapp, setOwnerWhatsapp] = useState(user?.phone || '');
+  const [sameAsPhone, setSameAsPhone] = useState(true);
+  const [ownerEmail, setOwnerEmail] = useState(user?.email || '');
+  const [ownerAltPhone, setOwnerAltPhone] = useState('');
+  const [ownerCityAddress, setOwnerCityAddress] = useState(locality || 'Kolkata');
+  const [contactTimePreference, setContactTimePreference] = useState('Any Time (9 AM – 9 PM)');
+
+  // Sync owner info from user context when user loads
+  useEffect(() => {
+    if (user) {
+      if (!ownerFullName) setOwnerFullName(user?.name || user?.full_name || '');
+      if (!ownerPhone) {
+        setOwnerPhone(user?.phone || '');
+        if (sameAsPhone) setOwnerWhatsapp(user?.phone || '');
+      }
+      if (!ownerEmail) setOwnerEmail(user?.email || '');
+    }
+  }, [user]);
+
+  // Keep owner role in sync with listerType
+  useEffect(() => {
+    setOwnerRole(listerType);
+  }, [listerType]);
+
+  // ==========================================
+  // STEP 3: RENTAL DETAILS
   // ==========================================
   // 1. Monthly Rent
   const [monthlyRent, setMonthlyRent] = useState('');
@@ -336,8 +367,37 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
     return Object.keys(errors).length === 0;
   };
 
-  // Step 2 validation
+  // Step 2 validation (Owner Details)
   const validateStep2 = () => {
+    const errors = {};
+    if (!ownerFullName.trim()) {
+      errors.ownerFullName = 'Owner / Lister full name is required.';
+    }
+    const cleanPhone = ownerPhone.replace(/\D/g, '');
+    if (!cleanPhone || cleanPhone.length < 10) {
+      errors.ownerPhone = 'Valid 10-digit primary mobile number is required.';
+    }
+    if (!sameAsPhone) {
+      const cleanWhatsapp = ownerWhatsapp.replace(/\D/g, '');
+      if (!cleanWhatsapp || cleanWhatsapp.length < 10) {
+        errors.ownerWhatsapp = 'Valid 10-digit WhatsApp number is required.';
+      }
+    }
+    if (!ownerEmail.trim() || !ownerEmail.includes('@')) {
+      errors.ownerEmail = 'Valid email address is required for tenant updates.';
+    }
+    if (!ownerCityAddress.trim()) {
+      errors.ownerCityAddress = 'Owner residential area / city is required.';
+    }
+    setStepErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return Object.keys(errors).length === 0;
+  };
+
+  // Step 3 validation (Rental Details)
+  const validateStep3 = () => {
     const errors = {};
     if (!monthlyRent || Number(monthlyRent) <= 0) {
       errors.monthlyRent = 'Monthly rent amount is required.';
@@ -346,19 +406,77 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
       errors.depositAmount = 'Please enter security deposit amount or choose "No Deposit".';
     }
     setStepErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     return Object.keys(errors).length === 0;
   };
 
-  // Step 3 validation
-  const validateStep3 = () => {
+  // Step 4 validation - ALL fields & uploads are mandatory
+  const validateStep4 = () => {
     const errors = {};
-    if (!photoBedroom && !photoLiving && !photoBathroom && !photoKitchen && !photoOutside) {
-      errors.photos = 'Please upload at least 1 property photograph (Bedroom, Bathroom, etc.).';
+
+    // 1. All 5 photos are strictly mandatory
+    if (!photoBedroom) errors.photoBedroom = 'Bedroom photo is required.';
+    if (!photoBathroom) errors.photoBathroom = 'Bathroom photo is required.';
+    if (!photoKitchen) errors.photoKitchen = 'Kitchen photo is required.';
+    if (!photoLiving) errors.photoLiving = 'Balcony / Living photo is required.';
+    if (!photoOutside) errors.photoOutside = 'Outside of House photo is required.';
+
+    if (!photoBedroom || !photoBathroom || !photoKitchen || !photoLiving || !photoOutside) {
+      errors.photos = 'All 5 property photos must be uploaded (Bedroom, Bathroom, Kitchen, Balcony/Living, Outside of House).';
     }
+
+    // 2. Video is mandatory
+    if (!videoFile) {
+      errors.video = 'Property walkthrough video is required (up to 20MB).';
+    }
+
+    // 3. Ownership document is mandatory
+    if (!ownershipDoc) {
+      errors.ownershipDoc = 'Ownership document is required (Registered Sale Deed, Possession Letter, etc.).';
+    }
+
+    // 4. Electricity bill is mandatory
+    if (!electricityBill) {
+      errors.electricityBill = 'Previous month electricity bill is required.';
+    }
+
+    // 5. Tax receipt is mandatory
+    if (!taxReceipt) {
+      errors.taxReceipt = 'Property tax receipt is required.';
+    }
+
+    // 6. ID Proof is mandatory
+    if (!idProof) {
+      errors.idProof = 'Owner / Lister Government ID proof is required (Aadhar, Voter, Pan, Ration Card).';
+    }
+
+    // 7. All 4 declarations are mandatory
     if (!declAccurate || !declPermission || !declTerms || !declNoFraud) {
       errors.declaration = 'All 4 declarations must be checked before submitting.';
     }
+
     setStepErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
+      const missingList = [];
+      if (!photoBedroom) missingList.push('1. Bedroom Photo');
+      if (!photoBathroom) missingList.push('2. Bathroom Photo');
+      if (!photoKitchen) missingList.push('3. Kitchen Photo');
+      if (!photoLiving) missingList.push('4. Balcony / Living Photo');
+      if (!photoOutside) missingList.push('5. Outside of House Photo');
+      if (!videoFile) missingList.push('6. Property Walkthrough Video');
+      if (!ownershipDoc) missingList.push('7. Ownership Document');
+      if (!electricityBill) missingList.push('8. Previous Month Electricity Bill');
+      if (!taxReceipt) missingList.push('9. Property Tax Receipt');
+      if (!idProof) missingList.push('10. Government ID Proof');
+      if (!declAccurate || !declPermission || !declTerms || !declNoFraud) missingList.push('11. All 4 Declarations');
+
+      alert(`⚠️ Please upload all required fields before submitting. Missing:\n\n${missingList.join('\n')}`);
+      formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     return Object.keys(errors).length === 0;
   };
 
@@ -372,6 +490,11 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
     } else if (currentStep === 2) {
       if (validateStep2()) {
         setCurrentStep(3);
+        formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } else if (currentStep === 3) {
+      if (validateStep3()) {
+        setCurrentStep(4);
         formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
@@ -389,7 +512,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   // ==========================================
   const handleSubmit = async (e) => {
     e?.preventDefault();
-    if (!validateStep3()) return;
+    if (!validateStep4()) return;
 
     setIsSubmitting(true);
 
@@ -526,12 +649,26 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
 
       // Owner details
       owner_id: user?.id || 'owner-guest',
-      owner_name: user?.name || user?.full_name || 'Property Owner',
-      owner_phone: user?.phone || '',
-      owner_email: user?.email || '',
+      owner_name: ownerFullName.trim() || user?.name || user?.full_name || 'Property Owner',
+      owner_phone: ownerPhone.trim() || user?.phone || '',
+      owner_whatsapp: sameAsPhone ? (ownerPhone.trim() || user?.phone || '') : (ownerWhatsapp.trim() || ownerPhone.trim()),
+      owner_email: ownerEmail.trim() || user?.email || '',
+      owner_alt_phone: ownerAltPhone.trim() || null,
+      alternate_phone: ownerAltPhone.trim() || null,
+      owner_address: ownerCityAddress.trim() || null,
+      contact_time_preference: contactTimePreference,
+      owner_role: ownerRole || listerType || 'Owner',
 
       // Complete structured specs stored in nearby_landmarks JSON column for backend compatibility
       nearby_landmarks: {
+        owner_name: ownerFullName.trim() || user?.name || 'Property Owner',
+        owner_phone: ownerPhone.trim() || user?.phone || '',
+        owner_whatsapp: sameAsPhone ? ownerPhone.trim() : ownerWhatsapp.trim(),
+        owner_email: ownerEmail.trim() || user?.email || '',
+        owner_alt_phone: ownerAltPhone.trim() || null,
+        owner_address: ownerCityAddress.trim() || null,
+        contact_time_preference: contactTimePreference,
+        owner_role: ownerRole || listerType || 'Owner',
         property_type: propertyType,
         gender_spec: genderSpec,
         type_details: typeConfigDetail,
@@ -764,18 +901,18 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                   NO BROKERS • ZERO BROKERAGE DIRECT LISTING
                 </span>
                 <span className="text-xs font-black text-[#FF9A1F]">
-                  Step {currentStep} of 3
+                  Step {currentStep} of 4
                 </span>
               </div>
 
               <h2 className="text-xl sm:text-2xl font-black text-[#17324D] mt-1">
-                Post Your Property for Free in Just 3 Easy Steps!
+                Post Your Property for Free in Just 4 Easy Steps!
               </h2>
 
               {/* Step Navigation Tabs */}
-              <div className="grid grid-cols-3 gap-2 mt-3 text-xs font-black text-center">
+              <div className="grid grid-cols-4 gap-1 sm:gap-2 mt-3 text-[11px] sm:text-xs font-black text-center">
                 <div
-                  className={`py-2 px-1 rounded-xl transition border ${
+                  className={`py-2 px-1 rounded-xl transition border truncate ${
                     currentStep === 1
                       ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
                       : currentStep > 1
@@ -783,10 +920,10 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>1. Location &amp; Property</span>
+                  <span>1. Property</span>
                 </div>
                 <div
-                  className={`py-2 px-1 rounded-xl transition border ${
+                  className={`py-2 px-1 rounded-xl transition border truncate ${
                     currentStep === 2
                       ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
                       : currentStep > 2
@@ -794,16 +931,27 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>2. Rental Details</span>
+                  <span>2. Owner</span>
                 </div>
                 <div
-                  className={`py-2 px-1 rounded-xl transition border ${
+                  className={`py-2 px-1 rounded-xl transition border truncate ${
                     currentStep === 3
+                      ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                      : currentStep > 3
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-white/60 text-slate-500 border-slate-200'
+                  }`}
+                >
+                  <span>3. Rental</span>
+                </div>
+                <div
+                  className={`py-2 px-1 rounded-xl transition border truncate ${
+                    currentStep === 4
                       ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>3. Photos &amp; Documents</span>
+                  <span>4. Photos &amp; Docs</span>
                 </div>
               </div>
             </div>
@@ -1348,9 +1496,244 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               )}
 
               {/* ==============================================================
-                  STEP 2: RENTAL DETAILS
+                  STEP 2: OWNER / LISTER DETAILS (NEW STEP)
                   ============================================================== */}
               {currentStep === 2 && (
+                <div className="space-y-4">
+                  <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                        <User size={15} className="text-[#1f4d3f]" />
+                        <span>Owner &amp; Contact Details</span>
+                      </h3>
+                      <p className="text-[11px] text-emerald-800 mt-0.5">
+                        Prospective tenants &amp; PointKey will contact you via these verified details.
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-white text-[#1f4d3f] border border-emerald-300 text-[10px] font-black uppercase">
+                      {listerType} Profile
+                    </span>
+                  </div>
+
+                  {/* 1. Full Name */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
+                      <span>1. Owner / Builder Full Name *</span>
+                      <span className="text-[10px] text-slate-500 font-medium">As on Govt ID</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={ownerFullName}
+                      onChange={(e) => {
+                        setOwnerFullName(e.target.value);
+                        if (stepErrors.ownerFullName) setStepErrors((prev) => ({ ...prev, ownerFullName: '' }));
+                      }}
+                      placeholder="e.g. Rahul Sharma"
+                      className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f] outline-none ${
+                        stepErrors.ownerFullName ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                      }`}
+                    />
+                    {stepErrors.ownerFullName && (
+                      <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownerFullName}</p>
+                    )}
+                  </div>
+
+                  {/* 2. Lister Role Selection */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black text-[#17324D]">
+                      2. Your Role with Respect to this Property *
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { label: 'Owner', desc: 'Property Owner' },
+                        { label: 'Builder', desc: 'Builder / Developer' },
+                        { label: 'Co-Owner', desc: 'Family Co-Owner' },
+                        { label: 'Caretaker', desc: 'Property Manager' },
+                      ].map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => {
+                            setOwnerRole(item.label);
+                            if (item.label === 'Owner' || item.label === 'Builder') {
+                              setListerType(item.label);
+                            }
+                          }}
+                          className={`p-2.5 rounded-xl border text-xs font-black transition cursor-pointer text-left ${
+                            ownerRole === item.label
+                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
+                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
+                          }`}
+                        >
+                          <span className="block text-xs font-extrabold">{item.label}</span>
+                          <span className={`block text-[10px] font-normal ${ownerRole === item.label ? 'text-emerald-100' : 'text-slate-500'}`}>
+                            {item.desc}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 3. Primary Mobile & WhatsApp */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Primary Mobile */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
+                        <span>3. Primary Mobile Number *</span>
+                        <span className="text-[10px] text-slate-500 font-medium">10 digits</span>
+                      </label>
+                      <div className="relative flex items-center">
+                        <span className="absolute left-3 text-xs font-bold text-slate-500">+91</span>
+                        <input
+                          type="tel"
+                          maxLength={10}
+                          value={ownerPhone}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/\D/g, '');
+                            setOwnerPhone(val);
+                            if (sameAsPhone) setOwnerWhatsapp(val);
+                            if (stepErrors.ownerPhone) setStepErrors((prev) => ({ ...prev, ownerPhone: '' }));
+                          }}
+                          placeholder="9830144520"
+                          className={`w-full pl-12 pr-3.5 py-2.5 rounded-xl border bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f] outline-none ${
+                            stepErrors.ownerPhone ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
+                        />
+                      </div>
+                      {stepErrors.ownerPhone && (
+                        <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownerPhone}</p>
+                      )}
+                    </div>
+
+                    {/* WhatsApp Number */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-black text-[#17324D]">4. WhatsApp Number *</label>
+                        <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#1f4d3f] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sameAsPhone}
+                            onChange={(e) => {
+                              setSameAsPhone(e.target.checked);
+                              if (e.target.checked) setOwnerWhatsapp(ownerPhone);
+                            }}
+                            className="rounded text-[#1f4d3f] focus:ring-[#1f4d3f]"
+                          />
+                          <span>Same as Mobile</span>
+                        </label>
+                      </div>
+                      <div className="relative flex items-center">
+                        <span className="absolute left-3 text-xs font-bold text-slate-500">+91</span>
+                        <input
+                          type="tel"
+                          maxLength={10}
+                          disabled={sameAsPhone}
+                          value={sameAsPhone ? ownerPhone : ownerWhatsapp}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/\D/g, '');
+                            setOwnerWhatsapp(val);
+                            if (stepErrors.ownerWhatsapp) setStepErrors((prev) => ({ ...prev, ownerWhatsapp: '' }));
+                          }}
+                          placeholder="9830144520"
+                          className={`w-full pl-12 pr-3.5 py-2.5 rounded-xl border bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f] outline-none disabled:bg-slate-100 disabled:text-slate-500 ${
+                            stepErrors.ownerWhatsapp ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
+                        />
+                      </div>
+                      {stepErrors.ownerWhatsapp && (
+                        <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownerWhatsapp}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 4. Email & Alternate Phone */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Email */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-[#17324D]">5. Email Address *</label>
+                      <input
+                        type="email"
+                        value={ownerEmail}
+                        onChange={(e) => {
+                          setOwnerEmail(e.target.value);
+                          if (stepErrors.ownerEmail) setStepErrors((prev) => ({ ...prev, ownerEmail: '' }));
+                        }}
+                        placeholder="owner@example.com"
+                        className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f] outline-none ${
+                          stepErrors.ownerEmail ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                        }`}
+                      />
+                      {stepErrors.ownerEmail && (
+                        <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownerEmail}</p>
+                      )}
+                    </div>
+
+                    {/* Alternate Phone */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
+                        <span>6. Alternate / Emergency Phone</span>
+                        <span className="text-[10px] text-slate-400 font-medium">Optional</span>
+                      </label>
+                      <div className="relative flex items-center">
+                        <span className="absolute left-3 text-xs font-bold text-slate-500">+91</span>
+                        <input
+                          type="tel"
+                          maxLength={10}
+                          value={ownerAltPhone}
+                          onChange={(e) => setOwnerAltPhone(e.target.value.replace(/\D/g, ''))}
+                          placeholder="Optional second number"
+                          className="w-full pl-12 pr-3.5 py-2.5 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f] outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 5. Owner City / Address & Preferred Time */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-[#17324D]">
+                        7. Owner / Builder City &amp; Residential Area *
+                      </label>
+                      <input
+                        type="text"
+                        value={ownerCityAddress}
+                        onChange={(e) => {
+                          setOwnerCityAddress(e.target.value);
+                          if (stepErrors.ownerCityAddress) setStepErrors((prev) => ({ ...prev, ownerCityAddress: '' }));
+                        }}
+                        placeholder="e.g. Salt Lake, Kolkata"
+                        className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f] outline-none ${
+                          stepErrors.ownerCityAddress ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                        }`}
+                      />
+                      {stepErrors.ownerCityAddress && (
+                        <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownerCityAddress}</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-[#17324D]">
+                        8. Preferred Contact &amp; Visit Discussion Time
+                      </label>
+                      <select
+                        value={contactTimePreference}
+                        onChange={(e) => setContactTimePreference(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f]"
+                      >
+                        <option value="Any Time (9 AM – 9 PM)">Any Time (9 AM – 9 PM)</option>
+                        <option value="Morning (9 AM – 12 PM)">Morning (9 AM – 12 PM)</option>
+                        <option value="Afternoon (12 PM – 5 PM)">Afternoon (12 PM – 5 PM)</option>
+                        <option value="Evening (5 PM – 9 PM)">Evening (5 PM – 9 PM)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ==============================================================
+                  STEP 3: RENTAL DETAILS
+                  ============================================================== */}
+              {currentStep === 3 && (
                 <div className="space-y-4">
                   {/* 1. Monthly Rent */}
                   <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5">
@@ -1586,70 +1969,77 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               )}
 
               {/* ==============================================================
-                  STEP 3: PHOTOS & DOCUMENTS UPLOAD
+                  STEP 4: PHOTOS & DOCUMENTS UPLOAD
                   ============================================================== */}
-              {currentStep === 3 && (
+              {currentStep === 4 && (
                 <div className="space-y-5">
                   {/* 1. 5 Photos Specification */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
                         <Camera size={15} className="text-[#1f4d3f]" />
-                        <span>1. Property Photos (5 Different Angles) *</span>
+                        <span>1. Property Photos (5 Different Angles - All Mandatory) *</span>
                       </label>
-                      <span className="text-[10px] text-slate-500 font-bold">All 5 areas recommended</span>
+                      <span className="text-[10px] text-rose-600 font-bold">All 5 photos required</span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                       {[
-                        { label: 'Bedroom', state: photoBedroom, setter: setPhotoBedroom },
-                        { label: 'Bathroom', state: photoBathroom, setter: setPhotoBathroom },
-                        { label: 'Kitchen', state: photoKitchen, setter: setPhotoKitchen },
-                        { label: 'Balcony / Living', state: photoLiving, setter: setPhotoLiving },
-                        { label: 'Outside of House', state: photoOutside, setter: setPhotoOutside },
-                      ].map((slot, index) => (
-                        <div
-                          key={slot.label}
-                          className="p-2.5 rounded-2xl border border-[#d8cba9] bg-white flex flex-col items-center justify-between min-h-[140px] text-center relative group"
-                        >
-                          <span className="text-[11px] font-black text-[#0b2545] mb-1">
-                            {index + 1}. {slot.label}
-                          </span>
+                        { label: 'Bedroom', state: photoBedroom, setter: setPhotoBedroom, errorKey: 'photoBedroom' },
+                        { label: 'Bathroom', state: photoBathroom, setter: setPhotoBathroom, errorKey: 'photoBathroom' },
+                        { label: 'Kitchen', state: photoKitchen, setter: setPhotoKitchen, errorKey: 'photoKitchen' },
+                        { label: 'Balcony / Living', state: photoLiving, setter: setPhotoLiving, errorKey: 'photoLiving' },
+                        { label: 'Outside of House', state: photoOutside, setter: setPhotoOutside, errorKey: 'photoOutside' },
+                      ].map((slot, index) => {
+                        const isMissing = !slot.state && (stepErrors.photos || stepErrors[slot.errorKey]);
+                        return (
+                          <div
+                            key={slot.label}
+                            className={`p-2.5 rounded-2xl border bg-white flex flex-col items-center justify-between min-h-[140px] text-center relative group transition ${
+                              isMissing ? 'border-rose-500 bg-rose-50/20 shadow-xs ring-1 ring-rose-400' : 'border-[#d8cba9]'
+                            }`}
+                          >
+                            <span className="text-[11px] font-black text-[#0b2545] mb-1">
+                              {index + 1}. {slot.label} <span className="text-rose-500">*</span>
+                            </span>
 
-                          {slot.state?.dataUrl ? (
-                            <div className="relative w-full h-20 rounded-xl overflow-hidden border border-[#e8e0d3]">
-                              <img
-                                src={slot.state.dataUrl}
-                                alt={slot.label}
-                                className="w-full h-full object-cover"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => slot.setter(null)}
-                                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs shadow-xs"
-                                title="Remove photo"
-                              >
-                                <X size={12} />
-                              </button>
-                            </div>
-                          ) : (
-                            <label className="w-full h-20 rounded-xl border-2 border-dashed border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] flex flex-col items-center justify-center cursor-pointer transition">
-                              <Camera size={20} className="text-slate-400 group-hover:text-[#1f4d3f]" />
-                              <span className="text-[10px] font-bold text-slate-500 mt-1">Upload</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={(e) => handlePhotoSelect(e, slot.setter, slot.label)}
-                                className="hidden"
-                              />
-                            </label>
-                          )}
+                            {slot.state?.dataUrl ? (
+                              <div className="relative w-full h-20 rounded-xl overflow-hidden border border-[#e8e0d3]">
+                                <img
+                                  src={slot.state.dataUrl}
+                                  alt={slot.label}
+                                  className="w-full h-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => slot.setter(null)}
+                                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs shadow-xs"
+                                  title="Remove photo"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ) : (
+                              <label className={`w-full h-20 rounded-xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition ${
+                                isMissing ? 'border-rose-400 bg-rose-50 hover:border-rose-600' : 'border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee]'
+                              }`}>
+                                <Camera size={20} className={isMissing ? 'text-rose-500' : 'text-slate-400 group-hover:text-[#1f4d3f]'} />
+                                <span className={`text-[10px] font-bold mt-1 ${isMissing ? 'text-rose-600' : 'text-slate-500'}`}>Upload</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => handlePhotoSelect(e, slot.setter, slot.label)}
+                                  className="hidden"
+                                />
+                              </label>
+                            )}
 
-                          <span className="text-[9px] text-slate-400 mt-1">
-                            {slot.state ? `${slot.state.sizeKB} KB` : 'Required'}
-                          </span>
-                        </div>
-                      ))}
+                            <span className={`text-[9px] mt-1 font-bold ${isMissing ? 'text-rose-600' : 'text-slate-400'}`}>
+                              {slot.state ? `${slot.state.sizeKB} KB` : 'Required *'}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                     {stepErrors.photos && (
                       <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.photos}</p>
@@ -1657,11 +2047,13 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                   </div>
 
                   {/* 2. Video Upload */}
-                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
+                  <div className={`p-3.5 rounded-2xl bg-white border space-y-2 transition ${
+                    stepErrors.video && !videoFile ? 'border-rose-500 bg-rose-50/20 ring-1 ring-rose-400' : 'border-[#d8cba9]'
+                  }`}>
                     <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Video size={15} className="text-[#FF9A1F]" />
-                        <span>2. Property Walkthrough Video (Max 20MB)</span>
+                        <span>2. Property Walkthrough Video (Max 20MB) <span className="text-rose-500">*</span></span>
                       </span>
                       <span className="text-[10px] text-slate-500">Cover all portions of the property</span>
                     </label>
@@ -1682,10 +2074,12 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                         </button>
                       </div>
                     ) : (
-                      <label className="p-4 rounded-xl border-2 border-dashed border-[#d8cba9] hover:border-[#FF9A1F] bg-[#fbf7ee] flex flex-col items-center justify-center cursor-pointer transition text-center">
-                        <Upload size={22} className="text-slate-400 mb-1" />
-                        <b className="text-xs text-[#0b2545]">Upload Walkthrough Video</b>
-                        <span className="text-[10px] text-slate-500">MP4, WebM or MOV up to 20MB</span>
+                      <label className={`p-4 rounded-xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition text-center ${
+                        stepErrors.video ? 'border-rose-400 bg-rose-50 hover:border-rose-600' : 'border-[#d8cba9] hover:border-[#FF9A1F] bg-[#fbf7ee]'
+                      }`}>
+                        <Upload size={22} className={stepErrors.video ? 'text-rose-500 mb-1' : 'text-slate-400 mb-1'} />
+                        <b className={`text-xs ${stepErrors.video ? 'text-rose-900' : 'text-[#0b2545]'}`}>Upload Walkthrough Video *</b>
+                        <span className={`text-[10px] ${stepErrors.video ? 'text-rose-700' : 'text-slate-500'}`}>MP4, WebM or MOV up to 20MB (Mandatory)</span>
                         <input
                           type="file"
                           accept="video/mp4,video/webm,video/quicktime"
@@ -1694,14 +2088,17 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                         />
                       </label>
                     )}
-                    {videoError && <p className="text-rose-600 text-[11px] font-bold">{videoError}</p>}
+                    {videoError && <p className="text-rose-600 text-[11px] font-bold">⚠️ {videoError}</p>}
+                    {stepErrors.video && !videoFile && <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.video}</p>}
                   </div>
 
                   {/* 3. Ownership Document */}
-                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
+                  <div className={`p-3.5 rounded-2xl bg-white border space-y-2 transition ${
+                    stepErrors.ownershipDoc && !ownershipDoc ? 'border-rose-500 bg-rose-50/20 ring-1 ring-rose-400' : 'border-[#d8cba9]'
+                  }`}>
                     <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
                       <FileCheck size={15} className="text-[#1f4d3f]" />
-                      <span>3. Ownership Document</span>
+                      <span>3. Ownership Document <span className="text-rose-500">*</span></span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                       <div>
@@ -1719,7 +2116,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       </div>
 
                       <div>
-                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Upload Document (PDF / Image):</span>
+                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Upload Document (PDF / Image) *</span>
                         {ownershipDoc ? (
                           <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200">
                             <span className="font-bold text-emerald-900 truncate">{ownershipDoc.name}</span>
@@ -1732,9 +2129,11 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                             </button>
                           </div>
                         ) : (
-                          <label className="w-full py-2 px-3 rounded-xl border border-dashed border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] flex items-center justify-center gap-1.5 cursor-pointer font-bold text-slate-600">
+                          <label className={`w-full py-2 px-3 rounded-xl border border-dashed flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
+                            stepErrors.ownershipDoc ? 'border-rose-400 bg-rose-50 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] text-slate-600'
+                          }`}>
                             <Upload size={14} />
-                            <span>Choose Document File</span>
+                            <span>Choose Document File (Required)</span>
                             <input
                               type="file"
                               accept="image/*,.pdf"
@@ -1745,18 +2144,25 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                         )}
                       </div>
                     </div>
+                    {stepErrors.ownershipDoc && !ownershipDoc && (
+                      <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownershipDoc}</p>
+                    )}
                   </div>
 
                   {/* 4. Supporting Documents (Electricity Bill & Tax Receipt) */}
                   <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
                     <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
                       <FileText size={15} className="text-[#FF9A1F]" />
-                      <span>4. Supporting Verification Documents</span>
+                      <span>4. Supporting Verification Documents <span className="text-rose-500">*</span></span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       {/* Electricity Bill */}
-                      <div className="p-2.5 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-1.5">
-                        <b className="text-[11px] text-[#0b2545] block">Previous Month Electricity Bill</b>
+                      <div className={`p-2.5 rounded-xl border space-y-1.5 transition ${
+                        stepErrors.electricityBill && !electricityBill ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-400' : 'bg-[#fbf7ee] border-[#e5dac4]'
+                      }`}>
+                        <b className="text-[11px] text-[#0b2545] block">
+                          Previous Month Electricity Bill <span className="text-rose-500">*</span>
+                        </b>
                         {electricityBill ? (
                           <div className="flex items-center justify-between p-1.5 bg-white rounded-lg border border-emerald-200">
                             <span className="font-bold text-emerald-900 truncate">{electricityBill.name}</span>
@@ -1769,9 +2175,11 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                             </button>
                           </div>
                         ) : (
-                          <label className="py-2 px-3 rounded-lg border border-dashed border-[#d8cba9] bg-white flex items-center justify-center gap-1.5 cursor-pointer font-bold text-slate-600 hover:border-[#1f4d3f]">
+                          <label className={`py-2 px-3 rounded-lg border border-dashed bg-white flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
+                            stepErrors.electricityBill ? 'border-rose-400 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] text-slate-600 hover:border-[#1f4d3f]'
+                          }`}>
                             <Upload size={14} />
-                            <span>Upload Electric Bill</span>
+                            <span>Upload Electric Bill (Required)</span>
                             <input
                               type="file"
                               accept="image/*,.pdf"
@@ -1780,11 +2188,18 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                             />
                           </label>
                         )}
+                        {stepErrors.electricityBill && !electricityBill && (
+                          <p className="text-rose-600 text-[10px] font-bold">⚠️ {stepErrors.electricityBill}</p>
+                        )}
                       </div>
 
                       {/* Tax Receipt */}
-                      <div className="p-2.5 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-1.5">
-                        <b className="text-[11px] text-[#0b2545] block">Property Tax Receipt</b>
+                      <div className={`p-2.5 rounded-xl border space-y-1.5 transition ${
+                        stepErrors.taxReceipt && !taxReceipt ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-400' : 'bg-[#fbf7ee] border-[#e5dac4]'
+                      }`}>
+                        <b className="text-[11px] text-[#0b2545] block">
+                          Property Tax Receipt <span className="text-rose-500">*</span>
+                        </b>
                         {taxReceipt ? (
                           <div className="flex items-center justify-between p-1.5 bg-white rounded-lg border border-emerald-200">
                             <span className="font-bold text-emerald-900 truncate">{taxReceipt.name}</span>
@@ -1797,9 +2212,11 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                             </button>
                           </div>
                         ) : (
-                          <label className="py-2 px-3 rounded-lg border border-dashed border-[#d8cba9] bg-white flex items-center justify-center gap-1.5 cursor-pointer font-bold text-slate-600 hover:border-[#1f4d3f]">
+                          <label className={`py-2 px-3 rounded-lg border border-dashed bg-white flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
+                            stepErrors.taxReceipt ? 'border-rose-400 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] text-slate-600 hover:border-[#1f4d3f]'
+                          }`}>
                             <Upload size={14} />
-                            <span>Upload Tax Receipt</span>
+                            <span>Upload Tax Receipt (Required)</span>
                             <input
                               type="file"
                               accept="image/*,.pdf"
@@ -1808,15 +2225,20 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                             />
                           </label>
                         )}
+                        {stepErrors.taxReceipt && !taxReceipt && (
+                          <p className="text-rose-600 text-[10px] font-bold">⚠️ {stepErrors.taxReceipt}</p>
+                        )}
                       </div>
                     </div>
                   </div>
 
                   {/* 5. ID Proof */}
-                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
+                  <div className={`p-3.5 rounded-2xl bg-white border space-y-2 transition ${
+                    stepErrors.idProof && !idProof ? 'border-rose-500 bg-rose-50/20 ring-1 ring-rose-400' : 'border-[#d8cba9]'
+                  }`}>
                     <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
                       <ShieldCheck size={15} className="text-emerald-700" />
-                      <span>5. Owner / Lister ID Proof</span>
+                      <span>5. Owner / Lister ID Proof <span className="text-rose-500">*</span></span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                       <div>
@@ -1834,7 +2256,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       </div>
 
                       <div>
-                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Upload ID Proof:</span>
+                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Upload ID Proof (Required) *</span>
                         {idProof ? (
                           <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200">
                             <span className="font-bold text-emerald-900 truncate">{idProof.name}</span>
@@ -1847,9 +2269,11 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                             </button>
                           </div>
                         ) : (
-                          <label className="w-full py-2 px-3 rounded-xl border border-dashed border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] flex items-center justify-center gap-1.5 cursor-pointer font-bold text-slate-600">
+                          <label className={`w-full py-2 px-3 rounded-xl border border-dashed flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
+                            stepErrors.idProof ? 'border-rose-400 bg-rose-50 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] text-slate-600'
+                          }`}>
                             <Upload size={14} />
-                            <span>Choose ID File</span>
+                            <span>Choose ID File (Required)</span>
                             <input
                               type="file"
                               accept="image/*,.pdf"
@@ -1860,11 +2284,18 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                         )}
                       </div>
                     </div>
+                    {stepErrors.idProof && !idProof && (
+                      <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.idProof}</p>
+                    )}
                   </div>
 
                   {/* 6. 4 Declarations (All Required by Document) */}
-                  <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
-                    <b className="text-amber-950 font-black block">6. Required Owner Declarations:</b>
+                  <div className={`p-3.5 rounded-2xl border space-y-2 text-xs transition ${
+                    stepErrors.declaration ? 'bg-rose-50/70 border-rose-300 ring-1 ring-rose-400' : 'bg-amber-50/70 border-amber-200'
+                  }`}>
+                    <b className={`font-black block ${stepErrors.declaration ? 'text-rose-950' : 'text-amber-950'}`}>
+                      6. Required Owner Declarations (All 4 Mandatory) *
+                    </b>
                     {[
                       { state: declAccurate, setter: setDeclAccurate, text: 'I confirm that the information provided is accurate.' },
                       { state: declPermission, setter: setDeclPermission, text: 'I confirm that I have the right/permission to list this property.' },
@@ -1878,7 +2309,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                           onChange={(e) => setItemState(e, item.setter)}
                           className="mt-0.5 rounded text-[#1f4d3f] focus:ring-[#1f4d3f]"
                         />
-                        <span>{item.text}</span>
+                        <span>{item.text} <span className="text-rose-500">*</span></span>
                       </label>
                     ))}
                     {stepErrors.declaration && (
@@ -1904,7 +2335,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                 <div />
               )}
 
-              {currentStep < 3 ? (
+              {currentStep < 4 ? (
                 <button
                   type="button"
                   onClick={handleNext}

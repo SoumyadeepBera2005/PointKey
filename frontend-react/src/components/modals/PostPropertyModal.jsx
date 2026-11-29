@@ -551,7 +551,15 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
         minimum_stay: minimumStayMonths,
         grace_period: dueGraceLimit,
         ownership_doc: ownershipDocType,
+        ownership_doc_name: ownershipDoc?.name || null,
+        ownership_doc_url: ownershipDoc?.dataUrl || null,
         id_proof: idProofType,
+        id_proof_name: idProof?.name || null,
+        id_proof_url: idProof?.dataUrl || null,
+        tax_receipt_name: taxReceipt?.name || null,
+        tax_receipt_url: taxReceipt?.dataUrl || null,
+        electricity_bill_name: electricityBill?.name || null,
+        electricity_bill_url: electricityBill?.dataUrl || null,
       }
     };
 
@@ -565,6 +573,19 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
           ...res.data.property,
           id: res.data.property.id,
           property_code: res.data.property.property_code || propertyPayload.property_code,
+          photos: propertyPayload.photos, // Preserve all 5 uploaded photos with labels
+          id_proof_url: propertyPayload.id_proof_url,
+          id_proof_type: propertyPayload.id_proof_type,
+          id_proof_name: propertyPayload.id_proof_name,
+          ownership_doc_url: propertyPayload.ownership_doc_url,
+          ownership_doc_type: propertyPayload.ownership_doc_type,
+          ownership_doc_name: propertyPayload.ownership_doc_name,
+          tax_receipt_url: propertyPayload.tax_receipt_url,
+          tax_receipt_name: propertyPayload.tax_receipt_name,
+          electricity_bill_url: propertyPayload.electricity_bill_url,
+          electricity_bill_name: propertyPayload.electricity_bill_name,
+          video_url: propertyPayload.video_url,
+          video_name: propertyPayload.video_name,
         };
       }
       if (res.data?.user) {
@@ -597,10 +618,28 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
       filteredUser.unshift(result);
       localStorage.setItem('prent_user_posted_properties', JSON.stringify(filteredUser));
 
-      // Dispatch realtime events across all open tabs
+      // Create realtime notification for Admin
+      const adminNotif = {
+        id: `notif-prop-${result.id}-${Date.now()}`,
+        type: 'NEW_PROPERTY_SUBMITTED',
+        title: '🏠 New Property Submitted for Verification',
+        message: `Owner ${result.owner_name || 'User'} submitted "${result.title}" (${result.property_code}) for verification.`,
+        property_id: result.id,
+        created_at: new Date().toISOString(),
+        is_read: false,
+      };
+      try {
+        const adminNotifs = JSON.parse(localStorage.getItem('prent_admin_notifications') || '[]');
+        adminNotifs.unshift(adminNotif);
+        localStorage.setItem('prent_admin_notifications', JSON.stringify(adminNotifs));
+      } catch {}
+
+      // Dispatch realtime events across all open tabs and windows
       publishRealtime('NEW_PROPERTY', result);
+      publishRealtime('NEW_NOTIFICATION', adminNotif);
       publishRealtime('PROPERTY_STATUS', { id: result.id, status: 'PENDING', property: result });
       window.dispatchEvent(new CustomEvent('prent_new_pending_property', { detail: result }));
+      window.dispatchEvent(new CustomEvent('prent_new_notification', { detail: adminNotif }));
       window.dispatchEvent(new CustomEvent('prent_property_status_changed', { detail: { id: result.id, status: 'PENDING' } }));
       window.dispatchEvent(new Event('prent_user_updated'));
       window.dispatchEvent(new Event('storage'));

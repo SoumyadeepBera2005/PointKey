@@ -38,34 +38,38 @@ const DEFAULT_WALKTHROUGH_VIDEO = '/assets/video/property-video-1.mp4';
 
 const sanitizePropMedia = (p) => {
   if (!p) return p;
-  let photos = [];
+  let rawPhotos = [];
   try {
-    photos = typeof p.photos === 'string' ? JSON.parse(p.photos) : (Array.isArray(p.photos) ? p.photos : []);
-  } catch { photos = []; }
+    rawPhotos = typeof p.photos === 'string' ? JSON.parse(p.photos) : (Array.isArray(p.photos) ? p.photos : []);
+  } catch { rawPhotos = []; }
 
-  const cleanPhotos = [0, 1, 2].map((idx) => {
-    let existing = photos[idx];
+  // Map ALL uploaded photos (up to all 5 angles or more)
+  const cleanPhotos = (rawPhotos.length > 0 ? rawPhotos : [0, 1, 2]).map((existing, idx) => {
+    let pObj = typeof existing === 'object' && existing !== null ? existing : {};
     if (typeof existing === 'string') {
       try {
         const parsed = JSON.parse(existing);
-        if (parsed && typeof parsed === 'object') existing = parsed;
-      } catch {}
+        if (parsed && typeof parsed === 'object') pObj = parsed;
+        else pObj = { url: existing };
+      } catch {
+        pObj = { url: existing };
+      }
     }
-    const defaultLabel = idx === 0 ? 'Angle 1 (Front/Entrance)' : idx === 1 ? 'Angle 2 (Living/Bedroom)' : 'Angle 3 (Balcony/Kitchen/Side)';
-    let rawU = existing?.url || existing?.preview || existing?.dataUrl || (typeof existing === 'string' ? existing : '') || (idx === 0 ? p.cover_url : '');
+    const defaultLabel = idx === 0 ? 'Bedroom (Angle 1)' : idx === 1 ? 'Bathroom (Angle 2)' : idx === 2 ? 'Kitchen (Angle 3)' : idx === 3 ? 'Balcony / Living (Angle 4)' : `Outside / Area (Angle ${idx + 1})`;
+    let rawU = pObj?.url || pObj?.preview || pObj?.dataUrl || (typeof pObj === 'string' ? pObj : '') || (idx === 0 ? p.cover_url : '');
     let u = resolveMediaUrl(rawU);
     if (!u || u.includes('hero-slide-1.jpg')) {
-      u = DEFAULT_ROOM_ANGLES[idx];
+      u = DEFAULT_ROOM_ANGLES[idx % DEFAULT_ROOM_ANGLES.length];
     }
     return {
-      label: existing?.label || defaultLabel,
-      name: existing?.name || `photo_angle_${idx + 1}.jpg`,
+      label: pObj?.label || defaultLabel,
+      name: pObj?.name || `photo_angle_${idx + 1}.jpg`,
       url: u,
-      preview: resolveMediaUrl(existing?.preview || existing?.dataUrl || u),
+      preview: resolveMediaUrl(pObj?.preview || pObj?.dataUrl || u) || u,
     };
   });
 
-  let billUrl = resolveMediaUrl(p.electricity_bill_url || p.electricity_bill_preview);
+  let billUrl = resolveMediaUrl(p.electricity_bill_url || p.electricity_bill_preview || p.nearby_landmarks?.electricity_bill_url);
   if (!billUrl) {
     billUrl = DEFAULT_BILL_FILE;
   }
@@ -75,14 +79,26 @@ const sanitizePropMedia = (p) => {
     videoUrl = DEFAULT_WALKTHROUGH_VIDEO;
   }
 
+  const idProofUrl = resolveMediaUrl(p.id_proof_url || p.nearby_landmarks?.id_proof_url);
+  const ownershipDocUrl = resolveMediaUrl(p.ownership_doc_url || p.nearby_landmarks?.ownership_doc_url);
+  const taxReceiptUrl = resolveMediaUrl(p.tax_receipt_url || p.nearby_landmarks?.tax_receipt_url);
+
   return {
     ...p,
     photos: cleanPhotos,
-    cover_url: cleanPhotos[0].url,
-    image: cleanPhotos[0].url,
+    cover_url: cleanPhotos[0]?.url || p.cover_url,
+    image: cleanPhotos[0]?.url || p.cover_url,
     electricity_bill_url: billUrl,
     electricity_bill_uploaded: true,
     video_url: videoUrl,
+    id_proof_url: idProofUrl,
+    id_proof_type: p.id_proof_type || p.nearby_landmarks?.id_proof || 'Government ID Proof',
+    id_proof_name: p.id_proof_name || p.nearby_landmarks?.id_proof_name || 'Owner_ID_Proof.jpg',
+    ownership_doc_url: ownershipDocUrl,
+    ownership_doc_type: p.ownership_doc_type || p.nearby_landmarks?.ownership_doc || 'Registered Sale Deed',
+    ownership_doc_name: p.ownership_doc_name || p.nearby_landmarks?.ownership_doc_name || 'Ownership_Doc.pdf',
+    tax_receipt_url: taxReceiptUrl,
+    tax_receipt_name: p.tax_receipt_name || p.nearby_landmarks?.tax_receipt_name || 'Tax_Receipt.pdf',
   };
 };
 
@@ -141,13 +157,27 @@ export default function ManageProperties() {
             const hasServerBill = serverProp.electricity_bill_url && (serverProp.electricity_bill_url.startsWith('data:') || serverProp.electricity_bill_url.startsWith('http') || serverProp.electricity_bill_url.startsWith('blob:'));
             const hasServerVideo = serverProp.video_url && (serverProp.video_url.startsWith('data:') || serverProp.video_url.startsWith('http') || serverProp.video_url.startsWith('blob:'));
 
+            const hasLocalIdProof = p.id_proof_url && (p.id_proof_url.startsWith('data:') || p.id_proof_url.startsWith('http') || p.id_proof_url.startsWith('blob:'));
+            const hasLocalOwnershipDoc = p.ownership_doc_url && (p.ownership_doc_url.startsWith('data:') || p.ownership_doc_url.startsWith('http') || p.ownership_doc_url.startsWith('blob:'));
+            const hasLocalTax = p.tax_receipt_url && (p.tax_receipt_url.startsWith('data:') || p.tax_receipt_url.startsWith('http') || p.tax_receipt_url.startsWith('blob:'));
+
             propMap.set(key, {
               ...p,
               ...serverProp,
               photos: hasServerPhotos ? serverProp.photos : (p.photos || serverProp.photos),
               cover_url: hasServerCover ? serverProp.cover_url : (p.cover_url || serverProp.cover_url),
               electricity_bill_url: hasServerBill ? serverProp.electricity_bill_url : (p.electricity_bill_url || serverProp.electricity_bill_url),
+              electricity_bill_name: serverProp.electricity_bill_name || p.electricity_bill_name,
               video_url: hasServerVideo ? serverProp.video_url : (p.video_url || serverProp.video_url),
+              video_name: serverProp.video_name || p.video_name,
+              id_proof_url: serverProp.id_proof_url || (hasLocalIdProof ? p.id_proof_url : (serverProp.nearby_landmarks?.id_proof_url || p.id_proof_url)),
+              id_proof_type: serverProp.id_proof_type || p.id_proof_type || serverProp.nearby_landmarks?.id_proof,
+              id_proof_name: serverProp.id_proof_name || p.id_proof_name || serverProp.nearby_landmarks?.id_proof_name,
+              ownership_doc_url: serverProp.ownership_doc_url || (hasLocalOwnershipDoc ? p.ownership_doc_url : (serverProp.nearby_landmarks?.ownership_doc_url || p.ownership_doc_url)),
+              ownership_doc_type: serverProp.ownership_doc_type || p.ownership_doc_type || serverProp.nearby_landmarks?.ownership_doc,
+              ownership_doc_name: serverProp.ownership_doc_name || p.ownership_doc_name || serverProp.nearby_landmarks?.ownership_doc_name,
+              tax_receipt_url: serverProp.tax_receipt_url || (hasLocalTax ? p.tax_receipt_url : (serverProp.nearby_landmarks?.tax_receipt_url || p.tax_receipt_url)),
+              tax_receipt_name: serverProp.tax_receipt_name || p.tax_receipt_name || serverProp.nearby_landmarks?.tax_receipt_name,
             });
           }
         });
@@ -183,26 +213,37 @@ export default function ManageProperties() {
     }
   };
 
+  // Listen for real-time status updates, new posts, and cross-browser live sync without page refresh
   useEffect(() => {
     loadProperties();
-  }, []);
 
-  // Listen for real-time status updates and modifications across all tabs
-  useEffect(() => {
+    // 1. High-frequency live sync timer (every 3.5 seconds) ensuring zero-refresh updates across separate devices
+    const pollInterval = setInterval(() => {
+      loadProperties();
+    }, 3500);
+
+    // 2. Instantaneous event listeners
     const handleSync = () => loadProperties();
     const unsubscribe = subscribeRealtime(() => loadProperties());
     window.addEventListener('prent_property_status_changed', handleSync);
     window.addEventListener('prent_property_verified', handleSync);
     window.addEventListener('prent_property_modified', handleSync);
     window.addEventListener('prent_new_pending_property', handleSync);
+    window.addEventListener('prent_property_added', handleSync);
+    window.addEventListener('pk_new_property', handleSync);
+    window.addEventListener('pk_property_status', handleSync);
     window.addEventListener('storage', handleSync);
 
     return () => {
+      clearInterval(pollInterval);
       unsubscribe();
       window.removeEventListener('prent_property_status_changed', handleSync);
       window.removeEventListener('prent_property_verified', handleSync);
       window.removeEventListener('prent_property_modified', handleSync);
       window.removeEventListener('prent_new_pending_property', handleSync);
+      window.removeEventListener('prent_property_added', handleSync);
+      window.removeEventListener('pk_new_property', handleSync);
+      window.removeEventListener('pk_property_status', handleSync);
       window.removeEventListener('storage', handleSync);
     };
   }, []);
@@ -315,10 +356,52 @@ export default function ManageProperties() {
           localStorage.setItem('prent_verified_admin_properties', JSON.stringify(verifiedProps));
           window.dispatchEvent(new CustomEvent('prent_property_verified', { detail: updatedTarget }));
           publishRealtime('PROPERTY_VERIFIED', updatedTarget);
+
+          // Realtime notification to owner
+          if (updatedTarget.owner_id) {
+            try {
+              const notifKey = `prent_user_notifications_${updatedTarget.owner_id}`;
+              const existingNotifs = JSON.parse(localStorage.getItem(notifKey) || '[]');
+              const ownerNotif = {
+                id: `notif-verify-${Date.now()}`,
+                user_id: updatedTarget.owner_id,
+                type: 'PROPERTY_VERIFIED',
+                title: '✅ Property Verified & Live for Tenants!',
+                message: `Your property "${updatedTarget.title}" (${updatedTarget.property_code}) has been verified by Admin and is now live for tenants.`,
+                is_read: false,
+                created_at: new Date().toISOString(),
+              };
+              existingNotifs.unshift(ownerNotif);
+              localStorage.setItem(notifKey, JSON.stringify(existingNotifs));
+              publishRealtime('NEW_NOTIFICATION', ownerNotif);
+              window.dispatchEvent(new CustomEvent('prent_new_notification', { detail: ownerNotif }));
+            } catch {}
+          }
         }
       } else if (decision === 'REJECTED') {
         const remaining = localPending.filter((p) => p.id !== id);
         localStorage.setItem('prent_pending_admin_properties', JSON.stringify(remaining));
+
+        const target = localPending.find((p) => p.id === id) || properties.find((p) => p.id === id);
+        if (target?.owner_id) {
+          try {
+            const notifKey = `prent_user_notifications_${target.owner_id}`;
+            const existingNotifs = JSON.parse(localStorage.getItem(notifKey) || '[]');
+            const ownerNotif = {
+              id: `notif-reject-${Date.now()}`,
+              user_id: target.owner_id,
+              type: 'PROPERTY_REJECTED',
+              title: '❌ Property Verification Rejected',
+              message: `Your property "${target.title}" was rejected: "${reason || 'Documentation did not meet authenticity standards'}".`,
+              is_read: false,
+              created_at: new Date().toISOString(),
+            };
+            existingNotifs.unshift(ownerNotif);
+            localStorage.setItem(notifKey, JSON.stringify(existingNotifs));
+            publishRealtime('NEW_NOTIFICATION', ownerNotif);
+            window.dispatchEvent(new CustomEvent('prent_new_notification', { detail: ownerNotif }));
+          } catch {}
+        }
       }
 
       publishRealtime('PROPERTY_STATUS', { id, status: decision });

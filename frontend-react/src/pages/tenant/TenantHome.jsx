@@ -337,12 +337,37 @@ export default function TenantHome() {
 
   useEffect(() => {
     loadLiveFeedProperties();
+
+    // 4s live polling timer for instant zero-refresh property feed updates across devices
+    const interval = setInterval(() => {
+      loadLiveFeedProperties();
+    }, 4000);
+
     const handleSync = () => loadLiveFeedProperties();
+    const unsubscribe = subscribeRealtime((event) => {
+      if (event?.type?.includes('PROPERTY') || event?.type?.includes('VERIFIED')) {
+        loadLiveFeedProperties();
+      }
+    });
+
     window.addEventListener('prent_property_status_changed', handleSync);
+    window.addEventListener('prent_property_verified', handleSync);
+    window.addEventListener('prent_new_pending_property', handleSync);
+    window.addEventListener('prent_property_added', handleSync);
+    window.addEventListener('pk_new_property', handleSync);
+    window.addEventListener('pk_property_status', handleSync);
     window.addEventListener('prent_user_updated', handleSync);
     window.addEventListener('storage', handleSync);
+
     return () => {
+      clearInterval(interval);
+      unsubscribe();
       window.removeEventListener('prent_property_status_changed', handleSync);
+      window.removeEventListener('prent_property_verified', handleSync);
+      window.removeEventListener('prent_new_pending_property', handleSync);
+      window.removeEventListener('prent_property_added', handleSync);
+      window.removeEventListener('pk_new_property', handleSync);
+      window.removeEventListener('pk_property_status', handleSync);
       window.removeEventListener('prent_user_updated', handleSync);
       window.removeEventListener('storage', handleSync);
     };

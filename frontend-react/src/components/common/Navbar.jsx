@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
+import { subscribeRealtime } from '../../services/realtimeSync';
 import PostPropertyModal from '../modals/PostPropertyModal';
 import MyPropertiesModal from '../modals/MyPropertiesModal';
 import OwnerVisitRequestsModal from '../modals/OwnerVisitRequestsModal';
@@ -175,11 +176,32 @@ export default function Navbar({
     try {
       if (isAdmin) {
         localStorage.removeItem('prent_user_notifications');
-      }
-      const userKey = user?.id ? `prent_user_notifications_${user.id}` : null;
-      if (userKey) {
-        const localNotifs = JSON.parse(localStorage.getItem(userKey) || '[]');
-        if (Array.isArray(localNotifs)) combined = [...localNotifs];
+        const adminNotifs = JSON.parse(localStorage.getItem('prent_admin_notifications') || '[]');
+        if (Array.isArray(adminNotifs)) combined = [...adminNotifs];
+
+        // এডমিনের জন্য পেন্ডিং প্রপার্টির ভেরিফিকেশন অ্যালার্ট স্বয়ংক্রিয়ভাবে নোটিফিকেশনে সিঙ্ক করা
+        const pendingProps = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');
+        if (Array.isArray(pendingProps)) {
+          pendingProps.forEach((pp) => {
+            if (pp?.id && !combined.some((n) => n.property_id === pp.id || n.id?.includes(pp.id))) {
+              combined.push({
+                id: `notif-prop-${pp.id}`,
+                type: 'NEW_PROPERTY_SUBMITTED',
+                title: '🏠 Property Verification Pending',
+                message: `"${pp.title}" (${pp.property_code || 'PROP'}) awaits admin verification.`,
+                property_id: pp.id,
+                created_at: pp.created_at || new Date().toISOString(),
+                is_read: false,
+              });
+            }
+          });
+        }
+      } else {
+        const userKey = user?.id ? `prent_user_notifications_${user.id}` : null;
+        if (userKey) {
+          const localNotifs = JSON.parse(localStorage.getItem(userKey) || '[]');
+          if (Array.isArray(localNotifs)) combined = [...localNotifs];
+        }
       }
     } catch {}
 
@@ -249,6 +271,11 @@ export default function Navbar({
   useEffect(() => {
     loadNotifications();
 
+    // High-frequency live polling timer (every 3.5s) to guarantee zero-refresh live notification updates
+    const pollInterval = setInterval(() => {
+      loadNotifications();
+    }, 3500);
+
     const handleSync = () => loadNotifications();
     const handleNewNotif = (e) => {
       if (e?.detail?.user_id && user?.id && e.detail.user_id !== user.id) return;
@@ -259,10 +286,27 @@ export default function Navbar({
       loadNotifications();
     };
 
+    const unsubscribe = subscribeRealtime((event) => {
+      if (
+        event?.type?.includes('NOTIF') ||
+        event?.type?.includes('PROPERTY') ||
+        event?.type?.includes('VISIT') ||
+        event?.type?.includes('STATUS') ||
+        event?.type?.includes('USER')
+      ) {
+        loadNotifications();
+      }
+    });
+
     window.addEventListener('prent_new_notification', handleNewNotif);
+    window.addEventListener('prent_new_pending_property', handleSync);
+    window.addEventListener('prent_property_verified', handleSync);
+    window.addEventListener('prent_property_status_changed', handleSync);
     window.addEventListener('prent_account_status_changed', handleStatusSync);
     window.addEventListener('prent_user_status_changed', handleStatusSync);
     window.addEventListener('prent_user_updated', handleSync);
+    window.addEventListener('pk_new_property', handleSync);
+    window.addEventListener('pk_property_status', handleSync);
     window.addEventListener('storage', handleSync);
 
     const socket = getSocket();
@@ -283,10 +327,17 @@ export default function Navbar({
       socket.on('user_status_sync', onStatus);
     }
     return () => {
+      clearInterval(pollInterval);
+      unsubscribe();
       window.removeEventListener('prent_new_notification', handleNewNotif);
+      window.removeEventListener('prent_new_pending_property', handleSync);
+      window.removeEventListener('prent_property_verified', handleSync);
+      window.removeEventListener('prent_property_status_changed', handleSync);
       window.removeEventListener('prent_account_status_changed', handleStatusSync);
       window.removeEventListener('prent_user_status_changed', handleStatusSync);
       window.removeEventListener('prent_user_updated', handleSync);
+      window.removeEventListener('pk_new_property', handleSync);
+      window.removeEventListener('pk_property_status', handleSync);
       window.removeEventListener('storage', handleSync);
       if (socket) {
         if (onNotif) {

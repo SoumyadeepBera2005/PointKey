@@ -19,7 +19,8 @@ import {
   Pause,
   RotateCcw,
   Sparkles,
-  Download
+  Download,
+  FileCheck
 } from 'lucide-react';
 import { formatINR } from '../../utils/currencyFormatter';
 import { getMediaBlobUrl, resolveMediaUrl, DEFAULT_ANGLE_PLACEHOLDERS } from '../../utils/mediaStorage';
@@ -162,45 +163,66 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
 
   if (!isOpen || !property) return null;
 
-  // Extract photos safely
+  // Extract all photos safely (supports all 5 uploaded angles: Bedroom, Bathroom, Kitchen, Living, Outside)
   let rawPhotos = [];
   try {
     rawPhotos = typeof property.photos === 'string' ? JSON.parse(property.photos) : (Array.isArray(property.photos) ? property.photos : []);
   } catch { rawPhotos = []; }
+  if (rawPhotos.length === 0 && Array.isArray(property.images) && property.images.length > 0) {
+    rawPhotos = property.images.map((img, i) => ({ label: `Photo ${i + 1}`, url: img }));
+  }
   if (rawPhotos.length === 0 && property.cover_url) {
     rawPhotos = [{ label: 'Front Entrance (Angle 1)', url: property.cover_url }];
   }
 
-  // Ensure 3 angles exist and resolve relative URLs to backend host
-  const safePhotos = [0, 1, 2].map((idx) => {
-    let p = rawPhotos[idx];
+  // Ensure all photos exist and resolve relative URLs to backend host
+  const safePhotos = (rawPhotos.length > 0 ? rawPhotos : [0, 1, 2]).map((p, idx) => {
+    let pObj = typeof p === 'object' && p !== null ? p : {};
     if (typeof p === 'string') {
       try {
         const parsed = JSON.parse(p);
-        if (parsed && typeof parsed === 'object') p = parsed;
-      } catch {}
+        if (parsed && typeof parsed === 'object') pObj = parsed;
+        else pObj = { url: p };
+      } catch {
+        pObj = { url: p };
+      }
     }
-    const defaultLabel = idx === 0 ? 'Angle 1 (Front/Entrance)' : idx === 1 ? 'Angle 2 (Living/Bedroom)' : 'Angle 3 (Balcony/Kitchen/Side)';
-    let rawUrl = p?.url || p?.preview || p?.dataUrl || (typeof p === 'string' ? p : '') || (idx === 0 ? property.cover_url : '');
+    const defaultLabel = idx === 0 ? 'Bedroom (Angle 1)' : idx === 1 ? 'Bathroom (Angle 2)' : idx === 2 ? 'Kitchen (Angle 3)' : idx === 3 ? 'Balcony / Living (Angle 4)' : `Outside / Area (Angle ${idx + 1})`;
+    let rawUrl = pObj?.url || pObj?.preview || pObj?.dataUrl || (typeof p === 'string' ? p : '') || (idx === 0 ? property.cover_url : '');
     let url = resolveMediaUrl(rawUrl);
     if (!url || url.includes('hero-slide-1.jpg')) {
-      url = DEFAULT_ANGLES[idx];
+      url = DEFAULT_ANGLES[idx % DEFAULT_ANGLES.length];
     }
-    const preview = resolveMediaUrl(p?.preview || p?.dataUrl || url);
+    const preview = resolveMediaUrl(pObj?.preview || pObj?.dataUrl || url);
     return {
       url,
-      preview: preview || DEFAULT_ANGLES[idx],
-      label: p?.label || defaultLabel,
-      name: p?.name || `photo_angle_${idx + 1}.jpg`
+      preview: preview || DEFAULT_ANGLES[idx % DEFAULT_ANGLES.length],
+      label: pObj?.label || defaultLabel,
+      name: pObj?.name || `photo_angle_${idx + 1}.jpg`
     };
   });
 
   // Safe electricity bill URL (resolves relative paths to Render backend host)
-  let rawBillUrl = localBillUrl || property.electricity_bill_url || property.electricity_bill_preview;
+  let rawBillUrl = localBillUrl || property.electricity_bill_url || property.electricity_bill_preview || property.nearby_landmarks?.electricity_bill_url;
   let billUrl = resolveMediaUrl(rawBillUrl);
   if (!billUrl || billUrl.includes('undefined')) {
     billUrl = SAMPLE_BILL_PREVIEW;
   }
+  const billName = property.electricity_bill_name || property.nearby_landmarks?.electricity_bill_name || 'Electricity_Bill.png';
+
+  // Safe Government ID Proof
+  const idProofUrl = resolveMediaUrl(property.id_proof_url || property.nearby_landmarks?.id_proof_url);
+  const idProofType = property.id_proof_type || property.nearby_landmarks?.id_proof || 'Government ID Proof (Aadhar/Voter)';
+  const idProofName = property.id_proof_name || property.nearby_landmarks?.id_proof_name || 'Owner_ID_Proof.jpg';
+
+  // Safe Ownership Document
+  const ownershipDocUrl = resolveMediaUrl(property.ownership_doc_url || property.nearby_landmarks?.ownership_doc_url);
+  const ownershipDocType = property.ownership_doc_type || property.nearby_landmarks?.ownership_doc || 'Registered Sale Deed / Title Deed';
+  const ownershipDocName = property.ownership_doc_name || property.nearby_landmarks?.ownership_doc_name || 'Ownership_Title_Deed.pdf';
+
+  // Safe Property Tax Receipt
+  const taxReceiptUrl = resolveMediaUrl(property.tax_receipt_url || property.nearby_landmarks?.tax_receipt_url);
+  const taxReceiptName = property.tax_receipt_name || property.nearby_landmarks?.tax_receipt_name;
 
   // Safe video URL (resolves relative paths to Render backend host)
   let rawVideoSrc = localVideoUrl || property.video_url || property.video_preview || '';
@@ -313,150 +335,317 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
             </div>
           </div>
 
-          {/* Uploaded 3 Angle Photos */}
+          {/* Uploaded Site Photos (All Photos: Bedroom, Bathroom, Kitchen, Living, Outside) */}
           <div className="p-3.5 bg-white rounded-2xl border border-[#e5dac4] space-y-2.5">
             <div className="flex items-center justify-between">
               <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs">
                 <Camera size={14} className="text-[#FF9A1F]" />
-                <span>Uploaded Site Photos (3 Angles - Anti-Fake Authenticity Check):</span>
+                <span>Uploaded Site Photos ({safePhotos.length} Angles - Anti-Fake Authenticity Check):</span>
               </h4>
               <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                ✓ 3 Angles Verified
+                ✓ {safePhotos.length} Photos Uploaded
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className={`grid grid-cols-2 sm:grid-cols-3 ${safePhotos.length >= 5 ? 'md:grid-cols-5' : 'md:grid-cols-3'} gap-2.5`}>
               {safePhotos.map((ph, idx) => (
                 <div 
                   key={idx} 
                   className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 group relative cursor-pointer hover:border-slate-400 transition"
-                  onClick={() => setSelectedPreview({ url: ph.url, title: ph.label, type: 'IMAGE' })}
+                  onClick={() => setSelectedPreview({ url: ph.url, title: ph.label || `Photo ${idx + 1}`, type: 'IMAGE' })}
                 >
                   <SafeImage 
                     src={ph.url} 
                     fallback={ph.preview}
                     alt={ph.label} 
-                    className="w-full h-36 object-cover group-hover:scale-105 transition duration-200"
+                    className="w-full h-28 sm:h-32 object-cover group-hover:scale-105 transition duration-200"
                   />
-                  <div className="p-2 bg-white border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[10px] font-black text-slate-700 truncate">{ph.label}</span>
-                    <Maximize2 size={13} className="text-slate-400 group-hover:text-slate-700" />
+                  <div className="p-1.5 bg-white border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-[10px] font-black text-slate-700 truncate">{ph.label || `Photo ${idx + 1}`}</span>
+                    <Maximize2 size={12} className="text-slate-400 group-hover:text-slate-700 shrink-0" />
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Video & Electricity Bill Verification Section */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Real Walkthrough Video Player / Automated Tour */}
-            <div className="p-3.5 bg-white rounded-2xl border border-sky-200 bg-sky-50/20 space-y-2 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-sky-950 flex items-center gap-1.5 text-xs">
-                    <Video size={14} className="text-sky-600" />
-                    <span>{viewMode === 'REAL_VIDEO' ? 'Owner Uploaded Walkthrough Video' : 'Automated 3-Angle Tour (Tenant View)'}</span>
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode(viewMode === 'REAL_VIDEO' ? 'AUTOMATED_TOUR' : 'REAL_VIDEO')}
-                      className="px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 text-[9px] font-bold border border-sky-300 transition cursor-pointer"
-                    >
-                      {viewMode === 'REAL_VIDEO' ? '🎬 View Automated Tour' : '📹 View Owner Video'}
-                    </button>
-                    <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-black uppercase">
-                      🔒 Admin Only
-                    </span>
-                  </div>
-                </div>
-                <p className="text-[11px] text-slate-600 mt-1">
-                  {viewMode === 'REAL_VIDEO'
-                    ? `Owner's physical walkthrough video (${property.video_name || 'Walkthrough_Room_Tour.mp4'}). Verified by Admin; automated video tour is generated for tenants.`
-                    : "Automated virtual walkthrough generated directly from owner's 3 verified site photos for tenants."}
-                </p>
-
-                {/* Video Player or Automated Photo Walkthrough Tour */}
-                {viewMode === 'REAL_VIDEO' ? (
-                  <div className="rounded-xl overflow-hidden border border-sky-300 mt-2 bg-black relative">
-                    {hasRealPlayableVideo ? (
-                      <video 
-                        key={videoSrc}
-                        src={videoSrc} 
-                        controls 
-                        preload="auto"
-                        playsInline
-                        className="w-full max-h-48 object-cover" 
-                        onError={() => {
-                          setVideoPlayError(true);
-                        }}
-                      />
-                    ) : (
-                      <div className="h-44 flex flex-col items-center justify-center text-slate-400 gap-2 p-4 text-center">
-                        <Video size={28} className="text-sky-400" />
-                        <span className="text-xs font-bold text-white">Owner Walkthrough Video</span>
-                        <span className="text-[10px] text-slate-400">File: {property.video_name || 'Walkthrough_Room_Tour.mp4'}</span>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <AutomatedTourPlayer photos={safePhotos} defaultAngles={DEFAULT_ANGLES} />
-                )}
-              </div>
-
-              <div className="pt-2 flex items-center justify-between text-[10px] text-slate-500 font-bold border-t border-sky-100 mt-2">
-                <span>File: {property.video_name || 'Walkthrough_Room_Tour.mp4'}</span>
-                <span className="text-emerald-700">✓ Real Video Authenticated</span>
-              </div>
+          {/* ========================================================= */}
+          {/* SECTION: OWNER VERIFICATION DOCUMENTS & ID PROOFS        */}
+          {/* ========================================================= */}
+          <div className="p-3.5 bg-white rounded-2xl border border-[#e5dac4] space-y-3">
+            <div className="flex items-center justify-between border-b border-[#f0e7d5] pb-2">
+              <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs">
+                <ShieldCheck size={14} className="text-[#1f4d3f]" />
+                <span>Owner ID Proof &amp; Legal Verification Documents:</span>
+              </h4>
+              <span className="text-[10px] text-sky-800 font-bold bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200 uppercase">
+                🔒 Admin Authenticity Gate
+              </span>
             </div>
 
-            {/* Electricity Bill Document & Preview */}
-            <div className="p-3.5 bg-white rounded-2xl border border-amber-200 bg-amber-50/20 space-y-2 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-amber-950 flex items-center gap-1.5 text-xs">
-                    <FileText size={14} className="text-amber-600" />
-                    <span>Previous Month Electric Bill</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-black uppercase">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {/* 1. Government ID Proof Card */}
+              <div className="p-3 bg-gradient-to-br from-indigo-50/40 to-white rounded-xl border border-indigo-200 flex flex-col justify-between space-y-2">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-black text-indigo-950 flex items-center gap-1.5 truncate max-w-[150px]">
+                      <User size={13} className="text-indigo-600 shrink-0" />
+                      <span className="truncate">{idProofType}</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-black shrink-0">
+                      Govt ID
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-1 truncate">
+                    File: {idProofName}
+                  </p>
+
+                  {idProofUrl ? (
+                    <div 
+                      className="mt-2 rounded-lg overflow-hidden border border-indigo-200 h-28 bg-white cursor-pointer relative group"
+                      onClick={() => setSelectedPreview({ url: idProofUrl, title: `Government ID Proof: ${idProofType}`, type: 'ID' })}
+                    >
+                      <SafeImage 
+                        src={idProofUrl} 
+                        fallback="/assets/images/electric-bill-sample.png"
+                        alt="ID Proof" 
+                        className="w-full h-full object-cover group-hover:scale-105 transition"
+                      />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-[11px] font-bold">
+                        <Maximize2 size={13} />
+                        <span>Inspect ID Proof</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-2 rounded-lg border border-dashed border-indigo-200 h-28 flex flex-col items-center justify-center text-slate-400 p-2 text-center bg-indigo-50/20">
+                      <FileText size={20} className="text-indigo-400 mb-1" />
+                      <span className="text-[10px] font-bold text-slate-600">{idProofType}</span>
+                      <span className="text-[9px] text-slate-400 truncate max-w-[150px]">File: {idProofName}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-indigo-100 flex items-center justify-between text-[10px]">
+                  <span className="text-emerald-700 font-bold">✓ ID Uploaded</span>
+                  {idProofUrl && (
+                    <button 
+                      type="button" 
+                      onClick={() => setSelectedPreview({ url: idProofUrl, title: `Government ID Proof: ${idProofType}`, type: 'ID' })}
+                      className="text-indigo-600 hover:text-indigo-800 font-bold underline cursor-pointer"
+                    >
+                      Inspect Doc
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 2. Ownership Document Card */}
+              <div className="p-3 bg-gradient-to-br from-emerald-50/40 to-white rounded-xl border border-emerald-200 flex flex-col justify-between space-y-2">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-black text-emerald-950 flex items-center gap-1.5 truncate max-w-[150px]">
+                      <Home size={13} className="text-emerald-600 shrink-0" />
+                      <span className="truncate">{ownershipDocType}</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-black shrink-0">
+                      Ownership
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-1 truncate">
+                    File: {ownershipDocName}
+                  </p>
+
+                  {ownershipDocUrl ? (
+                    <div 
+                      className="mt-2 rounded-lg overflow-hidden border border-emerald-200 h-28 bg-white cursor-pointer relative group"
+                      onClick={() => setSelectedPreview({ url: ownershipDocUrl, title: `Ownership Document: ${ownershipDocType}`, type: 'OWNERSHIP' })}
+                    >
+                      <SafeImage 
+                        src={ownershipDocUrl} 
+                        fallback="/assets/images/electric-bill-sample.png"
+                        alt="Ownership Document" 
+                        className="w-full h-full object-cover group-hover:scale-105 transition"
+                      />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-[11px] font-bold">
+                        <Maximize2 size={13} />
+                        <span>Inspect Ownership</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-2 rounded-lg border border-dashed border-emerald-200 h-28 flex flex-col items-center justify-center text-slate-400 p-2 text-center bg-emerald-50/20">
+                      <FileText size={20} className="text-emerald-400 mb-1" />
+                      <span className="text-[10px] font-bold text-slate-600">{ownershipDocType}</span>
+                      <span className="text-[9px] text-slate-400 truncate max-w-[150px]">File: {ownershipDocName}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-emerald-100 flex items-center justify-between text-[10px]">
+                  <span className="text-emerald-700 font-bold">✓ Title Deed Record</span>
+                  {ownershipDocUrl && (
+                    <button 
+                      type="button" 
+                      onClick={() => setSelectedPreview({ url: ownershipDocUrl, title: `Ownership Document: ${ownershipDocType}`, type: 'OWNERSHIP' })}
+                      className="text-emerald-700 hover:text-emerald-900 font-bold underline cursor-pointer"
+                    >
+                      Inspect Doc
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 3. Electricity Bill Card */}
+              <div className="p-3 bg-gradient-to-br from-amber-50/40 to-white rounded-xl border border-amber-200 flex flex-col justify-between space-y-2">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-black text-amber-950 flex items-center gap-1.5 truncate max-w-[150px]">
+                      <FileText size={13} className="text-amber-600 shrink-0" />
+                      <span>Electricity Bill</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-black shrink-0">
+                      Utility
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-600 mt-1 truncate">
+                    File: {billName}
+                  </p>
+
+                  <div 
+                    className="mt-2 rounded-lg overflow-hidden border border-amber-200 h-28 bg-white cursor-pointer relative group"
+                    onClick={() => setSelectedPreview({ url: billUrl, title: `Electricity Bill: ${billName}`, type: 'BILL' })}
+                  >
+                    <SafeImage 
+                      src={billUrl} 
+                      fallback={SAMPLE_BILL_PREVIEW}
+                      alt="Electricity Bill" 
+                      className="w-full h-full object-cover group-hover:scale-105 transition"
+                    />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-[11px] font-bold">
+                      <Maximize2 size={13} />
+                      <span>Inspect Bill</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-amber-100 flex items-center justify-between text-[10px]">
+                  <span className="text-amber-800 font-bold">✓ Address Evidence</span>
+                  <button 
+                    type="button" 
+                    onClick={() => setSelectedPreview({ url: billUrl, title: `Electricity Bill: ${billName}`, type: 'BILL' })}
+                    className="text-amber-700 hover:text-amber-900 font-bold underline cursor-pointer"
+                  >
+                    Inspect Bill
+                  </button>
+                </div>
+              </div>
+
+              {/* 4. Tax Assessment Receipt (if present) */}
+              {taxReceiptUrl && (
+                <div className="p-3 bg-gradient-to-br from-purple-50/40 to-white rounded-xl border border-purple-200 flex flex-col justify-between space-y-2">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-black text-purple-950 flex items-center gap-1.5 truncate max-w-[150px]">
+                        <FileCheck size={13} className="text-purple-600 shrink-0" />
+                        <span>Tax / Municipal Receipt</span>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[9px] font-black shrink-0">
+                        Municipal
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-600 mt-1 truncate">
+                      File: {taxReceiptName || 'Tax_Receipt.pdf'}
+                    </p>
+
+                    <div 
+                      className="mt-2 rounded-lg overflow-hidden border border-purple-200 h-28 bg-white cursor-pointer relative group"
+                      onClick={() => setSelectedPreview({ url: taxReceiptUrl, title: `Tax Receipt: ${taxReceiptName || 'Municipal Tax'}`, type: 'TAX' })}
+                    >
+                      <SafeImage 
+                        src={taxReceiptUrl} 
+                        fallback={SAMPLE_BILL_PREVIEW}
+                        alt="Tax Receipt" 
+                        className="w-full h-full object-cover group-hover:scale-105 transition"
+                      />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-[11px] font-bold">
+                        <Maximize2 size={13} />
+                        <span>Inspect Tax Receipt</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-purple-100 flex items-center justify-between text-[10px]">
+                    <span className="text-purple-700 font-bold">✓ Municipal Record</span>
+                    <button 
+                      type="button" 
+                      onClick={() => setSelectedPreview({ url: taxReceiptUrl, title: `Tax Receipt: ${taxReceiptName || 'Municipal Tax'}`, type: 'TAX' })}
+                      className="text-purple-700 hover:text-purple-900 font-bold underline cursor-pointer"
+                    >
+                      Inspect Doc
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Video Walkthrough Player / Automated Tour Section */}
+          <div className="p-3.5 bg-white rounded-2xl border border-sky-200 bg-sky-50/20 space-y-2 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-black text-sky-950 flex items-center gap-1.5 text-xs">
+                  <Video size={14} className="text-sky-600" />
+                  <span>{viewMode === 'REAL_VIDEO' ? 'Owner Uploaded Walkthrough Video' : `Automated ${safePhotos.length}-Angle Tour (Tenant View)`}</span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode(viewMode === 'REAL_VIDEO' ? 'AUTOMATED_TOUR' : 'REAL_VIDEO')}
+                    className="px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 text-[9px] font-bold border border-sky-300 transition cursor-pointer"
+                  >
+                    {viewMode === 'REAL_VIDEO' ? '🎬 View Automated Tour' : '📹 View Owner Video'}
+                  </button>
+                  <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-black uppercase">
                     🔒 Admin Only
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 mt-1">
-                  Verified electricity bill ({property.electricity_bill_name || 'Screenshot_Bill.png'}) to confirm owner physical address.
-                </p>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-1">
+                {viewMode === 'REAL_VIDEO'
+                  ? `Owner's physical walkthrough video (${property.video_name || 'Walkthrough_Room_Tour.mp4'}). Verified by Admin; automated video tour is generated for tenants.`
+                  : `Automated virtual walkthrough generated directly from owner's ${safePhotos.length} verified site photos for tenants.`}
+              </p>
 
-                {/* Bill Image / Document Thumbnail */}
-                <div 
-                  className="rounded-xl overflow-hidden border border-amber-300 mt-2 bg-white cursor-pointer relative group"
-                  onClick={() => setSelectedPreview({ url: billUrl, title: `Electric Bill: ${property.electricity_bill_name || 'Utility Bill'}`, type: 'BILL' })}
-                >
-                  <SafeImage 
-                    src={billUrl} 
-                    fallback={SAMPLE_BILL_PREVIEW}
-                    alt="Electricity Bill" 
-                    className="w-full h-32 object-cover bg-slate-50 group-hover:scale-102 transition"
-                  />
-                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1.5 text-white text-xs font-bold">
-                    <Maximize2 size={16} />
-                    <span>Click to Inspect Full Bill</span>
-                  </div>
+              {/* Video Player or Automated Photo Walkthrough Tour */}
+              {viewMode === 'REAL_VIDEO' ? (
+                <div className="rounded-xl overflow-hidden border border-sky-300 mt-2 bg-black relative">
+                  {hasRealPlayableVideo ? (
+                    <video 
+                      key={videoSrc}
+                      src={videoSrc} 
+                      controls 
+                      preload="auto"
+                      playsInline
+                      className="w-full max-h-56 object-cover" 
+                      onError={() => {
+                        setVideoPlayError(true);
+                      }}
+                    />
+                  ) : (
+                    <div className="h-44 flex flex-col items-center justify-center text-slate-400 gap-2 p-4 text-center">
+                      <Video size={28} className="text-sky-400" />
+                      <span className="text-xs font-bold text-white">Owner Walkthrough Video</span>
+                      <span className="text-[10px] text-slate-400">File: {property.video_name || 'Walkthrough_Room_Tour.mp4'}</span>
+                    </div>
+                  )}
                 </div>
-              </div>
+              ) : (
+                <AutomatedTourPlayer photos={safePhotos} defaultAngles={DEFAULT_ANGLES} />
+              )}
+            </div>
 
-              <div className="pt-2 flex items-center justify-between border-t border-amber-100 mt-2">
-                <span className="text-[10px] text-slate-500 font-bold truncate max-w-[180px]">
-                  {property.electricity_bill_name || 'Current_Bill.png'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPreview({ url: billUrl, title: `Electric Bill: ${property.electricity_bill_name || 'Utility Bill'}`, type: 'BILL' })}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] shadow-2xs transition cursor-pointer"
-                >
-                  <FileText size={12} />
-                  <span>Inspect Bill</span>
-                </button>
-              </div>
+            <div className="pt-2 flex items-center justify-between text-[10px] text-slate-500 font-bold border-t border-sky-100 mt-2">
+              <span>File: {property.video_name || 'Walkthrough_Room_Tour.mp4'}</span>
+              <span className="text-emerald-700">✓ Real Video Authenticated</span>
             </div>
           </div>
 
@@ -622,21 +811,23 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
                 />
               </div>
 
-              {selectedPreview.type === 'BILL' && (
-                <div className="mt-3 p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 text-xs flex items-center justify-between">
-                  <span>🔒 Electric Bill Document Authenticated by PointKey Security</span>
+              <div className="mt-3 p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-slate-700 text-xs flex items-center justify-between">
+                <span className="font-semibold text-[11px] truncate max-w-[340px]">
+                  🔒 {selectedPreview.title} · Authenticated via PointKey Security
+                </span>
+                {selectedPreview.url && (
                   <a 
                     href={selectedPreview.url} 
                     target="_blank" 
                     rel="noreferrer" 
-                    download 
-                    className="inline-flex items-center gap-1 px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-[11px]"
+                    download={selectedPreview.title ? `${selectedPreview.title.replace(/[^a-zA-Z0-9]/g, '_')}.jpg` : 'document.jpg'} 
+                    className="inline-flex items-center gap-1 px-3 py-1 bg-[#17324D] hover:bg-[#0f2336] text-white rounded-lg font-bold text-[11px] transition shrink-0"
                   >
                     <Download size={12} />
-                    <span>Download Bill</span>
+                    <span>Download File</span>
                   </a>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}

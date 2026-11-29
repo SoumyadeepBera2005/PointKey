@@ -270,6 +270,8 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
   useEffect(() => {
     if (isOpen) {
       loadUserProperties();
+      const interval = setInterval(loadUserProperties, 3500);
+      return () => clearInterval(interval);
     }
   }, [isOpen, user]);
 

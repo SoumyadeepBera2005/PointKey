@@ -135,6 +135,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
   useEffect(() => {
     if (isOpen) {
       loadData();
+      const interval = setInterval(loadData, 3500);
+      return () => clearInterval(interval);
     }
   }, [isOpen]);
 

@@ -415,7 +415,14 @@ export default function Navbar({
     );
   };
 
-  const initialLetter = user?.name ? user.name.trim().charAt(0).toUpperCase() : 'U';
+  const initialLetter = (() => {
+    const emailAlpha = (user?.email || '').replace(/[^a-zA-Z]/g, '');
+    if (emailAlpha.length >= 2) return emailAlpha.slice(0, 2).toUpperCase();
+    if (user?.email) return user.email.trim().slice(0, 2).toUpperCase();
+    const nameStr = (user?.full_name || user?.name || '').trim();
+    if (nameStr) return nameStr.slice(0, 2).toUpperCase();
+    return 'U';
+  })();
 
   return (
     <>

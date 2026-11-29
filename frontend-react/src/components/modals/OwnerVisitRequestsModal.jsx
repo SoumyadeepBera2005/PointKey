@@ -113,12 +113,15 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
             (user?.id && String(r.owner_id) === String(user.id))
           );
         });
-        setRequests(ownerMatchingVisits);
-      }
-
-      // Only show full loading if we have zero data loaded anywhere
-      if (isInitial && userProps.length === 0 && allRequests.length === 0) {
-        setLoading(true);
+        setRequests((prev) => {
+          if (
+            prev.length === ownerMatchingVisits.length &&
+            prev.every((p, idx) => p.id === ownerMatchingVisits[idx]?.id && p.status === ownerMatchingVisits[idx]?.status)
+          ) {
+            return prev;
+          }
+          return ownerMatchingVisits;
+        });
       }
 
       // C. Asynchronously query backend API to merge remote changes
@@ -133,7 +136,12 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
             }
           });
           userProps = merged;
-          setProperties(merged);
+          setProperties((prev) => {
+            if (prev.length === merged.length && prev.every((p, idx) => p.id === merged[idx]?.id)) {
+              return prev;
+            }
+            return merged;
+          });
         }
       } catch {}
 
@@ -165,7 +173,15 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         );
       });
 
-      setRequests(ownerMatchingVisits);
+      setRequests((prev) => {
+        if (
+          prev.length === ownerMatchingVisits.length &&
+          prev.every((p, idx) => p.id === ownerMatchingVisits[idx]?.id && p.status === ownerMatchingVisits[idx]?.status)
+        ) {
+          return prev;
+        }
+        return ownerMatchingVisits;
+      });
     } catch (err) {
       console.warn('Failed loading visit requests data:', err);
     } finally {
@@ -175,11 +191,11 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
   useEffect(() => {
     if (isOpen) {
-      loadData(true);
+      loadData(false);
       const onVisitUpdate = () => loadData(false);
       window.addEventListener('prent_visit_updated', onVisitUpdate);
       window.addEventListener('storage', onVisitUpdate);
-      const interval = setInterval(() => loadData(false), 4000);
+      const interval = setInterval(() => loadData(false), 6000);
       return () => {
         window.removeEventListener('prent_visit_updated', onVisitUpdate);
         window.removeEventListener('storage', onVisitUpdate);

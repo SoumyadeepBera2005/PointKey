@@ -309,7 +309,12 @@ export default function PropertyDetails() {
           return true;
         });
         if (found) {
-          setActiveVisit(found);
+          setActiveVisit((prev) => {
+            if (prev && prev.id === found.id && prev.status === found.status && prev.visit_date === found.visit_date && prev.time_slot === found.time_slot) {
+              return prev;
+            }
+            return found;
+          });
           return;
         }
       }
@@ -326,7 +331,12 @@ export default function PropertyDetails() {
                 (property?.property_code && String(v.property_code) === String(property.property_code))
             );
             if (found) {
-              setActiveVisit(found);
+              setActiveVisit((prev) => {
+                if (prev && prev.id === found.id && prev.status === found.status && prev.visit_date === found.visit_date && prev.time_slot === found.time_slot) {
+                  return prev;
+                }
+                return found;
+              });
             }
           }
         })
@@ -350,7 +360,7 @@ export default function PropertyDetails() {
     window.addEventListener('prent_visit_updated', handleVisitUpdate);
     window.addEventListener('storage', handleVisitUpdate);
 
-    const pollInterval = setInterval(checkActiveVisit, 3000);
+    const pollInterval = setInterval(checkActiveVisit, 6000);
 
     return () => {
       window.removeEventListener('prent_visit_updated', handleVisitUpdate);

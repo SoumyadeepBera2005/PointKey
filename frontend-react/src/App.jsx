@@ -35,12 +35,7 @@ function RequireRole({ roles }) {
       }
     }, 120);
 
-    // If coming from property page, return to that property instead of bouncing to home
-    const isPropertyRoute = location.pathname.startsWith('/tenant/property/');
-    const propertyMatch = location.pathname.match(/^\/tenant\/property\/([^/]+)/);
-    const fallback = isPropertyRoute && propertyMatch ? `/tenant/property/${propertyMatch[1]}` : '/';
-
-    return <Navigate to={fallback} state={{ from: location }} replace />;
+    return <Navigate to="/" state={{ from: location }} replace />;
   }
 
   const userRole = (user.role || 'TENANT').toUpperCase();
@@ -54,17 +49,13 @@ function RequireRole({ roles }) {
   });
 
   if (!isAllowed) {
-    const isPropertyRoute = location.pathname.startsWith('/tenant/property/');
-    const propertyMatch = location.pathname.match(/^\/tenant\/property\/([^/]+)/);
-    const fallback = isPropertyRoute && propertyMatch ? `/tenant/property/${propertyMatch[1]}` : '/';
-    return <Navigate to={fallback} replace />;
+    return <Navigate to="/" replace />;
   }
   return <Outlet />;
 }
 
 function HomeRedirect() {
   const { user } = useAuth();
-  if (user?.role === 'OWNER') return <Navigate to="/owner" replace />;
   if (user?.role === 'ADMIN') return <Navigate to="/admin" replace />;
   return <TenantHome />;
 }

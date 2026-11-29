@@ -114,6 +114,7 @@ export default function TenantHome() {
   });
   const [sortOption, setSortOption] = useState('featured');
   const [isSearchSticky, setIsSearchSticky] = useState(false);
+  const heroSearchRef = useRef(null);
 
   // Typewriter placeholder animation matching prototype video
   const SEARCH_WORDS = useMemo(() => ['Flats', 'Rooms', 'PGs', 'Locker', 'Facilities'], []);
@@ -247,15 +248,17 @@ export default function TenantHome() {
     return () => window.removeEventListener('prent_user_status_changed', handleStatusSync);
   }, []);
 
-  // Listen to window scroll to stick search bar when past hero (OYO style)
+  // Listen to window scroll to stick search bar ONLY after hero search bar is completely out of view
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 360) {
-        setIsSearchSticky(true);
+      if (heroSearchRef.current) {
+        const rect = heroSearchRef.current.getBoundingClientRect();
+        setIsSearchSticky(rect.bottom <= 64);
       } else {
-        setIsSearchSticky(false);
+        setIsSearchSticky(window.scrollY > 520);
       }
     };
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
@@ -2225,7 +2228,7 @@ export default function TenantHome() {
           </div>
 
           {/* Hero Search Box (Matching Image 1 Design) */}
-          <div className="max-w-3xl w-full mx-auto bg-white rounded-2xl shadow-2xl border border-white/80 p-2 sm:p-2.5">
+          <div ref={heroSearchRef} className="max-w-3xl w-full mx-auto bg-white rounded-2xl shadow-2xl border border-white/80 p-2 sm:p-2.5">
             <div className="flex items-center gap-2.5">
               <div className="pk-search-input-wrap">
                 <span className="pk-search-icon">🔍</span>

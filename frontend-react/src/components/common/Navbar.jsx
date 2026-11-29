@@ -5,6 +5,7 @@ import api from '../../services/api';
 import { getSocket } from '../../services/socket';
 import PostPropertyModal from '../modals/PostPropertyModal';
 import MyPropertiesModal from '../modals/MyPropertiesModal';
+import OwnerVisitRequestsModal from '../modals/OwnerVisitRequestsModal';
 import ServiceDrawer from '../modals/ServiceDrawer';
 
 function getRecentLocationsStorageKey(currentUser) {
@@ -53,6 +54,44 @@ export default function Navbar({
   // Modals & Drawers state
   const [showPostPropertyModal, setShowPostPropertyModal] = useState(false);
   const [showMyPropertiesModal, setShowMyPropertiesModal] = useState(false);
+  const [showVisitRequestsModal, setShowVisitRequestsModal] = useState(false);
+
+  // Detect whether the current user has posted a property or is an owner/builder
+  const [hasPostedProps, setHasPostedProps] = useState(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
+      return Array.isArray(list) && list.length > 0;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const handlePropsSync = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
+        setHasPostedProps(Array.isArray(list) && list.length > 0);
+      } catch {
+        setHasPostedProps(false);
+      }
+    };
+    window.addEventListener('prent_user_updated', handlePropsSync);
+    window.addEventListener('prent_new_pending_property', handlePropsSync);
+    window.addEventListener('storage', handlePropsSync);
+    return () => {
+      window.removeEventListener('prent_user_updated', handlePropsSync);
+      window.removeEventListener('prent_new_pending_property', handlePropsSync);
+      window.removeEventListener('storage', handlePropsSync);
+    };
+  }, []);
+
+  const isOwnerOrHasPosted = Boolean(
+    (user?.role || '').toUpperCase() === 'OWNER' ||
+    (user?.role || '').toUpperCase().includes('OWNER') ||
+    (user?.role || '').toUpperCase().includes('BUILDER') ||
+    user?.is_owner ||
+    hasPostedProps
+  );
   const [showServiceDrawer, setShowServiceDrawer] = useState(false);
   const [serviceCartCount, setServiceCartCount] = useState(() => {
     try {
@@ -1024,7 +1063,13 @@ export default function Navbar({
               <button
                 type="button"
                 className="nav-trigger"
-                onClick={() => navigate(user?.role === 'OWNER' ? '/owner' : '/owner')}
+                onClick={() => {
+                  if (isOwnerOrHasPosted) {
+                    setShowMyPropertiesModal(true);
+                  } else {
+                    setShowPostPropertyModal(true);
+                  }
+                }}
               >
                 <span>For Owners/Builders</span>
                 <span className="chevron">▼</span>
@@ -1056,9 +1101,9 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => navigate('/owner')}
+                          onClick={() => setShowVisitRequestsModal(true)}
                         >
-                          Direct Owner Listings
+                          📅 Visit Requests (Confirm &amp; Reschedule)
                         </button>
                       </li>
                       <li>
@@ -1100,9 +1145,9 @@ export default function Navbar({
                         <button
                           type="button"
                           className="nav-mega-btn"
-                          onClick={() => navigate('/owner')}
+                          onClick={() => setShowVisitRequestsModal(true)}
                         >
-                          Verified Buyer/Tenant Leads
+                          📅 Tenant Visit Requests
                         </button>
                       </li>
                     </ul>
@@ -1530,42 +1575,6 @@ export default function Navbar({
                       </small>
                     </div>
 
-                    {/* Switch Profile to Owner / Builder */}
-                    <button
-                      type="button"
-                      className="nav-mega-btn"
-                      style={{
-                        padding: '9px 12px',
-                        borderRadius: '8px',
-                        background: 'linear-gradient(135deg, #eff6ff, #f0fdf4)',
-                        border: '1px solid #93c5fd',
-                        color: '#1d4ed8',
-                        fontWeight: '700',
-                        fontSize: '12px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: '6px',
-                      }}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        const nextRole = (user?.role || '').toUpperCase() === 'OWNER' ? 'TENANT' : 'OWNER';
-                        const updated = { ...user, role: nextRole };
-                        localStorage.setItem('prent_user', JSON.stringify(updated));
-                        window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: updated }));
-                        if (nextRole === 'OWNER') {
-                          navigate('/owner/my-listings');
-                        } else {
-                          navigate('/tenant/home');
-                        }
-                      }}
-                    >
-                      <span>🔄 Switch to {(user?.role || '').toUpperCase() === 'OWNER' ? 'Tenant' : 'Owner/Builder'}</span>
-                      <span style={{ fontSize: '10px', background: '#3b82f6', color: '#fff', padding: '1px 5px', borderRadius: '4px' }}>
-                        {(user?.role || 'TENANT').toUpperCase()}
-                      </span>
-                    </button>
-
                     {user.role === 'ADMIN' && (
                       <>
                         <button
@@ -1625,17 +1634,45 @@ export default function Navbar({
                     >
                       💳 My Payments
                     </button>
-                    <button
-                      type="button"
-                      className="nav-mega-btn"
-                      style={{ padding: '8px 12px', borderRadius: '8px' }}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        setShowMyPropertiesModal(true);
-                      }}
-                    >
-                      🏠 My Properties
-                    </button>
+
+                    {/* ONLY SHOW MY PROPERTIES AND VISIT REQUESTS WHEN USER IS OWNER / HAS POSTED PROPERTY */}
+                    {isOwnerOrHasPosted && (
+                      <>
+                        <button
+                          type="button"
+                          className="nav-mega-btn"
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            fontWeight: '600',
+                            color: '#0b2545',
+                          }}
+                          onClick={() => {
+                            setProfileOpen(false);
+                            setShowMyPropertiesModal(true);
+                          }}
+                        >
+                          🏠 My Properties
+                        </button>
+                        <button
+                          type="button"
+                          className="nav-mega-btn"
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            fontWeight: '700',
+                            color: '#1d4ed8',
+                            background: '#eff6ff',
+                          }}
+                          onClick={() => {
+                            setProfileOpen(false);
+                            setShowVisitRequestsModal(true);
+                          }}
+                        >
+                          📅 Visit Requests
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       className="nav-mega-btn"
@@ -1827,6 +1864,16 @@ export default function Navbar({
         isOpen={showMyPropertiesModal}
         onClose={() => setShowMyPropertiesModal(false)}
         onOpenPostProperty={() => setShowPostPropertyModal(true)}
+        onOpenVisitRequests={() => {
+          setShowMyPropertiesModal(false);
+          setShowVisitRequestsModal(true);
+        }}
+      />
+
+      {/* OWNER VISIT REQUESTS MODAL (PROPERTY-WISE, CONFIRM & RESCHEDULE) */}
+      <OwnerVisitRequestsModal
+        isOpen={showVisitRequestsModal}
+        onClose={() => setShowVisitRequestsModal(false)}
       />
 
       {/* SERVICE CART DRAWER */}

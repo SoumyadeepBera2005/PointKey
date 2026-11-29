@@ -138,7 +138,7 @@ function getSafeGPS(prop) {
   return null;
 }
 
-export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty }) {
+export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty, onOpenVisitRequests }) {
   const { user } = useAuth();
   const [properties, setProperties] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
@@ -335,13 +335,24 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty 
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-full bg-[#f6efdf] hover:bg-[#ebdcc0] text-[#17324D] flex items-center justify-center text-sm font-bold transition cursor-pointer shrink-0 ml-3"
-            >
-              <X size={18} />
-            </button>
+            <div className="flex items-center gap-2 shrink-0 ml-3">
+              {onOpenVisitRequests && (
+                <button
+                  type="button"
+                  onClick={onOpenVisitRequests}
+                  className="px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+                >
+                  <span>📅 Visit Requests</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full bg-[#f6efdf] hover:bg-[#ebdcc0] text-[#17324D] flex items-center justify-center text-sm font-bold transition cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
           </div>
 
           {/* Property List Body */}

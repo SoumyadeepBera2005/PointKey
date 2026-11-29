@@ -34,6 +34,23 @@ export default function VisitBooking() {
     setBusy(true);
     try {
       await api.post('/visits/request', { property_id: id, visit_date: date, time_slot: slot });
+      try {
+        const existingVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+        const newVisit = {
+          id: `visit-${Date.now()}`,
+          property_id: id,
+          tenant_name: user?.full_name || user?.name || 'Interested Tenant',
+          tenant_phone: user?.phone || '+91 98765 43210',
+          tenant_email: user?.email || '',
+          visit_date: date,
+          time_slot: slot,
+          status: 'REQUESTED',
+          created_at: new Date().toISOString(),
+          notes: 'Visit booked via property visit page.',
+        };
+        existingVisits.unshift(newVisit);
+        localStorage.setItem('prent_visit_requests', JSON.stringify(existingVisits));
+      } catch {}
       setToast({ type: 'success', message: 'Visit requested — the owner will confirm shortly.' });
       setTimeout(() => navigate(`/tenant/property/${id}`), 1500);
     } catch (err) {

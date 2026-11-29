@@ -112,14 +112,11 @@ export default function App() {
         <Route path="/tenant/profile" element={<TenantProfile />} />
       </Route>
 
-      {/* Protected Owner Routes */}
-      <Route element={<RequireRole roles={['OWNER']} />}>
-        <Route path="/owner" element={<OwnerHome />} />
-        <Route path="/owner/add-property" element={<AddPropertyWizard />} />
-        <Route path="/owner/listings" element={<MyListings />} />
-        <Route path="/owner/requests" element={<VisitRequests />} />
-        <Route path="/owner/profile" element={<OwnerProfile />} />
-      </Route>
+      {/* Owner Routes redirected to main platform modals */}
+      <Route path="/owner" element={<Navigate to="/" replace />} />
+      <Route path="/owner/my-listings" element={<Navigate to="/" replace />} />
+      <Route path="/owner/listings" element={<Navigate to="/" replace />} />
+      <Route path="/owner/requests" element={<Navigate to="/" replace />} />
 
       {/* Protected Admin Routes */}
       <Route element={<RequireRole roles={['ADMIN']} />}>

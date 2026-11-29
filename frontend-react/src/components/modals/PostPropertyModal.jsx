@@ -563,6 +563,15 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
         localStorage.setItem('prent_user', JSON.stringify(res.data.user));
         window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: res.data.user }));
         if (refreshUser) refreshUser();
+      } else {
+        // Fallback user role upgrade to OWNER upon posting
+        const currentUser = JSON.parse(localStorage.getItem('prent_user') || 'null');
+        if (currentUser) {
+          const upgraded = { ...currentUser, role: 'OWNER', is_owner: true };
+          localStorage.setItem('prent_user', JSON.stringify(upgraded));
+          window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: upgraded }));
+          if (refreshUser) refreshUser();
+        }
       }
     } catch (err) {
       console.warn('Backend API submission saved to local queue:', err);

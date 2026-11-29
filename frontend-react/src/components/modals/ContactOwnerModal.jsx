@@ -43,6 +43,31 @@ export default function ContactOwnerModal({ isOpen, onClose, property, onSchedul
         }).catch(() => {});
         await refreshUser?.();
       }
+
+      // Save new visit request to prent_visit_requests so Owner immediately sees it in Visit Requests
+      try {
+        const existingVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+        const newVisit = {
+          id: `visit-${Date.now()}`,
+          property_id: property.id,
+          property_code: property.property_code || 'PR-01',
+          property_title: property.title,
+          property_cover: property.cover_url || property.image || (property.photos && property.photos[0]?.url) || (property.images && property.images[0]),
+          tenant_name: fullName.trim() || user?.name || user?.full_name || 'Interested Tenant',
+          tenant_phone: phone.trim() || user?.phone || '+91 98765 43210',
+          tenant_email: user?.email || '',
+          tenant_rating: 5.0,
+          visit_date: visitDate,
+          time_slot: slot,
+          status: 'REQUESTED',
+          created_at: new Date().toISOString(),
+          notes: 'Direct visit requested via PointKey contact owner modal.',
+        };
+        existingVisits.unshift(newVisit);
+        localStorage.setItem('prent_visit_requests', JSON.stringify(existingVisits));
+        window.dispatchEvent(new CustomEvent('prent_new_visit_request', { detail: newVisit }));
+        window.dispatchEvent(new Event('storage'));
+      } catch {}
     } catch {}
 
     setSubmitting(false);

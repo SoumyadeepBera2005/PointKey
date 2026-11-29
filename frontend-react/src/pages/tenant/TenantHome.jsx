@@ -1905,6 +1905,7 @@ export default function TenantHome() {
         .pk-faq-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
+          align-items: start;
           gap: 16px;
           margin-top: 24px;
         }

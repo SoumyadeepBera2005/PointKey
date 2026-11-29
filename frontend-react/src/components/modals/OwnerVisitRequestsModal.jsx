@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   Calendar,
@@ -40,6 +40,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
   const { user } = useAuth();
   const [properties, setProperties] = useState([]);
   const [requests, setRequests] = useState([]);
+  const persistentPropsRef = useRef([]);
+  const persistentRequestsRef = useRef([]);
   const [loading, setLoading] = useState(false);
   const [selectedPropertyId, setSelectedPropertyId] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'REQUESTED' | 'CONFIRMED' | 'BOOKED' | 'UNBOOKED'
@@ -84,19 +86,27 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
   // 1. Load ONLY real properties posted by the owner and their real visit requests
   const loadData = async (isInitial = false) => {
     try {
-      // A. Load owner's properties from all localStorage stores synchronously (0ms latency)
-      let userProps = [];
+      // A. Seed from memory cache + all localStorage stores so data is NEVER cleared or downgraded between polls
+      const propMap = new Map();
+      persistentPropsRef.current.forEach((p) => {
+        if (p?.id) propMap.set(String(p.id), p);
+      });
+
       try {
         const localProps = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
-        if (Array.isArray(localProps)) userProps = [...localProps];
+        if (Array.isArray(localProps)) {
+          localProps.forEach((p) => {
+            if (p?.id) propMap.set(String(p.id), { ...propMap.get(String(p.id)), ...p });
+          });
+        }
       } catch {}
 
       try {
         const pendingProps = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');
         if (Array.isArray(pendingProps)) {
           pendingProps.forEach((pp) => {
-            if (!userProps.some((p) => String(p.id) === String(pp.id) || (p.property_code && p.property_code === pp.property_code))) {
-              userProps.push(pp);
+            if (pp?.id && !propMap.has(String(pp.id))) {
+              propMap.set(String(pp.id), pp);
             }
           });
         }
@@ -110,31 +120,75 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
               (user?.id && (String(vp.owner_id) === String(user.id) || String(vp.ownerId) === String(user.id))) ||
               (user?.email && vp.owner_email && vp.owner_email.toLowerCase() === user.email.toLowerCase()) ||
               (user?.phone && vp.owner_phone && vp.owner_phone === user.phone);
-            if (isOwner && !userProps.some((p) => String(p.id) === String(vp.id) || (p.property_code && p.property_code === vp.property_code))) {
-              userProps.push(vp);
+            if (isOwner && vp?.id && !propMap.has(String(vp.id))) {
+              propMap.set(String(vp.id), vp);
             }
           });
         }
       } catch {}
 
-      // B. Load Visit Requests from localStorage
-      let allRequests = [];
+      // B. Load Visit Requests from memory cache + localStorage
+      const reqMap = new Map();
+      persistentRequestsRef.current.forEach((r) => {
+        if (r?.id) reqMap.set(String(r.id), r);
+      });
+
       try {
         const localVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
-        if (Array.isArray(localVisits)) allRequests = [...localVisits];
+        if (Array.isArray(localVisits)) {
+          localVisits.forEach((r) => {
+            if (r?.id) reqMap.set(String(r.id), { ...reqMap.get(String(r.id)), ...r });
+          });
+        }
       } catch {}
 
-      // C. Ensure every property referenced by requests in allRequests is guaranteed to exist in userProps
-      allRequests.forEach((req) => {
-        const exists = userProps.some(
+      // C. Query backend APIs in parallel and merge without ever dropping existing items
+      try {
+        const [resListings, resOwnerVisits, resMyVisits] = await Promise.allSettled([
+          api.get('/properties/owner/my-listings'),
+          api.get('/visits/owner-requests'),
+          api.get('/visits/mine'),
+        ]);
+
+        if (resListings.status === 'fulfilled' && Array.isArray(resListings.value.data?.listings)) {
+          resListings.value.data.listings.forEach((ap) => {
+            if (ap?.id) propMap.set(String(ap.id), { ...propMap.get(String(ap.id)), ...ap });
+          });
+        }
+
+        if (resOwnerVisits.status === 'fulfilled' && Array.isArray(resOwnerVisits.value.data?.requests)) {
+          resOwnerVisits.value.data.requests.forEach((av) => {
+            if (av?.id) {
+              const existing = reqMap.get(String(av.id));
+              // Preserve local status if it was just updated locally (e.g. CONFIRMED/BOOKED) while backend still has older status
+              reqMap.set(String(av.id), existing ? { ...av, ...existing } : av);
+            }
+          });
+        }
+
+        if (resMyVisits.status === 'fulfilled' && Array.isArray(resMyVisits.value.data?.visits)) {
+          resMyVisits.value.data.visits.forEach((av) => {
+            if (av?.id) {
+              const existing = reqMap.get(String(av.id));
+              reqMap.set(String(av.id), existing ? { ...av, ...existing } : av);
+            }
+          });
+        }
+      } catch {}
+
+      // D. Ensure every property referenced by requests in reqMap is guaranteed to exist in propMap
+      reqMap.forEach((req) => {
+        const propId = req.property_id ? String(req.property_id) : '';
+        const exists = Array.from(propMap.values()).some(
           (p) =>
-            String(p.id) === String(req.property_id) ||
+            (propId && String(p.id) === propId) ||
             (p.property_code && req.property_code && String(p.property_code).trim().toLowerCase() === String(req.property_code).trim().toLowerCase()) ||
             (p.title && req.property_title && String(p.title).trim().toLowerCase() === String(req.property_title).trim().toLowerCase())
         );
-        if (!exists && (req.property_id || req.property_title)) {
-          userProps.push({
-            id: req.property_id || `prop-${Date.now()}`,
+        if (!exists && (propId || req.property_title)) {
+          const synthId = propId || `prop-${Date.now()}`;
+          propMap.set(synthId, {
+            id: synthId,
             title: req.property_title || 'Listed Property',
             property_code: req.property_code || 'PROP',
             booking_status: 'UNBOOKED',
@@ -145,75 +199,20 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         }
       });
 
-      // Synchronously set state so owner sees properties & requests instantly
-      if (userProps.length > 0) {
-        setProperties((prev) => {
-          if (prev.length === userProps.length && prev.every((p, idx) => p.id === userProps[idx]?.id)) return prev;
-          return userProps;
-        });
-      }
-      if (allRequests.length > 0 || userProps.length > 0) {
-        const matched = filterVisitsForOwner(allRequests, userProps);
-        setRequests((prev) => {
-          if (
-            prev.length === matched.length &&
-            prev.every((p, idx) => p.id === matched[idx]?.id && p.status === matched[idx]?.status && p.visit_date === matched[idx]?.visit_date && p.time_slot === matched[idx]?.time_slot)
-          ) {
-            return prev;
-          }
-          return matched;
-        });
-      }
+      const userProps = Array.from(propMap.values());
+      const allRequests = Array.from(reqMap.values());
 
-      // D. Asynchronously query backend API to merge remote changes
+      // Persist merged results to memory cache & localStorage so future polls never start empty
+      persistentPropsRef.current = userProps;
+      persistentRequestsRef.current = allRequests;
       try {
-        const res = await api.get('/properties/owner/my-listings');
-        if (res.data?.listings && Array.isArray(res.data.listings)) {
-          const apiProps = res.data.listings;
-          const merged = [...userProps];
-          apiProps.forEach((ap) => {
-            if (!merged.some((p) => String(p.id) === String(ap.id) || (p.property_code && p.property_code === ap.property_code))) {
-              merged.push(ap);
-            }
-          });
-          userProps = merged;
+        if (userProps.length > 0) {
+          localStorage.setItem('prent_user_posted_properties', JSON.stringify(userProps));
+        }
+        if (allRequests.length > 0) {
+          localStorage.setItem('prent_visit_requests', JSON.stringify(allRequests));
         }
       } catch {}
-
-      try {
-        const resVisits = await api.get('/visits/owner-requests');
-        if (resVisits.data?.requests && Array.isArray(resVisits.data.requests)) {
-          const apiRequests = resVisits.data.requests;
-          const mergedVisits = [...allRequests];
-          apiRequests.forEach((av) => {
-            if (!mergedVisits.some((v) => v.id === av.id)) {
-              mergedVisits.push(av);
-            }
-          });
-          allRequests = mergedVisits;
-        }
-      } catch {}
-
-      // Re-run property reference check for any newly arrived API requests
-      allRequests.forEach((req) => {
-        const exists = userProps.some(
-          (p) =>
-            String(p.id) === String(req.property_id) ||
-            (p.property_code && req.property_code && String(p.property_code).trim().toLowerCase() === String(req.property_code).trim().toLowerCase()) ||
-            (p.title && req.property_title && String(p.title).trim().toLowerCase() === String(req.property_title).trim().toLowerCase())
-        );
-        if (!exists && (req.property_id || req.property_title)) {
-          userProps.push({
-            id: req.property_id || `prop-${Date.now()}`,
-            title: req.property_title || 'Listed Property',
-            property_code: req.property_code || 'PROP',
-            booking_status: 'UNBOOKED',
-            locality: 'PointKey Verified Listing',
-            city: 'Kolkata',
-            owner_id: user?.id || req.owner_id || '',
-          });
-        }
-      });
 
       // Recalculate matching visits
       const finalMatchingVisits = filterVisitsForOwner(allRequests, userProps);
@@ -273,6 +272,9 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
       }
 
       const updated = requests.map((r) =>
+        r.id === visitItem.id ? { ...r, status: 'CONFIRMED', confirmed_at: new Date().toISOString() } : r
+      );
+      persistentRequestsRef.current = persistentRequestsRef.current.map((r) =>
         r.id === visitItem.id ? { ...r, status: 'CONFIRMED', confirmed_at: new Date().toISOString() } : r
       );
       setRequests(updated);
@@ -501,9 +503,19 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
           }
           return r;
         });
+        persistentRequestsRef.current = persistentRequestsRef.current.map((r) =>
+          r.id === req.id
+            ? { ...r, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() }
+            : r
+        );
         setRequests(updatedRequests);
         try {
-          localStorage.setItem('prent_visit_requests', JSON.stringify(updatedRequests));
+          const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+          const idx = raw.findIndex((r) => r.id === req.id);
+          const mergedAll = idx >= 0
+            ? raw.map((r) => (r.id === req.id ? { ...r, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() } : r))
+            : [{ ...req, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() }, ...raw];
+          localStorage.setItem('prent_visit_requests', JSON.stringify(mergedAll));
         } catch {}
 
         // F. Dispatch global events so main page immediately reflects booked status
@@ -564,20 +576,23 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
       } catch {}
 
       // D. Update visit item status to UNBOOKED
-      const updatedRequests = requests.map((r) => {
-        if (r.id === visitItem.id) {
-          return {
-            ...r,
-            status: 'UNBOOKED',
-            unbooked_note: 'Tenant visited but did not confirm. Property restored to live listings.',
-            unbooked_at: new Date().toISOString(),
-          };
-        }
-        return r;
-      });
+      const unbookedFields = {
+        status: 'UNBOOKED',
+        unbooked_note: 'Tenant visited but did not confirm. Property restored to live listings.',
+        unbooked_at: new Date().toISOString(),
+      };
+      const updatedRequests = requests.map((r) => (r.id === visitItem.id ? { ...r, ...unbookedFields } : r));
+      persistentRequestsRef.current = persistentRequestsRef.current.map((r) =>
+        r.id === visitItem.id ? { ...r, ...unbookedFields } : r
+      );
       setRequests(updatedRequests);
       try {
-        localStorage.setItem('prent_visit_requests', JSON.stringify(updatedRequests));
+        const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+        const idx = raw.findIndex((r) => r.id === visitItem.id);
+        const mergedAll = idx >= 0
+          ? raw.map((r) => (r.id === visitItem.id ? { ...r, ...unbookedFields } : r))
+          : [{ ...visitItem, ...unbookedFields }, ...raw];
+        localStorage.setItem('prent_visit_requests', JSON.stringify(mergedAll));
       } catch {}
 
       // E. Dispatch global event so property reappears live for tenants

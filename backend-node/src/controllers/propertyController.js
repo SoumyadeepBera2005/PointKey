@@ -126,8 +126,8 @@ async function myListings(req, res, next) {
               p.rules_and_regulations, p.lister_type,
               ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
               (SELECT media_url FROM property_media m WHERE m.property_id = p.id ORDER BY m.is_cover DESC LIMIT 1) AS cover_url
-       FROM properties p WHERE p.owner_id = ? ORDER BY p.created_at DESC`,
-      [req.user.id]
+       FROM properties p WHERE (p.owner_id = ? OR p.id IN (SELECT property_id FROM visit_bookings WHERE tenant_id = ?)) ORDER BY p.created_at DESC`,
+      [req.user.id, req.user.id]
     );
     const parsedRows = rows.map((r) => {
       let photos = parseJson(r.photos);

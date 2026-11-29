@@ -85,7 +85,7 @@ export default function FacilitiesCarousel({ onAddToCart, onOpenDrawer }) {
     <section id="services" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
       {/* SECTION HEADER & CATEGORY TABS */}
       <div id="srvCarouselWrap" onMouseEnter={() => setIsPaused(true)} onMouseLeave={() => setIsPaused(false)}>
-        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-6">
+        <div className="flex flex-col gap-4 mb-6">
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFE8D6] text-[#E85D04] text-xs font-black uppercase tracking-wider mb-2">
               <i className="fa-solid fa-boxes-stacked"></i> FacilityKart
@@ -95,7 +95,7 @@ export default function FacilitiesCarousel({ onAddToCart, onOpenDrawer }) {
           </div>
 
           {/* Interactive Thumbs with animated progress bar */}
-          <div id="srvThumbs" className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 max-w-full">
+          <div id="srvThumbs" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full">
             {categories.map((cat, i) => {
               const isActive = i === activeIdx;
               return (
@@ -103,7 +103,7 @@ export default function FacilitiesCarousel({ onAddToCart, onOpenDrawer }) {
                   key={cat.key}
                   type="button"
                   onClick={() => setActiveIdx(i)}
-                  className={`srv-thumb group text-left cursor-pointer shrink-0 rounded-2xl p-2.5 sm:p-3 transition ${
+                  className={`srv-thumb group text-left cursor-pointer w-full rounded-2xl p-2.5 sm:p-3 transition ${
                     isActive ? 'is-active bg-white shadow-md' : 'bg-slate-100/80 hover:bg-white'
                   }`}
                 >

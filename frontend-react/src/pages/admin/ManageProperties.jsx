@@ -201,7 +201,7 @@ export default function ManageProperties() {
         });
         localStorage.setItem('prent_pending_admin_properties', JSON.stringify(heal(pendingAdmin)));
         localStorage.setItem('prent_user_posted_properties', JSON.stringify(heal(localPosted)));
-      } catch {}
+      } catch { }
 
       const list = Array.from(propMap.values()).map(sanitizePropMedia);
       list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
@@ -375,7 +375,7 @@ export default function ManageProperties() {
               localStorage.setItem(notifKey, JSON.stringify(existingNotifs));
               publishRealtime('NEW_NOTIFICATION', ownerNotif);
               window.dispatchEvent(new CustomEvent('prent_new_notification', { detail: ownerNotif }));
-            } catch {}
+            } catch { }
           }
         }
       } else if (decision === 'REJECTED') {
@@ -400,7 +400,7 @@ export default function ManageProperties() {
             localStorage.setItem(notifKey, JSON.stringify(existingNotifs));
             publishRealtime('NEW_NOTIFICATION', ownerNotif);
             window.dispatchEvent(new CustomEvent('prent_new_notification', { detail: ownerNotif }));
-          } catch {}
+          } catch { }
         }
       }
 
@@ -514,8 +514,8 @@ export default function ManageProperties() {
                 type="button"
                 onClick={() => setActiveTab('ALL')}
                 className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${activeTab === 'ALL'
-                    ? 'bg-[#1f4d3f] text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-[#1f4d3f] text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
               >
                 All Properties ({properties.length})
@@ -524,8 +524,8 @@ export default function ManageProperties() {
                 type="button"
                 onClick={() => setActiveTab('UNBOOKED')}
                 className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${activeTab === 'UNBOOKED'
-                    ? 'bg-emerald-700 text-white shadow-xs'
-                    : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
                   }`}
               >
                 <span>🟢 Unbooked</span>
@@ -535,8 +535,8 @@ export default function ManageProperties() {
                 type="button"
                 onClick={() => setActiveTab('BOOKED')}
                 className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${activeTab === 'BOOKED'
-                    ? 'bg-rose-700 text-white shadow-xs'
-                    : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200'
+                  ? 'bg-rose-700 text-white shadow-xs'
+                  : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200'
                   }`}
               >
                 <span>🔴 Booked</span>
@@ -546,8 +546,8 @@ export default function ManageProperties() {
                 type="button"
                 onClick={() => setActiveTab('VERIFIED')}
                 className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${activeTab === 'VERIFIED'
-                    ? 'bg-sky-700 text-white shadow-xs'
-                    : 'bg-sky-50 text-sky-800 hover:bg-sky-100 border border-sky-200'
+                  ? 'bg-sky-700 text-white shadow-xs'
+                  : 'bg-sky-50 text-sky-800 hover:bg-sky-100 border border-sky-200'
                   }`}
               >
                 <span>✅ Verified</span>
@@ -557,8 +557,8 @@ export default function ManageProperties() {
                 type="button"
                 onClick={() => setActiveTab('PENDING')}
                 className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${activeTab === 'PENDING'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
                   }`}
               >
                 <span>⏳ Pending Review</span>
@@ -629,8 +629,8 @@ export default function ManageProperties() {
                         {/* Booking Status Badge */}
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${isBooked
-                              ? 'bg-rose-50 text-rose-800 border-rose-300'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                            ? 'bg-rose-50 text-rose-800 border-rose-300'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-300'
                             }`}
                         >
                           {isBooked ? '🔴 BOOKED' : '🟢 UNBOOKED'}
@@ -736,8 +736,8 @@ export default function ManageProperties() {
                       type="button"
                       onClick={() => handleToggleBooking(prop)}
                       className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer text-xs ${isBooked
-                          ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-300'
-                          : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-300'
+                        ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-300'
+                        : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-300'
                         }`}
                       title={isBooked ? 'Mark property as unbooked / available' : 'Mark property as booked'}
                     >

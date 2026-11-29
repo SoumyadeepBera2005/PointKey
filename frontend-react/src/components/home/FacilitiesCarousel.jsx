@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import {
   SERVICE_CATEGORIES,
   HOME_SERVICES_DATA,
@@ -19,6 +20,7 @@ const SRV_PHOTOS = {
 };
 
 export default function FacilitiesCarousel({ onAddToCart, onOpenDrawer }) {
+  const { user, openAuthModal } = useAuth();
   const [activeIdx, setActiveIdx] = useState(0);
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [isPaused, setIsPaused] = useState(false);
@@ -54,6 +56,10 @@ export default function FacilitiesCarousel({ onAddToCart, onOpenDrawer }) {
   };
 
   const handleAdd = (srv) => {
+    if (!user) {
+      openAuthModal?.('input', 'tenant', 'Please log in or sign up to book home services.');
+      return;
+    }
     setAddedItems((prev) => ({ ...prev, [srv.id]: true }));
     setTimeout(() => {
       setAddedItems((prev) => ({ ...prev, [srv.id]: false }));
@@ -387,7 +393,12 @@ export default function FacilitiesCarousel({ onAddToCart, onOpenDrawer }) {
               <div
                 key={`${selectedFilter}-${srv.id}`}
                 style={{ '--i': idx }}
-                className={`srv-card srv-cat-${cat.key} marketplace-card rounded-2xl p-5 flex flex-col justify-between shadow-xs transition hover:shadow-lg`}
+                onClick={() => {
+                  if (!user) {
+                    openAuthModal?.('input', 'tenant', 'Please log in or sign up to book home services.');
+                  }
+                }}
+                className={`srv-card srv-cat-${cat.key} marketplace-card rounded-2xl p-5 flex flex-col justify-between shadow-xs transition hover:shadow-lg ${!user ? 'cursor-pointer' : ''}`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">

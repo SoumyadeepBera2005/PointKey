@@ -65,6 +65,10 @@ export default function TenantHome() {
   const [selectedContactProp, setSelectedContactProp] = useState(null);
 
   const handleAddToCart = (srv) => {
+    if (!user) {
+      openAuthModal?.('input', 'tenant', 'Please log in or sign up to book home services.');
+      return;
+    }
     try {
       const currentCart = JSON.parse(localStorage.getItem('prent_service_cart') || '{}');
       currentCart[srv.id] = (currentCart[srv.id] || 0) + 1;
@@ -2521,42 +2525,21 @@ export default function TenantHome() {
             {/* ========================================================================= */}
             {/* SECTION: FACILITIES & EVERYDAY SERVICES (CAROUSEL + 20+ SERVICES GRID)  */}
             {/* ========================================================================= */}
-            {user ? (
-              <FacilitiesCarousel
-                onAddToCart={handleAddToCart}
-                onOpenDrawer={() => setIsServiceDrawerOpen(true)}
-              />
-            ) : (
-              <div className="my-10 mx-auto max-w-5xl px-4">
-                <div className="bg-gradient-to-r from-[#0B2545] to-[#133E68] rounded-3xl p-8 sm:p-10 text-white text-center shadow-xl relative overflow-hidden">
-                  <div className="relative z-10 max-w-xl mx-auto space-y-4">
-                    <span className="px-3 py-1 rounded-full bg-[#FF9A1F] text-[#0B2545] text-xs font-black uppercase tracking-wider inline-block">
-                      🔒 Member Exclusive Services
-                    </span>
-                    <h3 className="text-2xl sm:text-3xl font-black">
-                      Doorstep Home Services &amp; Facilities
-                    </h3>
-                    <p className="text-slate-300 text-sm leading-relaxed">
-                      20L purified water jars, homemade tiffins, laundry pickup, room cleaning, plumber/electrician &amp; Wi-Fi setup. Log in or sign up to view and book services.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => openAuthModal?.('input', 'tenant', 'Please log in or sign up to access Doorstep Home Services.')}
-                      className="px-6 py-3 rounded-2xl bg-[#FF9A1F] hover:bg-[#ea580c] text-white font-black text-sm shadow-lg transition transform hover:-translate-y-0.5 cursor-pointer inline-flex items-center gap-2"
-                    >
-                      <span>👤 Log in / Sign up to Access Services</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+            <FacilitiesCarousel
+              onAddToCart={handleAddToCart}
+              onOpenDrawer={() => {
+                if (!user) {
+                  openAuthModal?.('input', 'tenant', 'Please log in or sign up to view and book doorstep services.');
+                  return;
+                }
+                setIsServiceDrawerOpen(true);
+              }}
+            />
 
             {/* ========================================================================= */}
             {/* SECTION: POINTKEY LOCKER & FINANCIAL HUB (PICKBILLS, DOCSTORE, ACC)      */}
             {/* ========================================================================= */}
-            {user ? (
-              <PointKeyLocker onOpenAuth={openAuthModal} />
-            ) : null}
+            <PointKeyLocker onOpenAuth={openAuthModal} />
 
             {/* ========================================================================= */}
             {/* SECTION: LIVE SMART PROPERTY MATCHING ENGINE                            */}

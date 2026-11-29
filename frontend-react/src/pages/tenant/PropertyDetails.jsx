@@ -21,7 +21,11 @@ import {
   Unlock,
   ExternalLink,
   Sparkles,
-  CalendarDays
+  CalendarDays,
+  Clock,
+  Check,
+  X,
+  Loader2
 } from 'lucide-react';
 import Navbar from '../../components/common/Navbar';
 import BottomNav from '../../components/common/BottomNav';
@@ -36,6 +40,7 @@ import { SAMPLE_PROPERTIES } from '../../data/sampleProperties';
 import { useAuth } from '../../context/AuthContext';
 import { subscribeRealtime } from '../../services/realtimeSync';
 import { resolveMediaUrl } from '../../utils/mediaStorage';
+import { formatDate } from '../../utils/dateTimestampHelper';
 
 export default function PropertyDetails() {
   const { id } = useParams();
@@ -49,6 +54,15 @@ export default function PropertyDetails() {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
   const [rating, setRating] = useState(0);
+
+  // Visit Request States
+  const [activeVisit, setActiveVisit] = useState(null);
+  const [showVisitModal, setShowVisitModal] = useState(false);
+  const [visitDate, setVisitDate] = useState('');
+  const [visitSlot, setVisitSlot] = useState('10:00-11:00 AM');
+  const [tenantContact, setTenantContact] = useState('');
+  const [tenantNotes, setTenantNotes] = useState('');
+  const [submittingVisit, setSubmittingVisit] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -279,6 +293,173 @@ export default function PropertyDetails() {
     };
   }, [id]);
 
+  // Active Visit Tracking and Sync
+  const checkActiveVisit = () => {
+    try {
+      const localVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+      if (Array.isArray(localVisits)) {
+        const found = localVisits.find((v) => {
+          const propMatches =
+            String(v.property_id) === String(id) ||
+            (property?.property_code && String(v.property_code) === String(property.property_code));
+          if (!propMatches) return false;
+          if (user?.id && v.tenant_id && String(v.tenant_id) === String(user.id)) return true;
+          if (user?.email && v.tenant_email && v.tenant_email.toLowerCase() === user.email.toLowerCase()) return true;
+          if (user?.phone && v.tenant_phone && v.tenant_phone === user.phone) return true;
+          return true;
+        });
+        if (found) {
+          setActiveVisit(found);
+          return;
+        }
+      }
+    } catch {}
+
+    if (user?.id) {
+      api
+        .get('/visits/mine')
+        .then(({ data }) => {
+          if (data?.visits && Array.isArray(data.visits)) {
+            const found = data.visits.find(
+              (v) =>
+                String(v.property_id) === String(id) ||
+                (property?.property_code && String(v.property_code) === String(property.property_code))
+            );
+            if (found) {
+              setActiveVisit(found);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    checkActiveVisit();
+
+    const handleVisitUpdate = (e) => {
+      if (
+        !e?.detail?.property_id ||
+        String(e.detail.property_id) === String(id) ||
+        (property?.property_code && String(e.detail.property_code) === String(property.property_code))
+      ) {
+        checkActiveVisit();
+      }
+    };
+
+    window.addEventListener('prent_visit_updated', handleVisitUpdate);
+    window.addEventListener('storage', handleVisitUpdate);
+
+    const pollInterval = setInterval(checkActiveVisit, 3000);
+
+    return () => {
+      window.removeEventListener('prent_visit_updated', handleVisitUpdate);
+      window.removeEventListener('storage', handleVisitUpdate);
+      clearInterval(pollInterval);
+    };
+  }, [id, property?.property_code, user?.id]);
+
+  const handleOpenVisitModal = () => {
+    if (!user) {
+      openAuthModal?.('input', 'tenant', 'Please log in to request a property visit.');
+      return;
+    }
+    if (isSuspended || isBlocked) {
+      setToast({ type: 'error', message: '⚠️ Visit requests are disabled due to account restrictions.' });
+      return;
+    }
+    if (!visitDate) {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      setVisitDate(tomorrow.toISOString().slice(0, 10));
+    }
+    if (!tenantContact) {
+      setTenantContact(user.phone || '');
+    }
+    setShowVisitModal(true);
+  };
+
+  const handleSubmitVisit = async (e) => {
+    e?.preventDefault();
+    if (!visitDate) {
+      setToast({ type: 'error', message: 'Please select a visit date.' });
+      return;
+    }
+    if (!visitSlot) {
+      setToast({ type: 'error', message: 'Please select a time slot.' });
+      return;
+    }
+
+    setSubmittingVisit(true);
+    try {
+      let backendId = null;
+      try {
+        const res = await api.post('/visits/request', {
+          property_id: id,
+          visit_date: visitDate,
+          time_slot: visitSlot,
+        });
+        if (res.data?.id) backendId = res.data.id;
+      } catch (backendErr) {
+        console.warn('Backend API notification:', backendErr?.response?.data?.message || backendErr.message);
+      }
+
+      const newVisit = {
+        id: backendId || `visit-${Date.now()}`,
+        property_id: String(id),
+        property_code: property?.property_code || '',
+        property_title: property?.title || property?.name || 'PointKey Property',
+        owner_id: property?.owner_id || property?.ownerId || '',
+        tenant_id: user?.id || `tenant-${Date.now()}`,
+        tenant_name: user?.full_name || user?.name || 'Interested Tenant',
+        tenant_phone: tenantContact || user?.phone || '+91 98765 43210',
+        tenant_email: user?.email || '',
+        visit_date: visitDate,
+        time_slot: visitSlot,
+        notes: tenantNotes.trim() || 'Visit requested via property details page.',
+        status: 'REQUESTED',
+        created_at: new Date().toISOString(),
+        is_current_session: true,
+      };
+
+      try {
+        const existing = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+        const filtered = existing.filter(
+          (v) => !(String(v.property_id) === String(id) && String(v.tenant_id) === String(user?.id))
+        );
+        localStorage.setItem('prent_visit_requests', JSON.stringify([newVisit, ...filtered]));
+      } catch {}
+
+      try {
+        const notifs = JSON.parse(localStorage.getItem('prent_user_notifications') || '[]');
+        notifs.unshift({
+          id: `notif-${Date.now()}`,
+          user_id: property?.owner_id || 'owner',
+          title: 'New Visit Request',
+          message: `${user?.full_name || 'A tenant'} requested to visit ${property?.title || 'your property'} on ${visitDate} (${visitSlot}).`,
+          created_at: new Date().toISOString(),
+          read: false,
+          type: 'VISIT_REQUEST',
+        });
+        localStorage.setItem('prent_user_notifications', JSON.stringify(notifs));
+      } catch {}
+
+      window.dispatchEvent(new CustomEvent('prent_visit_updated', { detail: newVisit }));
+      window.dispatchEvent(new CustomEvent('prent_notification_added', { detail: { type: 'VISIT_REQUEST' } }));
+
+      setActiveVisit(newVisit);
+      setShowVisitModal(false);
+      setToast({
+        type: 'success',
+        message: '📅 Visit request sent to owner! Confirmed time will appear here once approved.',
+      });
+    } catch (err) {
+      setToast({ type: 'error', message: err.message || 'Could not schedule visit' });
+    } finally {
+      setSubmittingVisit(false);
+    }
+  };
+
   const submitRating = async (score) => {
     setRating(score);
     try {
@@ -451,6 +632,154 @@ export default function PropertyDetails() {
     navigate(`/tenant/property/${id}/checkout`);
   };
 
+  const renderVisitCard = () => {
+    if (!activeVisit) {
+      return (
+        <button
+          type="button"
+          onClick={handleOpenVisitModal}
+          className="w-full rounded-2xl py-3.5 px-4 font-black text-sm text-white bg-gradient-to-r from-[#1f4d3f] via-[#245848] to-[#e08a1e] hover:opacity-95 shadow-lg shadow-emerald-950/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+        >
+          <CalendarDays size={18} />
+          <span>📅 Request Visit</span>
+        </button>
+      );
+    }
+
+    if (activeVisit.status === 'CONFIRMED' || activeVisit.status === 'BOOKED') {
+      return (
+        <div className="w-full rounded-2xl p-4 bg-gradient-to-br from-emerald-50 via-teal-50 to-[#edf7f2] border-2 border-emerald-500 shadow-md">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-emerald-950 font-black text-sm">
+              <CheckCircle2 size={20} className="text-emerald-600 shrink-0" />
+              <span>Visit Confirmed by Owner!</span>
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-200/80 px-2.5 py-0.5 rounded-full border border-emerald-300">
+              Confirmed
+            </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2 text-left">
+            <div className="rounded-xl bg-white border border-emerald-200 p-2.5 shadow-2xs">
+              <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">📅 Confirmed Date</span>
+              <strong className="block text-xs font-black text-slate-800 mt-1">
+                {formatDate(activeVisit.visit_date)}
+              </strong>
+            </div>
+            <div className="rounded-xl bg-white border border-emerald-200 p-2.5 shadow-2xs">
+              <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">⏰ Confirmed Time</span>
+              <strong className="block text-xs font-black text-slate-800 mt-1">
+                {activeVisit.time_slot}
+              </strong>
+            </div>
+          </div>
+
+          <p className="mt-2.5 text-[11px] text-emerald-800 font-medium leading-relaxed">
+            ✅ The landlord confirmed your appointment for this date &amp; time. You may visit at this scheduled time.
+          </p>
+
+          <button
+            type="button"
+            onClick={handleOpenVisitModal}
+            className="mt-3 w-full py-2 px-3 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <CalendarDays size={14} />
+            <span>Reschedule / Request Different Slot</span>
+          </button>
+        </div>
+      );
+    }
+
+    if (activeVisit.status === 'RESCHEDULED') {
+      return (
+        <div className="w-full rounded-2xl p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-400 shadow-md">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-blue-900 font-black text-sm">
+              <CalendarDays size={18} className="text-blue-600 shrink-0" />
+              <span>Owner Rescheduled Visit</span>
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-wider text-blue-800 bg-blue-200/80 px-2.5 py-0.5 rounded-full border border-blue-300">
+              Rescheduled
+            </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2 text-left">
+            <div className="rounded-xl bg-white border border-blue-200 p-2.5 shadow-2xs">
+              <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">📅 Proposed Date</span>
+              <strong className="block text-xs font-black text-slate-800 mt-1">
+                {formatDate(activeVisit.visit_date)}
+              </strong>
+            </div>
+            <div className="rounded-xl bg-white border border-blue-200 p-2.5 shadow-2xs">
+              <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">⏰ Proposed Slot</span>
+              <strong className="block text-xs font-black text-slate-800 mt-1">
+                {activeVisit.time_slot}
+              </strong>
+            </div>
+          </div>
+
+          {activeVisit.owner_note && (
+            <p className="mt-2 text-xs text-blue-950 font-semibold bg-blue-100/70 rounded-lg p-2">
+              Note: &quot;{activeVisit.owner_note}&quot;
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={handleOpenVisitModal}
+            className="mt-3 w-full py-2 px-3 text-xs font-bold text-blue-900 bg-blue-100 hover:bg-blue-200 border border-blue-300 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <CalendarDays size={14} />
+            <span>Select Another Slot</span>
+          </button>
+        </div>
+      );
+    }
+
+    // Default: REQUESTED (Pending)
+    return (
+      <div className="w-full rounded-2xl p-4 bg-gradient-to-br from-amber-50 via-orange-50 to-[#fffbf2] border-2 border-amber-400 shadow-md">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-amber-950 font-black text-sm">
+            <Clock size={18} className="text-amber-600 shrink-0 animate-pulse" />
+            <span>Visit Request Sent</span>
+          </div>
+          <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-200/80 px-2.5 py-0.5 rounded-full border border-amber-300">
+            Awaiting Owner
+          </span>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2 text-left">
+          <div className="rounded-xl bg-white border border-amber-200 p-2.5 shadow-2xs">
+            <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">📅 Requested Date</span>
+            <strong className="block text-xs font-black text-slate-800 mt-1">
+              {formatDate(activeVisit.visit_date)}
+            </strong>
+          </div>
+          <div className="rounded-xl bg-white border border-amber-200 p-2.5 shadow-2xs">
+            <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">⏰ Requested Slot</span>
+            <strong className="block text-xs font-black text-slate-800 mt-1">
+              {activeVisit.time_slot}
+            </strong>
+          </div>
+        </div>
+
+        <p className="mt-2.5 text-[11px] text-amber-800 font-medium leading-relaxed">
+          ⏳ Sent to owner. When the owner confirms, your confirmed date &amp; time will appear here automatically.
+        </p>
+
+        <button
+          type="button"
+          onClick={handleOpenVisitModal}
+          className="mt-3 w-full py-2 px-3 text-xs font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
+        >
+          <CalendarDays size={14} />
+          <span>Change Date or Time Slot</span>
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#f6efdf] text-[#141414] pb-24 md:pb-16 font-sans">
       <Navbar />
@@ -546,26 +875,46 @@ export default function PropertyDetails() {
               </div>
             </div>
 
-            {/* Unlock Button matching video */}
+            {/* Unlock & Visit Action Section */}
             <div className="mt-6">
               {!unlocked ? (
-                <button
-                  type="button"
-                  onClick={handlePayClick}
-                  className="w-full rounded-2xl py-3.5 px-4 font-black text-sm text-white bg-gradient-to-r from-[#1f4d3f] via-[#e08a1e] to-[#1f2f6b] hover:opacity-95 shadow-lg shadow-emerald-950/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-                >
-                  <Lock size={16} />
-                  <span>Unlock exact location + owner contact</span>
-                </button>
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={handlePayClick}
+                    className="w-full rounded-2xl py-3.5 px-4 font-black text-sm text-white bg-gradient-to-r from-[#1f4d3f] via-[#e08a1e] to-[#1f2f6b] hover:opacity-95 shadow-lg shadow-emerald-950/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                  >
+                    <Lock size={16} />
+                    <span>Unlock exact location + owner contact</span>
+                  </button>
+
+                  {/* Visit appointment card or request visit trigger */}
+                  {activeVisit ? (
+                    renderVisitCard()
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleOpenVisitModal}
+                      className="w-full rounded-2xl py-3 px-4 font-black text-xs text-[#1f4d3f] bg-white border border-[#1f4d3f]/30 hover:bg-[#1f4d3f]/5 shadow-xs transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                    >
+                      <CalendarDays size={16} />
+                      <span>📅 Request Visit</span>
+                    </button>
+                  )}
+                  <p className="text-center text-[10px] font-semibold text-slate-400">
+                    100% refundable if your room is not confirmed
+                  </p>
+                </div>
               ) : (
-                <div className="w-full rounded-2xl py-3 px-4 text-center font-black text-xs text-emerald-800 bg-emerald-100 border border-emerald-300 flex items-center justify-center gap-1.5">
-                  <CheckCircle2 size={16} />
-                  <span>Property Unlocked · Verified Access</span>
+                <div>
+                  {renderVisitCard()}
+                  <p className="mt-2 text-center text-[10px] font-semibold text-slate-400">
+                    {activeVisit?.status === 'CONFIRMED' || activeVisit?.status === 'BOOKED'
+                      ? '100% verified appointment with landlord'
+                      : 'Choose your preferred date & time for physical visit'}
+                  </p>
                 </div>
               )}
-              <p className="mt-2 text-center text-[10px] font-semibold text-slate-400">
-                100% refundable if your room is not confirmed
-              </p>
             </div>
           </aside>
         </section>
@@ -805,34 +1154,6 @@ export default function PropertyDetails() {
               </strong>
             </div>
           </div>
-
-          {/* 3 Action Buttons matching video */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleContactClick}
-              className="rounded-2xl py-3.5 px-4 font-black text-xs text-white bg-gradient-to-r from-[#1f4d3f] to-[#e08a1e] hover:opacity-95 shadow-md transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-            >
-              <MessageCircle size={15} />
-              <span>💬 Request to Contact</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleVisitClick}
-              className="rounded-2xl py-3.5 px-4 font-black text-xs text-[#1f4d3f] bg-white border border-[#ebe1c9] hover:bg-slate-50 shadow-sm transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-            >
-              <CalendarDays size={15} />
-              <span>📅 Request to Visit Property</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleBookingClick}
-            className="w-full rounded-2xl py-4 px-4 font-black text-sm text-white bg-gradient-to-r from-[#1f4d3f] via-[#17324D] to-[#1f4d3f] hover:opacity-95 shadow-lg shadow-black/15 transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-          >
-            <span>🏠 Book This Property</span>
-          </button>
         </section>
 
         {/* SECTION 8: Rate & Report Scam */}
@@ -853,6 +1174,172 @@ export default function PropertyDetails() {
           </button>
         </section>
       </main>
+
+      {/* Schedule Property Visit Modal */}
+      {showVisitModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+            {/* Header */}
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-emerald-100 p-2 text-emerald-800">
+                    <CalendarDays size={20} />
+                  </span>
+                  <h3 className="text-lg font-black text-slate-800">Schedule Property Visit</h3>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Choose a date and preferred time window to visit <strong>{p?.title || 'this property'}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowVisitModal(false)}
+                className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitVisit} className="mt-5 space-y-4">
+              {/* Date Selection */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  1. Select Visit Date *
+                </label>
+                <input
+                  type="date"
+                  min={new Date().toISOString().slice(0, 10)}
+                  value={visitDate}
+                  onChange={(e) => setVisitDate(e.target.value)}
+                  required
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-[#1f4d3f] focus:bg-white focus:ring-2 focus:ring-[#1f4d3f]/20 transition"
+                />
+
+                {/* Quick Date Chips */}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[
+                    { label: 'Today', days: 0 },
+                    { label: 'Tomorrow', days: 1 },
+                    { label: 'Day After', days: 2 },
+                  ].map((d) => {
+                    const dt = new Date();
+                    dt.setDate(dt.getDate() + d.days);
+                    const dateStr = dt.toISOString().slice(0, 10);
+                    const isSelected = visitDate === dateStr;
+                    return (
+                      <button
+                        key={d.label}
+                        type="button"
+                        onClick={() => setVisitDate(dateStr)}
+                        className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
+                            : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                        }`}
+                      >
+                        {d.label} ({dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Time Slot Selection */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  2. Choose Time Slot *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    '10:00-11:00 AM',
+                    '11:00-12:00 PM',
+                    '3:00-4:00 PM',
+                    '4:00-5:00 PM',
+                    '7:00-8:00 PM',
+                    '8:00-9:00 PM',
+                  ].map((slot) => {
+                    const isSelected = visitSlot === slot;
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setVisitSlot(slot)}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold text-left transition flex items-center justify-between cursor-pointer ${
+                          isSelected
+                            ? 'border-[#1f4d3f] bg-emerald-50 text-[#1f4d3f] ring-2 ring-[#1f4d3f]/20'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span>⏰ {slot}</span>
+                        {isSelected && <Check size={14} className="text-[#1f4d3f]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Contact Phone Number */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  3. Your Contact Phone Number *
+                </label>
+                <input
+                  type="tel"
+                  placeholder="+91 98300 00000"
+                  value={tenantContact}
+                  onChange={(e) => setTenantContact(e.target.value)}
+                  required
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-[#1f4d3f] focus:bg-white focus:ring-2 focus:ring-[#1f4d3f]/20 transition"
+                />
+                <p className="mt-1 text-[10px] text-slate-400">Owner will use this number to coordinate before the visit.</p>
+              </div>
+
+              {/* Message for Landlord */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  4. Message for Owner (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Coming with my parents to see room and attached bath."
+                  value={tenantNotes}
+                  onChange={(e) => setTenantNotes(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-[#1f4d3f] focus:bg-white focus:ring-2 focus:ring-[#1f4d3f]/20 transition resize-none"
+                />
+              </div>
+
+              {/* Modal Buttons */}
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowVisitModal(false)}
+                  className="rounded-xl px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingVisit}
+                  className="rounded-xl px-5 py-2.5 text-xs font-black text-white bg-gradient-to-r from-[#1f4d3f] to-[#e08a1e] hover:opacity-95 shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {submittingVisit ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" />
+                      <span>Submitting Request...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CalendarDays size={15} />
+                      <span>Submit Visit Request →</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <BottomNav />
       {toast && <Toast toast={toast} onDismiss={() => setToast(null)} />}

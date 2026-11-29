@@ -156,7 +156,38 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
       setRequests(updated);
 
       try {
-        localStorage.setItem('prent_visit_requests', JSON.stringify(updated));
+        const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+        const updatedAll = raw.map((r) =>
+          r.id === visitItem.id ? { ...r, status: 'CONFIRMED', confirmed_at: new Date().toISOString() } : r
+        );
+        localStorage.setItem('prent_visit_requests', JSON.stringify(updatedAll));
+        window.dispatchEvent(
+          new CustomEvent('prent_visit_updated', {
+            detail: {
+              id: visitItem.id,
+              property_id: visitItem.property_id,
+              property_code: visitItem.property_code,
+              status: 'CONFIRMED',
+              visit_date: visitItem.visit_date,
+              time_slot: visitItem.time_slot,
+            },
+          })
+        );
+      } catch {}
+
+      try {
+        const notifs = JSON.parse(localStorage.getItem('prent_user_notifications') || '[]');
+        notifs.unshift({
+          id: `notif-${Date.now()}`,
+          user_id: visitItem.tenant_id || 'tenant',
+          title: 'Visit Confirmed!',
+          message: `The landlord has confirmed your visit on ${visitItem.visit_date} at ${visitItem.time_slot}.`,
+          created_at: new Date().toISOString(),
+          read: false,
+          type: 'VISIT_CONFIRMED',
+        });
+        localStorage.setItem('prent_user_notifications', JSON.stringify(notifs));
+        window.dispatchEvent(new CustomEvent('prent_notification_added'));
       } catch {}
 
       showToast(`✅ Visit confirmed! When tenant visits, mark as Booked or Unbooked.`);
@@ -213,7 +244,35 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
       setRequests(updated);
 
       try {
-        localStorage.setItem('prent_visit_requests', JSON.stringify(updated));
+        const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+        const updatedAll = raw.map((r) =>
+          r.id === visitItem.id
+            ? {
+                ...r,
+                status: 'RESCHEDULED',
+                original_date: r.original_date || r.visit_date,
+                original_slot: r.original_slot || r.time_slot,
+                visit_date: newDate,
+                time_slot: finalSlot,
+                owner_note: ownerNote.trim(),
+                rescheduled_at: new Date().toISOString(),
+              }
+            : r
+        );
+        localStorage.setItem('prent_visit_requests', JSON.stringify(updatedAll));
+        window.dispatchEvent(
+          new CustomEvent('prent_visit_updated', {
+            detail: {
+              id: visitItem.id,
+              property_id: visitItem.property_id,
+              property_code: visitItem.property_code,
+              status: 'RESCHEDULED',
+              visit_date: newDate,
+              time_slot: finalSlot,
+              owner_note: ownerNote.trim(),
+            },
+          })
+        );
       } catch {}
 
       setReschedulingId(null);

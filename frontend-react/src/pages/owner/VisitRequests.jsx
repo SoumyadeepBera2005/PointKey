@@ -21,6 +21,15 @@ export default function VisitRequests() {
     setBusy(id + status);
     try {
       await api.patch(`/visits/${id}/status`, { status, ...extra });
+      try {
+        const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+        const updatedAll = raw.map((r) =>
+          r.id === id ? { ...r, status, ...extra, confirmed_at: status === 'CONFIRMED' ? new Date().toISOString() : r.confirmed_at } : r
+        );
+        localStorage.setItem('prent_visit_requests', JSON.stringify(updatedAll));
+        const matched = updatedAll.find((r) => r.id === id);
+        window.dispatchEvent(new CustomEvent('prent_visit_updated', { detail: matched || { id, status, ...extra } }));
+      } catch {}
       setToast({ type: 'success', message: `Visit ${status.toLowerCase()}` });
       load();
     } catch {

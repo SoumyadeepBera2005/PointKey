@@ -517,12 +517,12 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   // Move between steps
   const handleNext = () => {
     if (currentStep === 1) {
-      if (validateStep1()) {
+      if (validateStep2()) {
         setCurrentStep(2);
         formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } else if (currentStep === 2) {
-      if (validateStep2()) {
+      if (validateStep1()) {
         setCurrentStep(3);
         formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -954,9 +954,9 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               </h2>
 
               {/* Step Navigation Tabs */}
-              <div className="grid grid-cols-4 gap-1 sm:gap-2 mt-3 text-[11px] sm:text-xs font-black text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 mt-3 text-[11px] sm:text-xs font-black text-center">
                 <div
-                  className={`py-2 px-1 rounded-xl transition border truncate ${
+                  className={`py-2 px-1.5 rounded-xl transition border truncate ${
                     currentStep === 1
                       ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
                       : currentStep > 1
@@ -964,10 +964,10 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>1. Property</span>
+                  <span>1. Owner Details</span>
                 </div>
                 <div
-                  className={`py-2 px-1 rounded-xl transition border truncate ${
+                  className={`py-2 px-1.5 rounded-xl transition border truncate ${
                     currentStep === 2
                       ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
                       : currentStep > 2
@@ -975,10 +975,10 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>2. Owner</span>
+                  <span>2. Property Details</span>
                 </div>
                 <div
-                  className={`py-2 px-1 rounded-xl transition border truncate ${
+                  className={`py-2 px-1.5 rounded-xl transition border truncate ${
                     currentStep === 3
                       ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
                       : currentStep > 3
@@ -986,16 +986,16 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>3. Rental</span>
+                  <span>3. Pricing &amp; Rules</span>
                 </div>
                 <div
-                  className={`py-2 px-1 rounded-xl transition border truncate ${
+                  className={`py-2 px-1.5 rounded-xl transition border truncate ${
                     currentStep === 4
                       ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>4. Photos &amp; Docs</span>
+                  <span>4. Photos, Videos &amp; Docs</span>
                 </div>
               </div>
             </div>
@@ -1006,10 +1006,10 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               <aside className="hidden md:flex md:w-64 shrink-0 flex-col gap-3.5">
                 <div className="p-4 rounded-2xl bg-[#f4f7fb] border border-[#dce4f0] space-y-3">
                   {[
-                    { step: 1, title: 'Property & Profile', sub: `${listerType} · ${propertyType}` },
-                    { step: 2, title: `${listerType} Details`, sub: 'Name & Contact' },
+                    { step: 1, title: 'Owner Details', sub: `${listerType} · Name & Contact` },
+                    { step: 2, title: 'Property Details', sub: `${propertyType} · Location & Specs` },
                     { step: 3, title: 'Pricing & Rules', sub: 'Rent, Deposit & Amenities' },
-                    { step: 4, title: 'Photos, Video & Docs', sub: 'Max 100MB Walkthrough' },
+                    { step: 4, title: 'Photos, Videos & Docs', sub: 'Max 100MB Walkthrough' },
                   ].map((s) => {
                     const isActive = currentStep === s.step;
                     const isDone = currentStep > s.step;
@@ -1072,9 +1072,9 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               {/* Scrollable Form Body */}
               <div ref={formContainerRef} className="flex-1 overflow-y-auto pr-1 py-1 space-y-5">
               {/* ==============================================================
-                  STEP 1: LOCATION & PROPERTY DETAILS
+                  STEP 2: LOCATION & PROPERTY DETAILS
                   ============================================================== */}
-              {currentStep === 1 && (
+              {currentStep === 2 && (
                 <div className="space-y-4">
                   {/* 1. Property Type (Room, PG, Flat, Mess) */}
                   <div>
@@ -1558,15 +1558,15 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               )}
 
               {/* ==============================================================
-                  STEP 2: OWNER / LISTER DETAILS (NEW STEP)
+                  STEP 1: OWNER / BUILDER DETAILS
                   ============================================================== */}
-              {currentStep === 2 && (
+              {currentStep === 1 && (
                 <div className="space-y-4">
                   <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between">
                     <div>
                       <h3 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
                         <User size={15} className="text-[#1f4d3f]" />
-                        <span>Owner &amp; Contact Details</span>
+                        <span>Owner / Builder &amp; Contact Details</span>
                       </h3>
                       <p className="text-[11px] text-emerald-800 mt-0.5">
                         Prospective tenants &amp; PointKey will contact you via these verified details.
@@ -1600,17 +1600,15 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                     )}
                   </div>
 
-                  {/* 2. Lister Role Selection */}
+                  {/* 2. Lister Role Selection (Owner & Builder only) */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-black text-[#17324D]">
                       2. Your Role with Respect to this Property *
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       {[
                         { label: 'Owner', desc: 'Property Owner' },
                         { label: 'Builder', desc: 'Builder / Developer' },
-                        { label: 'Co-Owner', desc: 'Family Co-Owner' },
-                        { label: 'Caretaker', desc: 'Property Manager' },
                       ].map((item) => (
                         <button
                           key={item.label}

@@ -42,10 +42,7 @@ export default function PointKeyLocker({ onOpenAuth }) {
     }
 
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setHasEnteredViewport(true);
-        observer.disconnect();
-      }
+      setHasEnteredViewport(entry.isIntersecting);
     }, { threshold: 0.08, rootMargin: '0px 0px -8% 0px' });
 
     observer.observe(section);
@@ -153,7 +150,7 @@ export default function PointKeyLocker({ onOpenAuth }) {
     <section id="locker" ref={sectionRef} className="relative overflow-hidden bg-gradient-to-br from-[#f8f5ed] via-white to-[#edf5f0] border-y border-[#E7DDC8] py-12 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* HEADER */}
-        <div className={`mx-auto mb-10 max-w-4xl text-center transition-all duration-700 ease-out ${hasEnteredViewport ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'}`}>
+        <div className={`mx-auto mb-10 max-w-4xl text-center transition-all duration-700 ease-out motion-reduce:transition-none ${hasEnteredViewport ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'}`}>
           <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 text-emerald-800 px-3.5 py-1 text-xs font-black uppercase tracking-wider">
             <i className="fa-solid fa-lock"></i> POINTKEY LOCKER
           </span>
@@ -171,8 +168,11 @@ export default function PointKeyLocker({ onOpenAuth }) {
             <div
               key={card.title}
               onClick={() => setActiveTab(card.tabKey)}
-              style={{ transitionDelay: hasEnteredViewport ? `${index * 180}ms` : '0ms' }}
-              className={`group flex cursor-pointer flex-col justify-between overflow-hidden rounded-3xl border border-[#E7DDC8] bg-white transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-xl ${hasEnteredViewport ? 'translate-y-0 scale-100 opacity-100 blur-0 shadow-sm' : 'translate-y-12 scale-[0.92] opacity-0 blur-[3px] shadow-none'}`}
+              style={{
+                transitionDelay: hasEnteredViewport ? `${index * 140}ms` : `${(lockerCards.length - index - 1) * 100}ms`,
+                transform: hasEnteredViewport ? 'translate3d(0, 0, 0) scale(1)' : `translate3d(${(1 - index) * 54}px, 20px, 0) scale(0.08)`,
+              }}
+              className={`group flex cursor-pointer flex-col justify-between overflow-hidden rounded-3xl border border-[#E7DDC8] bg-white transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none hover:shadow-xl ${hasEnteredViewport ? 'opacity-100 blur-0 shadow-sm' : 'opacity-0 blur-[3px] shadow-none'}`}
             >
               <div className="relative h-44 overflow-hidden">
                 <img
@@ -190,22 +190,22 @@ export default function PointKeyLocker({ onOpenAuth }) {
                 <span className="absolute top-4 right-4 text-white/90 text-sm font-black tracking-widest bg-black/40 px-2.5 py-1 rounded-full backdrop-blur-xs">
                   {card.num}
                 </span>
-                <div className="absolute bottom-3 left-4 right-4 text-white">
-                  <h3 className="text-xl font-black drop-shadow">{card.title}</h3>
-                </div>
               </div>
 
               <div className="p-5 flex-1 flex flex-col justify-between">
-                <p className="text-xs text-slate-600 leading-relaxed">{card.desc}</p>
+                <div>
+                  <h3 className="mb-2 text-lg font-black leading-tight text-[#0B2545] sm:text-xl">{card.title}</h3>
+                  <p className="text-sm font-medium leading-relaxed text-slate-700 sm:text-base">{card.desc}</p>
+                </div>
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
                   <span
-                    className="text-xs font-black inline-flex items-center gap-1 group-hover:gap-2 transition-all"
+                    className="text-sm font-black inline-flex items-center gap-1 group-hover:gap-2 transition-all"
                     style={{ color: card.accent }}
                   >
                     <span>View {card.title}</span>
                     <i className="fa-solid fa-arrow-right"></i>
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
                     {records.filter((r) => r.kind === card.tabKey).length} records
                   </span>
                 </div>

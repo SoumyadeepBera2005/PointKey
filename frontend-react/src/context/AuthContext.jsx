@@ -118,7 +118,10 @@ export function AuthProvider({ children }) {
     const token = localStorage.getItem('prent_token');
     if (!token) return;
 
+    let pollInFlight = false;
     const interval = setInterval(async () => {
+      if (document.visibilityState !== 'visible' || pollInFlight) return;
+      pollInFlight = true;
       try {
         const { data } = await api.get('/auth/me');
         if (data?.user) {
@@ -140,8 +143,10 @@ export function AuthProvider({ children }) {
         }
       } catch {
         // quiet poll
+      } finally {
+        pollInFlight = false;
       }
-    }, 3500);
+    }, 30000);
 
     return () => clearInterval(interval);
   }, []);

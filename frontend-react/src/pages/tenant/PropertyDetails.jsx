@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
 import { 
   MapPin, 
   ShieldCheck, 
@@ -41,18 +41,37 @@ import { useAuth } from '../../context/AuthContext';
 import { subscribeRealtime } from '../../services/realtimeSync';
 import { resolveMediaUrl } from '../../utils/mediaStorage';
 import { formatDate } from '../../utils/dateTimestampHelper';
+import { preloadPaymentCheckout, preloadVisitBooking } from '../../utils/routePreloaders';
+
+function getSafeRouteProperty(property, id) {
+  if (!property || String(property.id) !== String(id)) return null;
+  // Route state improves perceived speed, but the server remains authoritative
+  // for the address and owner contact privacy gate.
+  return {
+    ...property,
+    exact_address: null,
+    location: null,
+    owner_phone: null,
+    owner_whatsapp: null,
+    owner_email: null,
+    privacy_locked: true,
+  };
+}
 
 export default function PropertyDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const routerLocation = useRouterLocation();
+  const initialProperty = getSafeRouteProperty(routerLocation.state?.property, id);
+  const hasInitialProperty = Boolean(initialProperty);
   const { user, openAuthModal } = useAuth();
   const isSuspended = user?.account_status === 'SUSPENDED';
   const isBlocked = user?.account_status === 'BLOCKED';
 
-  const [property, setProperty] = useState(null);
+  const [property, setProperty] = useState(() => hasInitialProperty ? initialProperty : null);
   const [unlocked, setUnlocked] = useState(false);
   const [bookedByOther, setBookedByOther] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasInitialProperty);
   const [toast, setToast] = useState(null);
   const [rating, setRating] = useState(0);
 
@@ -66,7 +85,15 @@ export default function PropertyDetails() {
   const [submittingVisit, setSubmittingVisit] = useState(false);
 
   useEffect(() => {
-    setLoading(true);
+    const routeProperty = getSafeRouteProperty(routerLocation.state?.property, id);
+    const hasRouteProperty = Boolean(routeProperty);
+    if (hasRouteProperty) {
+      setProperty(routeProperty);
+      setLoading(false);
+    } else {
+      setProperty(null);
+      setLoading(true);
+    }
     const unlockedLocal = (() => {
       try {
         return JSON.parse(localStorage.getItem('prent_unlocked_properties') || '[]');
@@ -261,7 +288,22 @@ export default function PropertyDetails() {
         }
       })
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, routerLocation.state]);
+
+  // Details are visible immediately; warm the next likely screens while the
+  // visitor reads, instead of waiting for a click to download their code.
+  useEffect(() => {
+    const warmNextRoutes = () => {
+      preloadPaymentCheckout();
+      preloadVisitBooking();
+    };
+    if ('requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(warmNextRoutes, { timeout: 1800 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timer = window.setTimeout(warmNextRoutes, 500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Real-time synchronization: live status & unlock update without page refresh
   useEffect(() => {
@@ -648,7 +690,7 @@ export default function PropertyDetails() {
       alert('⛔ Account Permanently Blocked (Strike 2): You cannot unlock properties or make payments.');
       return;
     }
-    navigate(`/tenant/property/${id}/checkout`);
+    navigate(`/tenant/property/${id}/checkout`, { state: { property: p } });
   };
 
   const handleContactClick = () => {
@@ -670,7 +712,7 @@ export default function PropertyDetails() {
       openAuthModal?.('input', 'tenant', 'Please log in to request a property visit.');
       return;
     }
-    navigate(`/tenant/property/${id}/visit`);
+    navigate(`/tenant/property/${id}/visit`, { state: { property: p } });
   };
 
   const handleBookingClick = () => {
@@ -678,7 +720,7 @@ export default function PropertyDetails() {
       openAuthModal?.('input', 'tenant', 'Please log in to book this property.');
       return;
     }
-    navigate(`/tenant/property/${id}/checkout`);
+    navigate(`/tenant/property/${id}/checkout`, { state: { property: p } });
   };
 
   const renderVisitCard = () => {

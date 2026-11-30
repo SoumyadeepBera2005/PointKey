@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { AlertTriangle, AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
@@ -13,6 +14,20 @@ import ServiceDrawer from '../modals/ServiceDrawer';
 function getRecentLocationsStorageKey(currentUser) {
   const uid = currentUser?.id || (currentUser?.email ? currentUser.email.toLowerCase().trim() : null);
   return uid ? `prent_recent_locations_${uid}` : 'prent_recent_locations_guest';
+}
+
+function getNotificationVisual(notification) {
+  const type = String(notification?.type || '').toUpperCase();
+  if (/BLOCK|FAIL|ERROR|REJECT/.test(type)) {
+    return { label: 'Error', Icon: AlertCircle, color: '#c24145', surface: '#fff0ef', border: '#f6d1ce' };
+  }
+  if (/SUSPEND|STRIKE|WARN|DELETE|REMOV/.test(type)) {
+    return { label: 'Warning', Icon: AlertTriangle, color: '#b7791f', surface: '#fff8e8', border: '#f2e2b8' };
+  }
+  if (/VERIF|SUCCESS|RESTOR|APPROV|BOOK|PAYMENT/.test(type)) {
+    return { label: 'Success', Icon: CheckCircle2, color: '#21875a', surface: '#edf9f1', border: '#ccebd7' };
+  }
+  return { label: 'Information', Icon: Info, color: '#398da4', surface: '#edf8fb', border: '#cfe9ef' };
 }
 
 export default function Navbar({
@@ -261,6 +276,16 @@ export default function Navbar({
       }
     }
 
+    if (user?.id) {
+      try {
+        const dismissed = JSON.parse(localStorage.getItem(`prent_dismissed_notifications_${user.id}`) || '[]');
+        if (Array.isArray(dismissed)) {
+          const dismissedIds = new Set(dismissed.map(String));
+          combined = combined.filter((notification) => !dismissedIds.has(String(notification.id)));
+        }
+      } catch {}
+    }
+
     setNotifications(combined);
     const unread = combined.filter((n) => !n.is_read).length;
     setUnreadCount(
@@ -269,6 +294,20 @@ export default function Navbar({
         : (!isAdmin && (user?.account_status === 'BLOCKED' || user?.account_status === 'SUSPENDED') ? 1 : 0)
     );
   }, [user?.id, user?.role, user?.account_status, user?.block_reason]);
+
+  const dismissNotification = (notification) => {
+    const notificationId = String(notification?.id || '');
+    if (!notificationId) return;
+    setNotifications((prev) => prev.filter((item) => String(item.id) !== notificationId));
+    if (!notification.is_read) setUnreadCount((count) => Math.max(0, count - 1));
+    try {
+      const key = `prent_dismissed_notifications_${user?.id || 'guest'}`;
+      const current = JSON.parse(localStorage.getItem(key) || '[]');
+      const dismissed = Array.isArray(current) ? current.map(String) : [];
+      if (!dismissed.includes(notificationId)) dismissed.push(notificationId);
+      localStorage.setItem(key, JSON.stringify(dismissed.slice(-200)));
+    } catch {}
+  };
 
   useEffect(() => {
     loadNotifications();
@@ -1530,58 +1569,73 @@ export default function Navbar({
                 {notifyOpen && (
                   <div
                     className="pk-nav-popover"
-                    style={{ right: 0, width: 'min(360px, calc(100vw - 24px))' }}
+                    style={{ right: 0, width: 'min(410px, calc(100vw - 24px))', overflow: 'hidden', borderRadius: '18px', border: '1px solid #e5e7eb', boxShadow: '0 18px 48px rgba(15,23,42,.2)', background: '#fff' }}
                   >
                     <div
                       style={{
-                        padding: '12px 16px',
-                        borderBottom: '1px solid #e8e0d3',
+                        padding: '15px 17px',
+                        borderBottom: '1px solid #e8eaf0',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
+                        background: '#fff',
                       }}
                     >
-                      <b style={{ fontSize: '13px', color: '#0b2545' }}>Notifications &amp; Alerts</b>
-                      <span style={{ fontSize: '11px', color: '#64748b' }}>
+                      <b style={{ fontSize: '14px', color: '#0b2545' }}>Notifications &amp; Alerts</b>
+                      <span style={{ fontSize: '11px', color: '#8290a5' }}>
                         {notifications.length} updates
                       </span>
                     </div>
-                    <div style={{ maxHeight: '340px', overflowY: 'auto', padding: '8px' }}>
+                    <div style={{ maxHeight: 'min(68vh, 420px)', overflowY: 'auto', padding: '10px', background: '#f0f1f3', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {notifications.length === 0 ? (
-                        <p style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12px', padding: '16px 0' }}>
+                        <p style={{ textAlign: 'center', color: '#78869a', fontSize: '12px', padding: '18px 0' }}>
                           🔔 No new notifications
                         </p>
                       ) : (
                         notifications.map((n) => {
-                          const isWarning = n.type?.includes('SUSPEND') || n.type?.includes('STRIKE');
-                          const isBlocked = n.type?.includes('BLOCK');
-                          const isSuccess = n.type?.includes('VERIF') || n.type?.includes('RESTORE');
+                          const visual = getNotificationVisual(n);
+                          const NotificationIcon = visual.Icon;
 
                           return (
                             <div
                               key={n.id}
                               style={{
-                                padding: '10px 12px',
-                                borderRadius: '10px',
-                                background: isBlocked ? '#fff1f2' : isWarning ? '#fffbeb' : n.is_read ? 'transparent' : '#f8fafc',
-                                borderBottom: '1px solid #f1f5f9',
-                                borderLeft: isBlocked ? '3px solid #e11d48' : isWarning ? '3px solid #d97706' : isSuccess ? '3px solid #16a34a' : 'none',
-                                marginBottom: '4px',
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                gap: '10px',
+                                padding: '11px 10px',
+                                borderRadius: '13px',
+                                background: '#fff',
+                                border: `1px solid ${visual.border}`,
+                                boxShadow: '0 3px 10px rgba(15,23,42,.07)',
                               }}
                             >
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                                <b style={{ fontSize: '12px', color: isBlocked ? '#be123c' : isWarning ? '#b45309' : '#0b2545' }}>
-                                  {n.title}
-                                </b>
-                                {n.created_at && (
-                                  <span style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                                    {new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                  </span>
-                                )}
+                              <span style={{ width: '34px', height: '34px', flex: '0 0 34px', borderRadius: '10px', display: 'grid', placeItems: 'center', background: visual.surface, color: visual.color }}>
+                                <NotificationIcon size={17} strokeWidth={2.2} />
+                              </span>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                                  <b style={{ fontSize: '12px', lineHeight: 1.35, color: '#1e2e45' }}>{n.title || visual.label}</b>
+                                  {n.created_at && (
+                                    <span style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                                      {new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                  )}
+                                </div>
+                                <p style={{ margin: '4px 0 0', fontSize: '11px', color: '#68778d', lineHeight: 1.45 }}>
+                                  {n.message}
+                                </p>
+                                <span style={{ display: 'inline-block', marginTop: '6px', fontSize: '9px', fontWeight: 700, color: visual.color }}>{visual.label}</span>
                               </div>
-                              <p style={{ margin: '3px 0 0', fontSize: '11px', color: isBlocked ? '#9f1239' : isWarning ? '#92400e' : '#475569', lineHeight: 1.4 }}>
-                                {n.message}
-                              </p>
+                              <button
+                                type="button"
+                                onClick={() => dismissNotification(n)}
+                                aria-label="Dismiss notification"
+                                title="Dismiss notification"
+                                style={{ width: '24px', height: '24px', flex: '0 0 24px', border: 0, borderRadius: '7px', display: 'grid', placeItems: 'center', color: '#9aa4b2', background: 'transparent', cursor: 'pointer' }}
+                              >
+                                <X size={14} />
+                              </button>
                             </div>
                           );
                         })
@@ -1960,11 +2014,12 @@ export default function Navbar({
       )}
 
       {/* POST PROPERTY MODAL */}
-      <PostPropertyModal
-        isOpen={showPostPropertyModal}
-        onClose={() => setShowPostPropertyModal(false)}
-        onSuccess={() => setShowPostPropertyModal(false)}
-      />
+      {showPostPropertyModal && (
+        <PostPropertyModal
+          isOpen
+          onClose={() => setShowPostPropertyModal(false)}
+        />
+      )}
 
       {/* MY PROPERTIES & REAL-TIME VERIFICATION TRACKER MODAL */}
       <MyPropertiesModal

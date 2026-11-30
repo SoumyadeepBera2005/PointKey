@@ -623,12 +623,13 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
                       key={videoSrc}
                       src={videoSrc} 
                       controls 
-                      preload="auto"
+                      preload="metadata"
                       playsInline
                       className="w-full max-h-56 object-cover" 
                       onError={() => {
                         setVideoPlayError(true);
                       }}
+                      onLoadedMetadata={() => setVideoPlayError(false)}
                     />
                   ) : (
                     <div className="h-44 flex flex-col items-center justify-center text-slate-400 gap-2 p-4 text-center">
@@ -640,6 +641,11 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
                 </div>
               ) : (
                 <AutomatedTourPlayer photos={safePhotos} defaultAngles={DEFAULT_ANGLES} />
+              )}
+              {viewMode === 'REAL_VIDEO' && videoPlayError && (
+                <p role="status" className="mt-2 text-xs font-semibold text-rose-600">
+                  This video could not be loaded. Ask the owner to upload it again as an MP4 (H.264) file.
+                </p>
               )}
             </div>
 

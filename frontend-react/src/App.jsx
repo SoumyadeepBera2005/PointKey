@@ -3,11 +3,12 @@ import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 
 import TenantHome from './pages/tenant/TenantHome';
+import { preloadPropertyDetails, preloadPaymentCheckout, preloadVisitBooking } from './utils/routePreloaders';
 
 const SearchResults = lazy(() => import('./pages/tenant/SearchResults'));
-const PropertyDetails = lazy(() => import('./pages/tenant/PropertyDetails'));
-const PaymentCheckout = lazy(() => import('./pages/tenant/PaymentCheckout'));
-const VisitBooking = lazy(() => import('./pages/tenant/VisitBooking'));
+const PropertyDetails = lazy(preloadPropertyDetails);
+const PaymentCheckout = lazy(preloadPaymentCheckout);
+const VisitBooking = lazy(preloadVisitBooking);
 const TenantProfile = lazy(() => import('./pages/tenant/TenantProfile'));
 const TenantChats = lazy(() => import('./pages/tenant/TenantChats'));
 

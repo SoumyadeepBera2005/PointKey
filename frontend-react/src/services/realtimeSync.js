@@ -76,11 +76,13 @@ export function subscribeRealtime(handler) {
   const onSocketNewProp = (data) => handler({ type: 'NEW_PROPERTY', payload: data });
   const onSocketStatus = (data) => handler({ type: 'PROPERTY_STATUS', payload: data });
   const onSocketSync = (data) => handler({ type: 'PROPERTY_SYNC', payload: data });
+  const onSocketDeleted = (data) => handler({ type: 'PROPERTY_DELETED', payload: data });
 
   if (socket) {
     socket.on('new_property_submitted', onSocketNewProp);
     socket.on('property_status_changed', onSocketStatus);
     socket.on('property_sync', onSocketSync);
+    socket.on('property_deleted', onSocketDeleted);
   }
 
   return () => {
@@ -93,6 +95,7 @@ export function subscribeRealtime(handler) {
       socket.off('new_property_submitted', onSocketNewProp);
       socket.off('property_status_changed', onSocketStatus);
       socket.off('property_sync', onSocketSync);
+      socket.off('property_deleted', onSocketDeleted);
     }
   };
 }

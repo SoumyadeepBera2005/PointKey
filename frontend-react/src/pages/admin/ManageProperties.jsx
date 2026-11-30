@@ -113,28 +113,61 @@ export default function ManageProperties() {
   const [editProperty, setEditProperty] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
-  const loadProperties = async (isInitial = false) => {
+  const readLocalProperties = () => {
+    const readList = (key) => {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(value) ? value : [];
+      } catch {
+        return [];
+      }
+    };
+    return [
+      ...readList('prent_user_posted_properties'),
+      ...readList('prent_pending_admin_properties'),
+      ...readList('prent_verified_admin_properties'),
+    ];
+  };
+
+  const loadProperties = async (isInitial = false, includeLocal = isInitial) => {
     if (isInitial) setLoading(true);
     try {
+      let localProps = [];
+      let deletedIds = new Set();
+      if (includeLocal) {
+        localProps = readLocalProperties();
+        try {
+          const deleted = JSON.parse(localStorage.getItem('prent_deleted_property_ids') || '[]');
+          deletedIds = new Set((Array.isArray(deleted) ? deleted : []).map(String));
+        } catch { /* Ignore a damaged local cache; the API remains authoritative. */ }
+
+        // Show cached listings immediately while the API request is in flight.
+        const localMap = new Map();
+        localProps.forEach((p) => {
+          if (!p?.id || deletedIds.has(String(p.id)) || deletedIds.has(String(p.property_code || ''))) return;
+          localMap.set(String(p.id), p);
+        });
+        if (localMap.size) {
+          setProperties(Array.from(localMap.values()).map(sanitizePropMedia));
+          setLoading(false);
+        }
+      }
+
       // 1. Fetch from backend API
       let serverProps = [];
+      let serverFetchSucceeded = false;
       try {
         const res = await api.get('/admin/properties');
-        if (res.data?.properties) {
+        if (Array.isArray(res.data?.properties)) {
           serverProps = res.data.properties;
         }
+        serverFetchSucceeded = true;
       } catch (err) {
         console.warn('Backend admin properties fetch failed, merging local:', err);
       }
 
-      // 2. Load from localStorage
-      const localPosted = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
-      const pendingAdmin = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');
-      const verifiedAdmin = JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]');
-
-      const deletedIds = new Set(
-        JSON.parse(localStorage.getItem('prent_deleted_property_ids') || '[]').map(String)
-      );
+      // A temporary API failure must not erase the last rendered listings.
+      if (!serverFetchSucceeded && !includeLocal) return;
 
       const propMap = new Map();
 
@@ -195,25 +228,33 @@ export default function ManageProperties() {
         });
       };
 
-      mergeLocalList(localPosted);
-      mergeLocalList(pendingAdmin);
-      mergeLocalList(verifiedAdmin);
+      // Keep local-only listings as an offline fallback. When the server
+      // responds successfully, its inventory is authoritative (including deletes).
+      if (includeLocal && !serverFetchSucceeded) mergeLocalList(localProps);
 
       // Auto-heal local storage with verified server media to eradicate stale 404s permanently
-      try {
-        const heal = (arr) => arr.map((item) => {
-          const s = propMap.get(String(item.id));
-          return s ? {
-            ...item,
-            photos: s.photos || item.photos,
-            cover_url: s.cover_url || item.cover_url,
-            electricity_bill_url: s.electricity_bill_url || item.electricity_bill_url,
-            video_url: s.video_url || item.video_url,
-          } : item;
-        });
-        localStorage.setItem('prent_pending_admin_properties', JSON.stringify(heal(pendingAdmin)));
-        localStorage.setItem('prent_user_posted_properties', JSON.stringify(heal(localPosted)));
-      } catch { }
+      if (includeLocal) {
+        try {
+          const heal = (arr) => arr.map((item) => {
+            const s = propMap.get(String(item.id));
+            return s ? {
+              ...item,
+              photos: s.photos || item.photos,
+              cover_url: s.cover_url || item.cover_url,
+              electricity_bill_url: s.electricity_bill_url || item.electricity_bill_url,
+              video_url: s.video_url || item.video_url,
+            } : item;
+          });
+          const readList = (key) => {
+            try {
+              const value = JSON.parse(localStorage.getItem(key) || '[]');
+              return Array.isArray(value) ? value : [];
+            } catch { return []; }
+          };
+          localStorage.setItem('prent_pending_admin_properties', JSON.stringify(heal(readList('prent_pending_admin_properties'))));
+          localStorage.setItem('prent_user_posted_properties', JSON.stringify(heal(readList('prent_user_posted_properties'))));
+        } catch { /* Storage may be full or unavailable; listings still render. */ }
+      }
 
       const list = Array.from(propMap.values()).map(sanitizePropMedia);
       list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
@@ -229,13 +270,13 @@ export default function ManageProperties() {
   useEffect(() => {
     loadProperties(true);
 
-    // 1. High-frequency live sync timer (every 3.5 seconds) ensuring zero-refresh updates across separate devices
+    // Reconcile with the server periodically; socket and browser events handle immediate updates.
     const pollInterval = setInterval(() => {
       loadProperties(false);
-    }, 3500);
+    }, 30000);
 
     // 2. Instantaneous event listeners
-    const handleSync = () => loadProperties(false);
+    const handleSync = () => loadProperties(false, true);
     const unsubscribe = subscribeRealtime(() => loadProperties(false));
     window.addEventListener('prent_property_status_changed', handleSync);
     window.addEventListener('prent_property_verified', handleSync);
@@ -436,12 +477,14 @@ export default function ManageProperties() {
       // 1. Delete on backend API
       try {
         await api.delete(`/admin/properties/${encodeURIComponent(id)}`);
-      } catch (err) {
-        console.warn('Backend delete fallback:', err);
+      } catch (adminErr) {
+        try {
+          await api.delete(`/properties/${encodeURIComponent(id)}`);
+        } catch (fallbackErr) {
+          alert(`Property was not deleted on the server: ${fallbackErr.response?.data?.message || adminErr.response?.data?.message || fallbackErr.message}`);
+          return;
+        }
       }
-      try {
-        await api.delete(`/properties/${encodeURIComponent(id)}`).catch(() => {});
-      } catch {}
 
       // 2. Persist in prent_deleted_property_ids blacklist so it never resurrects
       try {

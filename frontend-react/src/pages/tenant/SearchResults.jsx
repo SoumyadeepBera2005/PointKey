@@ -43,7 +43,13 @@ export default function SearchResults() {
       .finally(() => setLoading(false));
 
     const unsubscribe = subscribeRealtime((event) => {
-      if (event?.type === 'PROPERTY_BOOKED' || event?.type === 'PROPERTY_STATUS_CHANGED') {
+      if (event?.type === 'PROPERTY_DELETED') {
+        const deletedId = String(event.payload?.id || '');
+        const deletedCode = String(event.payload?.property_code || '');
+        setResults((prev) => prev.filter((p) =>
+          String(p.id) !== deletedId && (!deletedCode || String(p.property_code || '') !== deletedCode)
+        ));
+      } else if (event?.type === 'PROPERTY_BOOKED' || event?.type === 'PROPERTY_STATUS_CHANGED') {
         const bookedId = String(event.payload?.id || event.payload?.property_id || '');
         if (bookedId && event.payload?.booking_status !== 'UNBOOKED') {
           setResults((prev) => prev.filter((p) => String(p.id) !== bookedId));

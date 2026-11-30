@@ -15,6 +15,7 @@ import SmartPropertyMatching from '../../components/home/SmartPropertyMatching';
 import ContactOwnerModal from '../../components/modals/ContactOwnerModal';
 import VerificationModal from '../../components/modals/VerificationModal';
 import ServiceDrawer from '../../components/modals/ServiceDrawer';
+import { preloadPropertyDetails } from '../../utils/routePreloaders';
 
 function generateDynamicCityProperties() {
   return [];
@@ -405,14 +406,10 @@ export default function TenantHome() {
             }));
         }
 
-        // Merge user posted properties (deduped by id)
-        const combined = [...userActive];
-        backendMapped.forEach((bp) => {
-          if (!combined.some((p) => p.id === bp.id)) {
-            combined.push(bp);
-          }
-        });
-        setProperties(combined);
+        // A successful server response is authoritative. Local properties are
+        // only a fallback when the API is unavailable, so deleted listings in
+        // an old browser cache cannot reappear in the tenant feed.
+        setProperties(backendMapped);
       })
       .catch(() => {
         setProperties(userActive);
@@ -434,9 +431,6 @@ export default function TenantHome() {
         setProperties((prev) =>
           prev.filter((p) => String(p.id) !== deletedId && (!deletedCode || String(p.property_code || '') !== deletedCode))
         );
-        setVerifiedCustomProps((prev) =>
-          prev.filter((p) => String(p.id) !== deletedId && (!deletedCode || String(p.property_code || '') !== deletedCode))
-        );
       }
       loadLiveFeedProperties();
     };
@@ -449,7 +443,6 @@ export default function TenantHome() {
         const bookedId = String(event.payload?.id || event.payload?.property_id || '');
         if (bookedId) {
           setProperties((prev) => prev.filter((p) => String(p.id) !== bookedId));
-          setVerifiedCustomProps((prev) => prev.filter((p) => String(p.id) !== bookedId));
         }
         loadLiveFeedProperties();
       } else if (event?.type?.includes('PROPERTY') || event?.type?.includes('VERIFIED')) {
@@ -524,57 +517,10 @@ export default function TenantHome() {
     window.dispatchEvent(new Event('prent_fav_change'));
   };
 
-  // Real-time synchronization of Admin-verified custom owner/builder listings
-  const [verifiedCustomProps, setVerifiedCustomProps] = useState(() => {
-    try {
-      const deletedIds = getDeletedPropertyIds();
-      const list = JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]');
-      return (Array.isArray(list) ? list : []).filter((p) => {
-        if (!p || !p.id) return false;
-        const strId = String(p.id);
-        const strCode = String(p.property_code || '');
-        if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) return false;
-        if (p.booking_status === 'BOOKED') return false;
-        return isApprovedAndVerified(p);
-      });
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    const syncVerified = () => {
-      try {
-        const deletedIds = getDeletedPropertyIds();
-        const list = JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]');
-        setVerifiedCustomProps(
-          (Array.isArray(list) ? list : []).filter((p) => {
-            if (!p || !p.id) return false;
-            const strId = String(p.id);
-            const strCode = String(p.property_code || '');
-            if (deletedIds.has(strId) || (strCode && deletedIds.has(strCode)) || p.deleted || p.is_deleted) return false;
-            if (p.booking_status === 'BOOKED') return false;
-            return isApprovedAndVerified(p);
-          })
-        );
-      } catch { }
-    };
-    const unsubscribe = subscribeRealtime((event) => {
-      syncVerified();
-    });
-    window.addEventListener('prent_property_verified', syncVerified);
-    window.addEventListener('storage', syncVerified);
-    return () => {
-      unsubscribe();
-      window.removeEventListener('prent_property_verified', syncVerified);
-      window.removeEventListener('storage', syncVerified);
-    };
-  }, [getDeletedPropertyIds, isApprovedAndVerified]);
-
-  // Combined property pool: real admin verified custom properties + live backend properties
+  // The backend is the source of truth for verified listings.
   const allProperties = useMemo(() => {
     const deletedIds = getDeletedPropertyIds();
-    const pool = [...verifiedCustomProps, ...properties];
+    const pool = properties;
     const seen = new Set();
     const deduped = [];
     for (const p of pool) {
@@ -597,7 +543,7 @@ export default function TenantHome() {
       }
     }
     return deduped;
-  }, [properties, verifiedCustomProps, getDeletedPropertyIds, isApprovedAndVerified]);
+  }, [properties, getDeletedPropertyIds, isApprovedAndVerified]);
 
   // Filter properties
   const filteredListings = allProperties.filter((prop) => {
@@ -712,7 +658,7 @@ export default function TenantHome() {
       const filtered = recents.filter((r) => r.id !== prop.id);
       localStorage.setItem('prent_recent_homes', JSON.stringify([prop, ...filtered].slice(0, 8)));
     } catch { }
-    navigate(`/tenant/property/${prop.id}`);
+    navigate(`/tenant/property/${prop.id}`, { state: { property: prop } });
   };
 
   // Scroll smoothly to listings
@@ -2594,6 +2540,8 @@ export default function TenantHome() {
                   <article
                     key={prop.id || idx}
                     className="marketplace-card rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs transition hover:shadow-lg cursor-pointer"
+                    onMouseEnter={preloadPropertyDetails}
+                    onTouchStart={preloadPropertyDetails}
                     onClick={() => handleCardClick(prop)}
                   >
                     <div>

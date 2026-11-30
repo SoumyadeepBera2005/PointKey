@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation as useRouterLocation } from 'react-router-dom';
 import { CreditCard, Smartphone, Landmark, Wallet, ShieldCheck, Loader2, AlertTriangle, Ban, ArrowLeft } from 'lucide-react';
 import Navbar from '../../components/common/Navbar';
 import Button from '../../components/ui/Button';
@@ -31,11 +31,12 @@ function loadRazorpayScript() {
 export default function PaymentCheckout() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const routerLocation = useRouterLocation();
   const { user } = useAuth();
   const isSuspended = user?.account_status === 'SUSPENDED';
   const isBlocked = user?.account_status === 'BLOCKED';
 
-  const [property, setProperty] = useState(null);
+  const [property, setProperty] = useState(() => routerLocation.state?.property || null);
   const [method, setMethod] = useState('UPI');
   const [busy, setBusy] = useState(false);
   const [alreadyBooked, setAlreadyBooked] = useState(false);

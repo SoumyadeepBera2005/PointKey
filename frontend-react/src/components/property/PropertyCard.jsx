@@ -4,6 +4,7 @@ import { formatINR } from '../../utils/currencyFormatter';
 import RatingStars from '../ui/RatingStars';
 import Badge from '../ui/Badge';
 import { useAuth } from '../../context/AuthContext';
+import { preloadPropertyDetails } from '../../utils/routePreloaders';
 
 const COVER_FALLBACK = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800';
 
@@ -28,6 +29,10 @@ export default function PropertyCard({ property }) {
   return (
     <Link
       to={`/tenant/property/${p.id}`}
+      state={{ property: p }}
+      onMouseEnter={preloadPropertyDetails}
+      onFocus={preloadPropertyDetails}
+      onTouchStart={preloadPropertyDetails}
       onClick={handleClick}
       className={`group glass-card overflow-hidden transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-forest hover:shadow-xl bg-beige ${
         user?.account_status === 'SUSPENDED' || user?.account_status === 'BLOCKED' ? 'opacity-80' : ''

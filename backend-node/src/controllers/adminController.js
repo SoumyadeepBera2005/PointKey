@@ -781,24 +781,33 @@ async function adminDeleteProperty(req, res, next) {
       [targetId, targetId]
     );
     if (!prop) {
-      // Even if not in DB, return success so client can clean up local caches
+      // Clear stale search responses and notify open clients even if the row
+      // was removed previously (for example before cache invalidation worked).
+      try {
+        const { cacheFlushPrefix } = require('../config/redis');
+        if (cacheFlushPrefix) await cacheFlushPrefix('search:');
+      } catch {}
+      const io = req.app.get('io');
+      if (io) io.emit('property_deleted', { id: targetId, property_code: targetId });
       return res.json({ message: 'Property already removed', id: targetId });
     }
 
     const propId = prop.id;
 
-    // Clean up dependent tables
-    try { await db.query('DELETE FROM property_media WHERE property_id = ?', [propId]); } catch {}
-    try { await db.query('DELETE FROM visits WHERE property_id = ?', [propId]); } catch {}
-    try { await db.query('DELETE FROM ratings WHERE property_id = ?', [propId]); } catch {}
-    try { await db.query('DELETE FROM messages WHERE property_id = ?', [propId]); } catch {}
-    try { await db.query('DELETE FROM payments WHERE property_id = ?', [propId]); } catch {}
-    try { await db.query('DELETE FROM properties WHERE id = ? OR property_code = ?', [propId, prop.property_code]); } catch {}
+    // Remove dependent rows before the listing. Do not swallow the property
+    // deletion error: reporting success while the row remains makes it reappear.
+    for (const table of ['property_media', 'visit_bookings', 'visits', 'ratings', 'messages', 'chat_messages', 'payments']) {
+      try { await db.query(`DELETE FROM ${table} WHERE property_id = ?`, [propId]); } catch {}
+    }
+    const [deleteResult] = await db.query('DELETE FROM properties WHERE id = ? OR property_code = ?', [propId, prop.property_code]);
+    if (!deleteResult.affectedRows) {
+      return res.status(409).json({ message: 'Property could not be deleted; it is still present in the database.' });
+    }
 
     // Invalidate Redis cache if available
     try {
-      const { cacheDelPattern } = require('../config/redis');
-      if (cacheDelPattern) await cacheDelPattern('search:*');
+      const { cacheFlushPrefix } = require('../config/redis');
+      if (cacheFlushPrefix) await cacheFlushPrefix('search:');
     } catch {}
 
     // Emit realtime event

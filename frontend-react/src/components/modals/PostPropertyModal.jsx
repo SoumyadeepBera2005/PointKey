@@ -21,7 +21,6 @@ import {
   Navigation,
   Zap,
   Eye,
-  Edit3,
   ShieldCheck,
   FileCheck,
   User
@@ -29,9 +28,9 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { publishRealtime } from '../../services/realtimeSync';
-import { compressImageToDataUrl, storeMediaBlob } from '../../utils/mediaStorage';
+import { compressImageToDataUrl } from '../../utils/mediaStorage';
 
-export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
+export default function PostPropertyModal({ isOpen, onClose }) {
   const { user, refreshUser, openAuthModal } = useAuth();
   const navigate = useNavigate();
   const formContainerRef = useRef(null);
@@ -250,6 +249,15 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
       fetchLiveLocation();
     }
   }, [isOpen, user]);
+
+  // This modal remains mounted while closed. Clear the previous success state
+  // whenever the user opens it again to start another listing.
+  useEffect(() => {
+    if (!isOpen) return;
+    setSubmitted(false);
+    setCreatedProperty(null);
+    setCurrentStep(1);
+  }, [isOpen]);
 
   if (!isOpen || !user) return null;
 
@@ -597,6 +605,23 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
     const generatedCode = `${prefix}${randomSuffix}`;
     const generatedId = `prop-${Date.now()}`;
 
+    // A blob: URL only exists in the owner's current browser session. Upload the
+    // actual file so admins and tenants can stream it from the backend later.
+    let uploadedVideoUrl = null;
+    if (videoFile?.file) {
+      try {
+        const formData = new FormData();
+        formData.append('file', videoFile.file, videoFile.name);
+        const uploadResponse = await api.post('/upload', formData, { timeout: 120000 });
+        uploadedVideoUrl = uploadResponse.data?.relativeUrl || uploadResponse.data?.url;
+        if (!uploadedVideoUrl) throw new Error('The server did not return a video URL.');
+      } catch (err) {
+        setVideoError(`Video upload failed: ${err.response?.data?.message || err.message || 'Please try again.'}`);
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     // Payload conforming to backend and database specifications
     const propertyPayload = {
       id: generatedId,
@@ -657,7 +682,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
       site_photos: compiledPhotos.map((p) => p.url),
       photos: compiledPhotos,
       video_name: videoFile?.name || null,
-      video_url: videoFile?.preview || null,
+      video_url: uploadedVideoUrl,
       video_size_mb: videoFile?.sizeMB || null,
 
       ownership_doc_type: ownershipDocType,
@@ -829,7 +854,6 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
     setCreatedProperty(result);
     setIsSubmitting(false);
     setSubmitted(true);
-    if (onSuccess) onSuccess(result);
   };
 
   const handleResetAndClose = () => {
@@ -899,7 +923,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               </div>
             </div>
 
-            {/* Action Buttons: View Property / Edit Property / Done */}
+            {/* Action Buttons: View Property / Done */}
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <button
                 type="button"
@@ -913,18 +937,6 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               >
                 <Eye size={14} />
                 <span>View Property</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSubmitted(false);
-                  setCurrentStep(1);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-white border border-[#d8cba9] text-[#17324D] hover:bg-[#f6efdf] font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <Edit3 size={14} />
-                <span>Edit Property</span>
               </button>
 
               <button

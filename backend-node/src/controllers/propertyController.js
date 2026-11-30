@@ -363,15 +363,17 @@ async function deleteProperty(req, res, next) {
       return res.status(403).json({ message: 'Verified listings can only be deleted by Administration' });
     }
     try { await db.query('DELETE FROM property_media WHERE property_id = ?', [req.params.id]); } catch {}
+    try { await db.query('DELETE FROM visit_bookings WHERE property_id = ?', [req.params.id]); } catch {}
     try { await db.query('DELETE FROM visits WHERE property_id = ?', [req.params.id]); } catch {}
     try { await db.query('DELETE FROM ratings WHERE property_id = ?', [req.params.id]); } catch {}
     try { await db.query('DELETE FROM messages WHERE property_id = ?', [req.params.id]); } catch {}
+    try { await db.query('DELETE FROM chat_messages WHERE property_id = ?', [req.params.id]); } catch {}
     try { await db.query('DELETE FROM payments WHERE property_id = ?', [req.params.id]); } catch {}
     await db.query('DELETE FROM properties WHERE id = ?', [req.params.id]);
 
     try {
-      const { cacheDelPattern } = require('../config/redis');
-      if (cacheDelPattern) await cacheDelPattern('search:*');
+      const { cacheFlushPrefix } = require('../config/redis');
+      if (cacheFlushPrefix) await cacheFlushPrefix('search:');
     } catch {}
 
     const io = req.app.get('io');

@@ -189,22 +189,6 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   const [lastEntryTime, setLastEntryTime] = useState('10:30 PM');
   const [youtubeLink, setYoutubeLink] = useState('');
 
-  // Live Property Score (0% - 100%)
-  const propertyScore = (() => {
-    let score = 9;
-    if (propertyTitle.trim()) score += 8;
-    if (locality.trim() && city.trim()) score += 8;
-    if (houseFlatNo.trim() || buildingName.trim()) score += 5;
-    if (ownerFullName.trim() && ownerPhone.trim()) score += 10;
-    if (monthlyRent && Number(monthlyRent) > 0) score += 11;
-    if (furnishingItems.length > 0 || otherRooms.length > 0 || coveredParking > 0 || openParking > 0) score += 8;
-    if (rulesAndRegulations.trim()) score += 5;
-    if (photoBedroom && photoBathroom && photoKitchen && photoBalcony && photoOutside) score += 18;
-    if (videoFile || youtubeLink.trim()) score += 10;
-    if (ownershipDoc && idProof && taxReceipt && electricityBill) score += 8;
-    return Math.min(100, score);
-  })();
-
   // ==========================================
   // STEP 3: PHOTOS & DOCUMENTS UPLOAD
   // ==========================================
@@ -243,6 +227,22 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [createdProperty, setCreatedProperty] = useState(null);
+
+  // Live Property Score (0% - 100%) — computed after all state declarations
+  const propertyScore = (() => {
+    let score = 9;
+    if (propertyTitle.trim()) score += 8;
+    if (locality.trim() && city.trim()) score += 8;
+    if (houseFlatNo.trim() || buildingName.trim()) score += 5;
+    if (ownerFullName.trim() && ownerPhone.trim()) score += 10;
+    if (monthlyRent && Number(monthlyRent) > 0) score += 11;
+    if (furnishingItems.length > 0 || otherRooms.length > 0 || coveredParking > 0 || openParking > 0) score += 8;
+    if (rulesAndRegulations.trim()) score += 5;
+    if (photoBedroom && photoBathroom && photoKitchen && photoLiving && photoOutside) score += 18;
+    if (videoFile || youtubeLink.trim()) score += 10;
+    if (ownershipDoc && idProof && taxReceipt && electricityBill) score += 8;
+    return Math.min(100, score);
+  })();
 
   // Auto-fetch GPS on opening if not available
   useEffect(() => {

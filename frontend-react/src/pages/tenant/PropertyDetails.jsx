@@ -947,20 +947,6 @@ export default function PropertyDetails() {
                     <Lock size={16} />
                     <span>Unlock exact location + owner contact</span>
                   </button>
-
-                  {/* Visit appointment card or request visit trigger */}
-                  {activeVisit ? (
-                    renderVisitCard()
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleOpenVisitModal}
-                      className="w-full rounded-2xl py-3 px-4 font-black text-xs text-[#1f4d3f] bg-white border border-[#1f4d3f]/30 hover:bg-[#1f4d3f]/5 shadow-xs transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-                    >
-                      <CalendarDays size={16} />
-                      <span>📅 Request Visit</span>
-                    </button>
-                  )}
                   <p className="text-center text-[10px] font-semibold text-slate-400">
                     100% refundable if your room is not confirmed
                   </p>

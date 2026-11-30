@@ -8,7 +8,7 @@ const {
 } = require('../controllers/propertyController');
 
 const router = express.Router();
-router.get('/search', searchProperties);
+router.get('/search', optionalAuth, searchProperties);
 router.get('/owner/my-listings', authMiddleware, myListings);
 router.get('/my', authMiddleware, myListings);
 router.get('/:id', optionalAuth, applyPropertyPrivacy, getProperty);

@@ -13,7 +13,7 @@ const { cacheGet, cacheSet } = require('../config/redis');
 async function searchProperties(req, res, next) {
   try {
     const q = req.query;
-    const cacheKey = `search:${JSON.stringify(q)}`;
+    const cacheKey = `search:${req.user?.role || 'GUEST'}:${JSON.stringify(q)}`;
     const cached = await cacheGet(cacheKey);
     if (cached) return res.json(JSON.parse(cached));
 
@@ -21,7 +21,8 @@ async function searchProperties(req, res, next) {
     const params = ['UNBOOKED'];
 
     // By default, only admin-verified properties are visible to tenants/browsing users
-    if (q.all_status !== 'true') {
+    const adminRequestedAllStatuses = q.all_status === 'true' && req.user?.role === 'ADMIN';
+    if (!adminRequestedAllStatuses) {
       where.push("p.verification_status = 'VERIFIED'");
     }
 

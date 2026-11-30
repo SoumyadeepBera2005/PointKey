@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
@@ -105,6 +105,9 @@ const sanitizePropMedia = (p) => {
 export default function ManageProperties() {
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const loadInFlightRef = useRef(false);
+  const queuedRefreshRef = useRef(false);
   const [activeTab, setActiveTab] = useState('ALL'); // ALL, UNBOOKED, BOOKED, VERIFIED, PENDING
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -130,6 +133,14 @@ export default function ManageProperties() {
   };
 
   const loadProperties = async (isInitial = false, includeLocal = isInitial) => {
+    // React StrictMode and realtime events can invoke the loader together.
+    // Reuse the active request instead of allowing an older empty response to
+    // overwrite a newer populated result.
+    if (loadInFlightRef.current) {
+      if (!isInitial) queuedRefreshRef.current = true;
+      return;
+    }
+    loadInFlightRef.current = true;
     if (isInitial) setLoading(true);
     try {
       let localProps = [];
@@ -150,20 +161,30 @@ export default function ManageProperties() {
         if (localMap.size) {
           setProperties(Array.from(localMap.values()).map(sanitizePropMedia));
           setLoading(false);
+          setHasLoaded(true);
         }
       }
 
       // 1. Fetch from backend API
       let serverProps = [];
       let serverFetchSucceeded = false;
-      try {
-        const res = await api.get('/admin/properties');
-        if (Array.isArray(res.data?.properties)) {
-          serverProps = res.data.properties;
+      const attempts = isInitial ? 9 : 1;
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        try {
+          const res = await api.get('/admin/properties');
+          serverFetchSucceeded = Array.isArray(res.data?.properties);
+          serverProps = serverFetchSucceeded ? res.data.properties : [];
+          if (!serverFetchSucceeded || serverProps.length > 0 || attempt === attempts - 1) break;
+        } catch (err) {
+          serverFetchSucceeded = false;
+          console.warn('Backend admin properties fetch failed:', err);
+          // Retrying a failed request can multiply the API timeout several
+          // times. The delayed retry is only for a successful empty response.
+          break;
         }
-        serverFetchSucceeded = true;
-      } catch (err) {
-        console.warn('Backend admin properties fetch failed, merging local:', err);
+        // A freshly started backend may briefly return an empty result while
+        // its database is warming up. Retry before showing the empty state.
+        await new Promise((resolve) => setTimeout(resolve, Math.min(800 + attempt * 400, 3000)));
       }
 
       // A temporary API failure must not erase the last rendered listings.
@@ -262,7 +283,15 @@ export default function ManageProperties() {
     } catch {
       if (isInitial) setProperties([]);
     } finally {
-      if (isInitial) setLoading(false);
+      if (isInitial) {
+        setLoading(false);
+        setHasLoaded(true);
+      }
+      loadInFlightRef.current = false;
+      if (queuedRefreshRef.current) {
+        queuedRefreshRef.current = false;
+        loadProperties(false, true);
+      }
     }
   };
 
@@ -663,7 +692,7 @@ export default function ManageProperties() {
         </div>
 
         {/* Properties Grid */}
-        {loading ? (
+        {loading || !hasLoaded ? (
           <div className="py-20 text-center text-slate-400 text-xs font-bold animate-pulse">
             Loading properties inventory...
           </div>

@@ -45,6 +45,7 @@ import { preloadPaymentCheckout, preloadVisitBooking } from '../../utils/routePr
 
 function getSafeRouteProperty(property, id) {
   if (!property || String(property.id) !== String(id)) return null;
+  if (String(property.verification_status || '').toUpperCase() !== 'VERIFIED' && property.verified !== true) return null;
   // Route state improves perceived speed, but the server remains authoritative
   // for the address and owner contact privacy gate.
   return {
@@ -106,6 +107,12 @@ export default function PropertyDetails() {
     api.get(`/properties/${id}`)
       .then(({ data }) => {
         let prop = data.property;
+        if (String(prop?.verification_status || '').toUpperCase() !== 'VERIFIED') {
+          setProperty(null);
+          setToast({ type: 'info', message: 'This property will be available after admin verification.' });
+          navigate('/tenant', { replace: true });
+          return;
+        }
         if (prop) {
           // Extract owner uploaded photos so tenant sees real images
           let photos = [];
@@ -154,6 +161,13 @@ export default function PropertyDetails() {
         setBookedByOther(Boolean(data.booked_by_other));
       })
       .catch(() => {
+        // Locally cached pending listings must never bypass the public verification gate.
+        if (String(id).startsWith('prop-') || String(id).startsWith('dynamic-')) {
+          setProperty(null);
+          setToast({ type: 'info', message: 'This property will be available after admin verification.' });
+          navigate('/tenant', { replace: true });
+          return;
+        }
         // 1. Check local storage first for user-posted or admin-verified property!
         try {
           const localProps = [
@@ -165,6 +179,12 @@ export default function PropertyDetails() {
             (lp) => String(lp.id) === String(id) || String(lp.property_code) === String(id)
           );
           if (matched) {
+            if (String(matched.verification_status || '').toUpperCase() !== 'VERIFIED' && matched.verified !== true) {
+              setProperty(null);
+              setToast({ type: 'info', message: 'This property will be available after admin verification.' });
+              navigate('/tenant', { replace: true });
+              return;
+            }
             let photos = [];
             try {
               photos = typeof matched.photos === 'string' ? JSON.parse(matched.photos) : (Array.isArray(matched.photos) ? matched.photos : []);

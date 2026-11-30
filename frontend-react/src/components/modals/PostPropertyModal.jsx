@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { 
   X, 
   MapPin, 
@@ -32,7 +31,6 @@ import { compressImageToDataUrl } from '../../utils/mediaStorage';
 
 export default function PostPropertyModal({ isOpen, onClose }) {
   const { user, refreshUser, openAuthModal } = useAuth();
-  const navigate = useNavigate();
   const formContainerRef = useRef(null);
 
   // Authentication Guard: Disallow viewing/submitting Post Property without login/signup
@@ -226,6 +224,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [createdProperty, setCreatedProperty] = useState(null);
+  const [showSubmittedSummary, setShowSubmittedSummary] = useState(false);
 
   // Live Property Score (0% - 100%) — computed after all state declarations
   const propertyScore = (() => {
@@ -256,10 +255,37 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     if (!isOpen) return;
     setSubmitted(false);
     setCreatedProperty(null);
+    setShowSubmittedSummary(false);
     setCurrentStep(1);
   }, [isOpen]);
 
   if (!isOpen || !user) return null;
+
+  const summarySource = createdProperty || {};
+  const summaryExtras = summarySource.nearby_landmarks && typeof summarySource.nearby_landmarks === 'object'
+    ? summarySource.nearby_landmarks
+    : {};
+  const submittedSummaryRows = [
+    ['Property', summarySource.title || propertyTitle],
+    ['Type & configuration', [summarySource.property_type || propertyType, summarySource.sub_type || (propertyType === 'Flat' ? flatConfig : propertyType === 'Room' ? roomOccupancy : propertyType === 'PG' ? `${pgType} · ${pgOccupancy}` : `${messType} · ${messOccupancy}`)].filter(Boolean).join(' · ')],
+    ['Monthly rent', summarySource.rent_amount ? `₹${Number(summarySource.rent_amount).toLocaleString('en-IN')} / month` : monthlyRent ? `₹${Number(monthlyRent).toLocaleString('en-IN')} / month` : ''],
+    ['Security deposit', summarySource.advance_amount ? `₹${Number(summarySource.advance_amount).toLocaleString('en-IN')}` : depositOption === 'none' ? 'No deposit' : depositAmount ? `₹${Number(depositAmount).toLocaleString('en-IN')}` : ''],
+    ['Location', [summarySource.locality || locality, summarySource.city || city, summarySource.state || state, summarySource.pincode || pincode].filter(Boolean).join(', ')],
+    ['Address', summarySource.exact_address || [houseFlatNo, buildingName, streetRoad, landmark && `Near ${landmark}`].filter(Boolean).join(', ')],
+    ['Area & floor', [summarySource.size_sqft || propertyArea, 'sq ft', summarySource.floor || floorLevel].filter(Boolean).join(' · ')],
+    ['Furnishing', summarySource.furnishing_status || summarySource.furnishing || furnishing],
+    ['Gender preference', summarySource.gender_specification || genderSpec],
+    ['Property age & roof', [summarySource.property_age || summaryExtras.age || propertyAge, summarySource.roof_floor_type || summarySource.roof_type || summaryExtras.roof || roofType].filter(Boolean).join(' · ')],
+    ['Availability', summaryExtras.available_from || availableFrom],
+    ['Contract duration', `${summarySource.contract_months || minimumStayMonths} months`],
+    ['Maintenance & notice', [summarySource.maintenance_option || summaryExtras.maintenance || maintenanceOption, summaryExtras.notice_months || noticeMonths].filter(Boolean).join(' · ')],
+    ['Utilities', [`Water: ${summarySource.water_charges || waterOption}`, `Wi-Fi: ${summarySource.wifi_charges || wifiOption}`, `Electricity: ${summarySource.electricity_option || electricityOption}`].join(' · ')],
+    ['Furnishing items', (Array.isArray(summaryExtras.furnishing_items) ? summaryExtras.furnishing_items : furnishingItems).join(', ')],
+    ['Parking', [`Covered: ${summaryExtras.covered_parking ?? coveredParking}`, `Open: ${summaryExtras.open_parking ?? openParking}`].join(' · ')],
+    ['Last entry time', summaryExtras.last_entry_time || lastEntryTime],
+    ['Owner contact', [summarySource.owner_name || ownerFullName, summarySource.owner_phone || ownerPhone, summarySource.owner_email || ownerEmail].filter(Boolean).join(' · ')],
+    ['House rules', summarySource.rules_and_regulations || rulesAndRegulations],
+  ].filter(([, value]) => value && value !== 'Not Included');
 
   // ==========================================
   // GPS LOCATION FETCHER
@@ -860,6 +886,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     setCurrentStep(1);
     setSubmitted(false);
     setCreatedProperty(null);
+    setShowSubmittedSummary(false);
     onClose();
   };
 
@@ -885,7 +912,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
             SUCCESS SCREEN (ACCORDING TO SPECIFICATION)
             ============================================================== */}
         {submitted ? (
-          <div className="py-6 px-2 text-center space-y-4 my-auto">
+          <div className="py-6 px-2 text-center space-y-4 my-auto overflow-y-auto">
             <div className="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-[#1f4d3f] flex items-center justify-center text-3xl shadow-sm border border-emerald-300">
               <CheckCircle2 size={40} className="text-emerald-700" />
             </div>
@@ -923,20 +950,33 @@ export default function PostPropertyModal({ isOpen, onClose }) {
               </div>
             </div>
 
+            {showSubmittedSummary && (
+              <div className="mx-auto max-h-56 w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#e5dac4] bg-white/90 p-4 text-left shadow-inner">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h4 className="text-sm font-black text-[#17324D]">Your submitted property summary</h4>
+                  <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-black uppercase text-amber-900">Pending verification</span>
+                </div>
+                <dl className="grid grid-cols-1 gap-x-5 gap-y-2 text-xs sm:grid-cols-2">
+                  {submittedSummaryRows.map(([label, value]) => (
+                    <div key={label} className="min-w-0 border-b border-[#eee7dc] pb-2">
+                      <dt className="font-bold text-slate-500">{label}</dt>
+                      <dd className="mt-0.5 break-words font-semibold text-[#17324D]">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-3 text-[11px] font-semibold text-slate-500">Photos, video and documents stay hidden until admin verification.</p>
+              </div>
+            )}
+
             {/* Action Buttons: View Property / Done */}
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  handleResetAndClose();
-                  if (createdProperty?.id) {
-                    navigate(`/tenant/property/${createdProperty.id}`);
-                  }
-                }}
+                onClick={() => setShowSubmittedSummary((visible) => !visible)}
                 className="px-5 py-2.5 rounded-xl bg-[#0b2545] hover:bg-[#153858] text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Eye size={14} />
-                <span>View Property</span>
+                <span>{showSubmittedSummary ? 'Hide Summary' : 'View Property'}</span>
               </button>
 
               <button

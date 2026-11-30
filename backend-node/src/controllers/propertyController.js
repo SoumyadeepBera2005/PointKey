@@ -37,6 +37,9 @@ async function getProperty(req, res, next) {
   try {
     const [[raw]] = await db.query(`${PROPERTY_SELECT} WHERE p.id = ?`, [req.params.id]);
     if (!raw) return res.status(404).json({ message: 'Property not found' });
+    if (String(raw.verification_status || '').toUpperCase() !== 'VERIFIED') {
+      return res.status(404).json({ message: 'Property not found' });
+    }
     const property = maskProperty({ ...raw }, req.isPropertyUnlocked, req.user);
     property.room_materials = parseJson(raw.room_materials);
     property.nearby_landmarks = parseJson(raw.nearby_landmarks);

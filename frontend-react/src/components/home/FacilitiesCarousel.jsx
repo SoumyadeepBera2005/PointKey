@@ -3,11 +3,25 @@ import { useAuth } from '../../context/AuthContext';
 import { SERVICE_CATEGORIES, HOME_SERVICES_DATA } from '../../data/homeServicesData';
 
 const SRV_PHOTOS = {
-  essentials: 'https://images.pexels.com/photos/6682773/pexels-photo-6682773.jpeg?auto=compress&cs=tinysrgb&w=1200',
-  homecare: 'https://images.pexels.com/photos/6195198/pexels-photo-6195198.jpeg?auto=compress&cs=tinysrgb&w=1200',
-  lifestyle: 'https://images.pexels.com/photos/3764496/pexels-photo-3764496.jpeg?auto=compress&cs=tinysrgb&w=1200',
-  shifting: 'https://images.pexels.com/photos/8293696/pexels-photo-8293696.jpeg?auto=compress&cs=tinysrgb&w=1200',
+  essentials: '/images/facilities/delivery-essentials.jpg',
+  homecare: '/images/facilities/home-services.jpg',
+  lifestyle: '/images/facilities/lifestyle.jpg',
+  shifting: '/images/facilities/moving-relocation.jpg',
   emergency: 'https://images.pexels.com/photos/8942494/pexels-photo-8942494.jpeg?auto=compress&cs=tinysrgb&w=1200',
+};
+
+const CARD_TITLES = {
+  essentials: 'Delivery Essentials',
+  homecare: 'Your House, Our Services',
+  lifestyle: 'Lifestyle',
+  shifting: 'Moving & Relocation',
+};
+
+const CARD_SERVICE_LABELS = {
+  essentials: ['Water Jar', 'Food Home Delivery', 'PG Meals Home Delivery', 'Newspaper Home Delivery', 'Laundry & Ironing'],
+  homecare: ['Cleaning Services', 'Repair & Maintenance', 'Domestic Help', 'Installation & Setup', 'Home Improvement', 'Safety & Security'],
+  lifestyle: ['Flatmate Search', 'Fitness & Wellness'],
+  shifting: ['Packers & Movers', 'Local Shifting', 'Loading & Unloading', 'Mini Truck Booking'],
 };
 
 export default function FacilitiesCarousel({ onAddToCart }) {
@@ -54,16 +68,21 @@ export default function FacilitiesCarousel({ onAddToCart }) {
   const activeCategory = categories.find((category) => category.key === selectedCategory);
 
   return (
-    <section id="services" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-      <div className="mb-7 text-center">
-        <span className="inline-flex items-center gap-2 rounded-full bg-[#fff0df] px-3.5 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-[#db681d]">
-          <i className="fa-solid fa-house-chimney"></i> Your home &amp; daily life, sorted
+    <section id="services" className="relative left-1/2 w-screen max-w-none -translate-x-1/2 overflow-hidden bg-[#fbf4ee] py-12 sm:py-16">
+      <span aria-hidden="true" className="pointer-events-none absolute -left-24 top-[42%] h-56 w-56 rounded-full bg-[#ead9b9]/55 blur-3xl"></span>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-24 top-[42%] h-56 w-56 rounded-full bg-[#ead9b9]/55 blur-3xl"></span>
+      <div className="relative mb-7 px-4 text-center sm:px-6 lg:px-8">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#f0d7c4] bg-white px-4 py-2 text-xs font-black text-[#db681d] shadow-sm">
+          Your home &amp; daily life, sorted
         </span>
-        <h2 className="mt-2 text-3xl font-black tracking-tight text-[#0B2545] sm:text-4xl">
-          PointKey <span className="text-[#e9782b]">Facilities</span>
+        <h2 className="mt-3 text-4xl font-black tracking-tight text-[#0B2545] sm:text-6xl">
+          PointKey <span className="rounded-xl bg-[#f7b17d] px-2 text-[#0B2545]">Facilities</span>
         </h2>
-        <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+        <p className="mx-auto mt-3 max-w-4xl text-sm font-extrabold leading-relaxed text-[#0B2545] sm:text-lg">
           Everything for your home and daily life, from verified local providers.
+        </p>
+        <p className="mx-auto mt-2 max-w-5xl text-sm leading-relaxed text-slate-600">
+          From daily water, milk, tiffin and laundry to cleaning, repairs, flatmate search and moving help, book every facility you need in one place. Trained, verified providers come to your door, and for emergencies free hotlines are always one call away.
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -79,7 +98,7 @@ export default function FacilitiesCarousel({ onAddToCart }) {
         </div>
       </div>
 
-      <div className="overflow-hidden pb-3">
+      <div className="w-full overflow-hidden pb-3">
         <div ref={trackRef} className="flex w-max will-change-transform">
           {[0, 1].map((copy) => (
             <div key={copy} className="flex shrink-0 gap-4 pr-4">
@@ -92,31 +111,32 @@ export default function FacilitiesCarousel({ onAddToCart }) {
                     onMouseLeave={() => animationRef.current?.play()}
                     onTouchStart={() => animationRef.current?.pause()}
                     onTouchEnd={() => animationRef.current?.play()}
-                    className="flex w-[84vw] shrink-0 flex-col overflow-hidden rounded-[1.35rem] border border-[#e6ddce] bg-[#fffdf8] shadow-[0_8px_22px_rgba(44,34,18,0.09)] transition-shadow duration-300 hover:shadow-[0_14px_30px_rgba(44,34,18,0.14)] sm:w-[calc((100vw-3rem)/2)] lg:w-[calc((min(100vw,88rem)-6rem)/4)]"
+                    className="group flex w-[84vw] shrink-0 flex-col overflow-hidden rounded-[1.35rem] border border-[#e6ddce] bg-[#fffdfa] shadow-[0_8px_22px_rgba(44,34,18,0.09)] transition duration-300 hover:-translate-y-2 hover:scale-[1.015] hover:shadow-[0_18px_35px_rgba(44,34,18,0.2)] sm:w-[calc((100vw-1rem)/2)] lg:w-[calc((100vw-3rem)/4)]"
                   >
-              <div className="relative h-36 shrink-0 overflow-hidden bg-slate-100">
-                <img src={SRV_PHOTOS[category.key]} alt="" className="h-full w-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0b2545]/55 via-transparent to-transparent"></div>
-                <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-black uppercase tracking-wide text-[#26364d] shadow-sm">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg text-white" style={{ backgroundColor: category.accent }}>
-                    <i className={`fa-solid ${category.icon}`}></i>
-                  </span>
-                  {category.short}
+              <div className="relative h-48 shrink-0 overflow-hidden bg-slate-100 sm:h-56">
+                <img src={SRV_PHOTOS[category.key]} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" referrerPolicy="no-referrer" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b2545]/35 via-transparent to-transparent"></div>
+                <span className="absolute bottom-0 left-5 z-10 flex h-14 w-14 translate-y-1/2 items-center justify-center rounded-2xl border border-[#e8d7bc] bg-white text-xl shadow-[0_5px_14px_rgba(40,30,15,.16)] transition-transform duration-300 group-hover:scale-110" style={{ color: category.accent }}>
+                  <i className={`fa-solid ${category.icon}`}></i>
                 </span>
               </div>
 
-              <div className="flex flex-1 flex-col p-3.5">
-                <p className="mb-2.5 text-[11px] font-black uppercase tracking-[0.1em]" style={{ color: category.accent }}>{category.name}</p>
-                <div className="mb-3.5 flex flex-col gap-1.5">
-                  {services.slice(0, 5).map((service) => (
-                    <div key={service.id} className="flex min-w-0 items-center gap-2.5 rounded-lg bg-white/80 px-2.5 py-2 text-xs font-semibold text-[#526176]">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px]" style={{ backgroundColor: `${category.accent}16`, color: category.accent }}>
-                        <i className={`fa-solid ${service.icon}`}></i>
+              <div className="relative flex flex-1 flex-col px-5 pb-5 pt-10 sm:px-6">
+                <p className="mb-1 text-sm font-black uppercase tracking-[0.06em]" style={{ color: category.accent }}>{CARD_TITLES[category.key] || category.short}</p>
+                <span className="mb-3 h-0.5 w-10 rounded-full" style={{ backgroundColor: category.accent }}></span>
+                <div className="mb-4 flex flex-col gap-2">
+                  {(CARD_SERVICE_LABELS[category.key] || services.slice(0, 5).map((service) => service.title)).map((label, index) => {
+                    const service = services[index % Math.max(services.length, 1)];
+                    return (
+                    <div key={`${category.key}-${label}`} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[#e8dfd2] bg-white/85 px-2.5 py-2 text-sm font-semibold text-[#39465b] transition-colors group-hover:border-[#dfc9aa]">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs" style={{ backgroundColor: `${category.accent}16`, color: category.accent }}>
+                        <i className={`fa-solid ${service?.icon || category.icon}`}></i>
                       </span>
-                      <span className="truncate">{service.title}</span>
-                      {service.callLabel && <span className="ml-auto shrink-0 text-[10px] font-black" style={{ color: category.accent }}>{service.callLabel}</span>}
+                      <span className="truncate">{label}</span>
+                      <i className="fa-solid fa-chevron-right ml-auto text-[10px] opacity-60" style={{ color: category.accent }}></i>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <button
                   type="button"

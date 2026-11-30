@@ -119,38 +119,6 @@ export default function TenantHome() {
   const [isSearchSticky, setIsSearchSticky] = useState(false);
   const heroSearchRef = useRef(null);
 
-  // Typewriter placeholder animation matching prototype video
-  const SEARCH_WORDS = useMemo(() => ['Flats', 'Rooms', 'PGs', 'Locker', 'Facilities'], []);
-  const [typewriterPlaceholder, setTypewriterPlaceholder] = useState('Flats');
-
-  useEffect(() => {
-    let wordIdx = 0;
-    let charIdx = 0;
-    let isDeleting = false;
-    let timerId = null;
-
-    const typeNext = () => {
-      const currentWord = SEARCH_WORDS[wordIdx];
-      charIdx += isDeleting ? -1 : 1;
-      setTypewriterPlaceholder(currentWord.slice(0, Math.max(0, charIdx)));
-
-      let delay = isDeleting ? 75 : 125;
-      if (!isDeleting && charIdx >= currentWord.length) {
-        delay = 1100;
-        isDeleting = true;
-      } else if (isDeleting && charIdx <= 0) {
-        isDeleting = false;
-        wordIdx = (wordIdx + 1) % SEARCH_WORDS.length;
-        delay = 350;
-      }
-
-      timerId = setTimeout(typeNext, delay);
-    };
-
-    timerId = setTimeout(typeNext, 450);
-    return () => clearTimeout(timerId);
-  }, [SEARCH_WORDS]);
-
   // Hero Reel Motion state
   const [currentSlide, setCurrentSlide] = useState(0);
   const [reelPlaying, setReelPlaying] = useState(true);
@@ -1027,16 +995,23 @@ export default function TenantHome() {
 
         .pk-sticky-card {
           pointer-events: auto;
-          width: min(840px, calc(100vw - 32px));
+          width: min(896px, calc(100vw - 32px));
           margin: 0 auto;
           background: #ffffff;
-          border-radius: 20px;
-          padding: 8px 10px;
+          border-radius: 999px;
+          padding: 6px 8px;
           display: flex;
           align-items: center;
-          gap: 10px;
+          gap: 0;
           box-shadow: 0 14px 40px rgba(15, 23, 42, 0.18), 0 2px 10px rgba(0, 0, 0, 0.08);
           border: 1px solid rgba(255, 255, 255, 0.9);
+        }
+
+        @media (max-width: 640px) {
+          .pk-sticky-card {
+            border-radius: 24px;
+            padding: 8px;
+          }
         }
 
         .pk-search-input-wrap {
@@ -2142,36 +2117,60 @@ export default function TenantHome() {
         aria-hidden={!isSearchSticky}
       >
         <div className="pk-sticky-card">
-          <div className="pk-search-input-wrap">
-            <span className="pk-search-icon">🔍</span>
-            <input
-              type="text"
-              className="pk-search-input"
-              placeholder={searchQuery ? '' : typewriterPlaceholder}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && scrollToListings()}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="pk-clear-btn"
-                onClick={() => setSearchQuery('')}
-                title="Clear Search"
-              >
-                ✕
-              </button>
-            )}
-          </div>
+          <div className="grid w-full grid-cols-2 items-center sm:flex">
+            <div className="flex min-w-0 items-center gap-2 px-3 py-2 sm:flex-1 sm:border-r sm:border-slate-200 sm:px-4">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E11D48" strokeWidth="2.4" className="shrink-0">
+                <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>
+              <select value={selectedCity} onChange={(e) => setSelectedCity(e.target.value)} className="w-full min-w-0 truncate bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Select Location">
+                <option value="All Cities">Select Location</option>
+                <option value="Kolkata">Kolkata</option>
+                <option value="Rajpur Sonarpur">Rajpur Sonarpur</option>
+                <option value="Jadavpur">Jadavpur</option>
+                <option value="Garia">Garia</option>
+                <option value="Salt Lake">Salt Lake</option>
+                <option value="New Town">New Town</option>
+              </select>
+            </div>
 
-          <button
-            type="button"
-            className="pk-search-btn"
-            onClick={scrollToListings}
-          >
-            <i className="fa-solid fa-magnifying-glass text-xs mr-1"></i>
-            <span>Search</span>
-          </button>
+            <div className="flex min-w-0 items-center gap-2 border-l border-slate-200 px-3 py-2 sm:min-w-[150px] sm:border-l-0 sm:border-r sm:px-4">
+              <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Property Type">
+                <option value="All">All Types</option>
+                <option value="Rooms">Rooms</option>
+                <option value="Flats">Flats</option>
+                <option value="PG">PGs</option>
+                <option value="Mess">Messes</option>
+              </select>
+            </div>
+
+            <div className="flex min-w-0 items-center gap-1.5 border-t border-slate-200 px-3 py-2 sm:min-w-[155px] sm:border-t-0 sm:border-r sm:px-4">
+              <span className="shrink-0 text-xs font-black text-slate-500">&#8377;</span>
+              <select value={budgetFilter} onChange={(e) => setBudgetFilter(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Budget">
+                <option value="ALL">Budget</option>
+                <option value="under_5k">Under &#8377;5,000</option>
+                <option value="5k_10k">&#8377;5,000 &ndash; &#8377;10,000</option>
+                <option value="10k_20k">&#8377;10,000 &ndash; &#8377;20,000</option>
+                <option value="20k_plus">&#8377;20,000+</option>
+              </select>
+            </div>
+
+            <div className="flex min-w-0 items-center gap-1.5 border-l border-t border-slate-200 px-3 py-2 sm:min-w-[165px] sm:border-l-0 sm:border-t-0 sm:px-4">
+              <span className="shrink-0 text-xs text-[#0b2545]">&#9733;</span>
+              <select value={facilityFilter} onChange={(e) => setFacilityFilter(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Facilities">
+                <option value="ALL">Facilities</option>
+                <option value="furnished">Furnished</option>
+                <option value="attached_bath">Attached Bath</option>
+                <option value="food">Food Included</option>
+                <option value="wifi">Wi-Fi</option>
+                <option value="ac">AC</option>
+              </select>
+            </div>
+
+            <button type="button" onClick={scrollToListings} className="col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-[#FF9A1F] text-white shadow-md transition hover:bg-[#ea8408] sm:mt-0 sm:ml-2 sm:w-auto sm:px-6" aria-label="Search Properties">
+              <i className="fa-solid fa-magnifying-glass text-sm"></i>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -2250,10 +2249,10 @@ export default function TenantHome() {
                   aria-label="Budget"
                 >
                   <option value="ALL">Budget</option>
-                  <option value="under_5k">Under ₹5,000</option>
-                  <option value="5k_10k">₹5,000 – ₹10,000</option>
-                  <option value="10k_20k">₹10,000 – ₹20,000</option>
-                  <option value="20k_plus">₹20,000+</option>
+                <option value="under_5k">Under &#8377;5,000</option>
+                <option value="5k_10k">&#8377;5,000 &ndash; &#8377;10,000</option>
+                <option value="10k_20k">&#8377;10,000 &ndash; &#8377;20,000</option>
+                <option value="20k_plus">&#8377;20,000+</option>
                 </select>
               </div>
 

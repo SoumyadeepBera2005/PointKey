@@ -261,23 +261,23 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
-  // 2. Handle Confirm Visit
+  // 2. Handle Confirm Visit (Optimistic 0ms UI update, background API sync)
   const handleConfirmVisit = async (visitItem) => {
     setActionBusyId(visitItem.id);
     try {
-      try {
-        await api.patch(`/visits/${visitItem.id}/status`, { status: 'CONFIRMED' });
-      } catch (err) {
-        console.warn('Backend API update skipped, updating local state:', err);
-      }
-
+      const confirmedAt = new Date().toISOString();
       const updated = requests.map((r) =>
-        r.id === visitItem.id ? { ...r, status: 'CONFIRMED', confirmed_at: new Date().toISOString() } : r
+        r.id === visitItem.id ? { ...r, status: 'CONFIRMED', confirmed_at: confirmedAt } : r
       );
       persistentRequestsRef.current = persistentRequestsRef.current.map((r) =>
-        r.id === visitItem.id ? { ...r, status: 'CONFIRMED', confirmed_at: new Date().toISOString() } : r
+        r.id === visitItem.id ? { ...r, status: 'CONFIRMED', confirmed_at: confirmedAt } : r
       );
       setRequests(updated);
+
+      // Fire backend sync in background so button responds instantaneously
+      api.patch(`/visits/${visitItem.id}/status`, { status: 'CONFIRMED' }).catch((err) => {
+        console.warn('Backend API update skipped, updating local state:', err);
+      });
 
       try {
         const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');

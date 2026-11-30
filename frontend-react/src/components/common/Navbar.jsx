@@ -273,10 +273,10 @@ export default function Navbar({
   useEffect(() => {
     loadNotifications();
 
-    // High-frequency live polling timer (every 3.5s) to guarantee zero-refresh live notification updates
+    // Background fallback poll (every 12s, skipped when tab is hidden)
     const pollInterval = setInterval(() => {
-      loadNotifications();
-    }, 3500);
+      if (!document.hidden) loadNotifications();
+    }, 12000);
 
     const handleSync = () => loadNotifications();
     const handleNewNotif = (e) => {

@@ -179,7 +179,7 @@ export default function PaymentCheckout() {
     window.dispatchEvent(new CustomEvent('prent_property_unlocked', { detail: { id } }));
 
     setToast({ type: 'success', message: 'Payment successful — property booked & unlocked!' });
-    setTimeout(() => navigate(`/tenant/property/${id}`), 1000);
+    setTimeout(() => navigate(`/tenant/property/${id}`), 300);
   };
 
   const pay = async () => {

@@ -422,10 +422,10 @@ export default function TenantHome() {
   useEffect(() => {
     loadLiveFeedProperties();
 
-    // 4s live polling timer for instant zero-refresh property feed updates across devices
+    // 15s background fallback poll (instant updates handled by realtime listeners & events)
     const interval = setInterval(() => {
-      loadLiveFeedProperties();
-    }, 4000);
+      if (!document.hidden) loadLiveFeedProperties();
+    }, 15000);
 
     const handlePropertyDeleted = (e) => {
       const deletedId = e.detail?.id ? String(e.detail.id) : null;

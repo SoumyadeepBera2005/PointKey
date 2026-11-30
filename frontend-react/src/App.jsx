@@ -1,26 +1,21 @@
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 
 import TenantHome from './pages/tenant/TenantHome';
-import SearchResults from './pages/tenant/SearchResults';
-import PropertyDetails from './pages/tenant/PropertyDetails';
-import PaymentCheckout from './pages/tenant/PaymentCheckout';
-import VisitBooking from './pages/tenant/VisitBooking';
-import TenantProfile from './pages/tenant/TenantProfile';
-import TenantChats from './pages/tenant/TenantChats';
 
-import OwnerHome from './pages/owner/OwnerHome';
-import AddPropertyWizard from './pages/owner/AddPropertyWizard';
-import MyListings from './pages/owner/MyListings';
-import VisitRequests from './pages/owner/VisitRequests';
-import OwnerProfile from './pages/owner/OwnerProfile';
+const SearchResults = lazy(() => import('./pages/tenant/SearchResults'));
+const PropertyDetails = lazy(() => import('./pages/tenant/PropertyDetails'));
+const PaymentCheckout = lazy(() => import('./pages/tenant/PaymentCheckout'));
+const VisitBooking = lazy(() => import('./pages/tenant/VisitBooking'));
+const TenantProfile = lazy(() => import('./pages/tenant/TenantProfile'));
+const TenantChats = lazy(() => import('./pages/tenant/TenantChats'));
 
-import AdminDashboard from './pages/admin/AdminDashboard';
-import ManageTenants from './pages/admin/ManageTenants';
-import ManageOwners from './pages/admin/ManageOwners';
-import ManageProperties from './pages/admin/ManageProperties';
-import AdminProfile from './pages/admin/AdminProfile';
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const ManageTenants = lazy(() => import('./pages/admin/ManageTenants'));
+const ManageOwners = lazy(() => import('./pages/admin/ManageOwners'));
+const ManageProperties = lazy(() => import('./pages/admin/ManageProperties'));
+const AdminProfile = lazy(() => import('./pages/admin/AdminProfile'));
 
 function RequireRole({ roles }) {
   const { user, openAuthModal } = useAuth();
@@ -78,7 +73,8 @@ function AdminLoginRedirect() {
 
 export default function App() {
   return (
-    <Routes>
+    <Suspense fallback={<div className="min-h-screen bg-[#f6f1e7] flex items-center justify-center text-xs font-bold text-[#0b2545]">Loading...</div>}>
+      <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/tenant" element={<TenantHome />} />
       <Route path="/tenant/search" element={<SearchResults />} />
@@ -120,5 +116,6 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }

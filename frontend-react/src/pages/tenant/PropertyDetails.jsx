@@ -43,9 +43,14 @@ import { resolveMediaUrl } from '../../utils/mediaStorage';
 import { formatDate } from '../../utils/dateTimestampHelper';
 import { preloadPaymentCheckout, preloadVisitBooking } from '../../utils/routePreloaders';
 
+function isVerifiedProperty(property) {
+  const status = String(property?.verification_status || '').toUpperCase();
+  return status ? status === 'VERIFIED' : property?.verified === true;
+}
+
 function getSafeRouteProperty(property, id) {
   if (!property || String(property.id) !== String(id)) return null;
-  if (String(property.verification_status || '').toUpperCase() !== 'VERIFIED' && property.verified !== true) return null;
+  if (!isVerifiedProperty(property)) return null;
   // Route state improves perceived speed, but the server remains authoritative
   // for the address and owner contact privacy gate.
   return {
@@ -162,12 +167,6 @@ export default function PropertyDetails() {
       })
       .catch(() => {
         // Locally cached pending listings must never bypass the public verification gate.
-        if (String(id).startsWith('prop-') || String(id).startsWith('dynamic-')) {
-          setProperty(null);
-          setToast({ type: 'info', message: 'This property will be available after admin verification.' });
-          navigate('/tenant', { replace: true });
-          return;
-        }
         // 1. Check local storage first for user-posted or admin-verified property!
         try {
           const localProps = [
@@ -179,7 +178,7 @@ export default function PropertyDetails() {
             (lp) => String(lp.id) === String(id) || String(lp.property_code) === String(id)
           );
           if (matched) {
-            if (String(matched.verification_status || '').toUpperCase() !== 'VERIFIED' && matched.verified !== true) {
+            if (!isVerifiedProperty(matched)) {
               setProperty(null);
               setToast({ type: 'info', message: 'This property will be available after admin verification.' });
               navigate('/tenant', { replace: true });
@@ -212,6 +211,13 @@ export default function PropertyDetails() {
             return;
           }
         } catch { }
+
+        if (String(id).startsWith('prop-') || String(id).startsWith('dynamic-')) {
+          setProperty(null);
+          setToast({ type: 'info', message: 'This property will be available after admin verification.' });
+          navigate('/tenant', { replace: true });
+          return;
+        }
 
         // Fallback for sample properties so clicking cards from demo works
         const sample = SAMPLE_PROPERTIES.find((s) => String(s.id) === String(id));

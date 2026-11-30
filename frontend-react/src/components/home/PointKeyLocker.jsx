@@ -1,8 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 
 export default function PointKeyLocker({ onOpenAuth }) {
   const { user } = useAuth();
+  const sectionRef = useRef(null);
+  const [hasEnteredViewport, setHasEnteredViewport] = useState(false);
   const isTenant = user?.role !== 'Owner' && user?.role !== 'Builder';
   const roleLabel = user ? (user.role || 'Tenant') : 'Tenant';
 
@@ -29,6 +31,26 @@ export default function PointKeyLocker({ onOpenAuth }) {
   const [newAmount, setNewAmount] = useState('');
   const [newKind, setNewKind] = useState('bills');
   const [showAddForm, setShowAddForm] = useState(false);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return undefined;
+
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+      setHasEnteredViewport(true);
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setHasEnteredViewport(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.08, rootMargin: '0px 0px -8% 0px' });
+
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
 
   const lockerCards = [
     {
@@ -128,10 +150,10 @@ export default function PointKeyLocker({ onOpenAuth }) {
   const monthName = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
   return (
-    <section id="locker" className="relative overflow-hidden bg-gradient-to-br from-[#f8f5ed] via-white to-[#edf5f0] border-y border-[#E7DDC8] py-12 sm:py-16">
+    <section id="locker" ref={sectionRef} className="relative overflow-hidden bg-gradient-to-br from-[#f8f5ed] via-white to-[#edf5f0] border-y border-[#E7DDC8] py-12 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* HEADER */}
-        <div className="text-center max-w-4xl mx-auto mb-10">
+        <div className={`mx-auto mb-10 max-w-4xl text-center transition-all duration-700 ease-out ${hasEnteredViewport ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'}`}>
           <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 text-emerald-800 px-3.5 py-1 text-xs font-black uppercase tracking-wider">
             <i className="fa-solid fa-lock"></i> POINTKEY LOCKER
           </span>
@@ -145,11 +167,12 @@ export default function PointKeyLocker({ onOpenAuth }) {
 
         {/* 3 FEATURE CARDS */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-          {lockerCards.map((card) => (
+          {lockerCards.map((card, index) => (
             <div
               key={card.title}
               onClick={() => setActiveTab(card.tabKey)}
-              className="group bg-white rounded-3xl overflow-hidden border border-[#E7DDC8] shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer"
+              style={{ transitionDelay: hasEnteredViewport ? `${index * 180}ms` : '0ms' }}
+              className={`group flex cursor-pointer flex-col justify-between overflow-hidden rounded-3xl border border-[#E7DDC8] bg-white transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-xl ${hasEnteredViewport ? 'translate-y-0 scale-100 opacity-100 blur-0 shadow-sm' : 'translate-y-12 scale-[0.92] opacity-0 blur-[3px] shadow-none'}`}
             >
               <div className="relative h-44 overflow-hidden">
                 <img

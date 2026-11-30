@@ -515,7 +515,13 @@ export default function Navbar({
         }
 
         .pk-brand-name span {
-          color: #FF9A1F;
+          background: #ffffff;
+          color: #0B2545;
+          padding: 1px 7px;
+          border-radius: 7px;
+          margin-left: 3px;
+          text-shadow: none;
+          display: inline-block;
         }
 
         /* ICON BUTTONS */
@@ -921,54 +927,49 @@ export default function Navbar({
                 className="pk-nav-icon-btn"
                 title={`Location: ${selectedLocationName}`}
                 aria-label="Choose location"
+                style={{ background: '#ffffff', borderColor: 'rgba(255,255,255,0.6)' }}
               >
-                <span style={{ color: '#FF9A1F', fontSize: '16px' }}>📍</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E11D48" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
+                  <circle cx="12" cy="10" r="2.5" />
+                </svg>
               </button>
 
               {locationOpen && (
-                <div className="pk-nav-popover pk-location-popover">
-                  <div style={{ padding: '14px 16px', borderBottom: '1px solid #e8e0d3' }}>
-                    <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 900, color: '#0b2545' }}>
-                      Choose your location
-                    </p>
-                    <p style={{ margin: '3px 0 0', fontSize: '11.5px', color: '#64748b' }}>
-                      Find rental homes around your preferred area.
-                    </p>
-                  </div>
-                  <div style={{ padding: '14px 16px', display: 'grid', gap: '12px' }}>
+                <div className="pk-nav-popover pk-location-popover" style={{ width: 'min(92vw, 540px)' }}>
+                  <div style={{ padding: '14px 16px', borderBottom: '1px solid #e8e0d3', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <div>
+                      <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 900, color: '#0b2545' }}>
+                        📍 INDIA · Choose City or Locality
+                      </p>
+                      <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: '#64748b' }}>
+                        Find rental homes around your preferred city or area.
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={handleUseCurrentLocation}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '10px',
-                        padding: '10px 14px',
-                        borderRadius: '12px',
+                        gap: '6px',
+                        padding: '7px 11px',
+                        borderRadius: '10px',
                         background: '#0b2545',
                         color: '#ffffff',
                         border: 'none',
-                        fontSize: '12.5px',
+                        fontSize: '11.5px',
                         fontWeight: 700,
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       <span style={{ color: '#FF9A1F' }}>🎯</span>
-                      <span>{isLocating ? 'Detecting GPS...' : 'Use my current location'}</span>
+                      <span>{isLocating ? 'Detecting...' : 'Use GPS'}</span>
                     </button>
-
-                    <div>
-                      <span
-                        style={{
-                          display: 'block',
-                          fontSize: '11px',
-                          fontWeight: 800,
-                          color: '#475569',
-                          marginBottom: '6px',
-                        }}
-                      >
-                        Enter location manually
-                      </span>
+                  </div>
+                  <div style={{ padding: '14px 16px', display: 'grid', gap: '12px' }}>
+                    <div style={{ display: 'flex', gap: '8px' }}>
                       <input
                         type="search"
                         value={locationQuery}
@@ -983,71 +984,105 @@ export default function Navbar({
                         }}
                         placeholder="Search area, city or locality"
                         style={{
-                          width: '100%',
-                          padding: '10px 12px',
-                          borderRadius: '12px',
+                          flex: 1,
+                          padding: '9px 12px',
+                          borderRadius: '10px',
                           border: '1px solid #d8cba9',
                           background: '#ffffff',
-                          fontSize: '13px',
+                          fontSize: '12.5px',
                           color: '#0b2545',
                           outline: 'none',
-                          boxSizing: 'border-box',
                         }}
                       />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (locationQuery.trim()) handleSelectLocation(locationQuery.trim());
+                        }}
+                        style={{
+                          padding: '9px 14px',
+                          borderRadius: '10px',
+                          background: '#FF9A1F',
+                          color: '#ffffff',
+                          border: 'none',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Apply
+                      </button>
                     </div>
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {[
-                        'Rajpur Sonarpur',
-                        'Jadavpur',
-                        'Garia',
-                        'Salt Lake',
-                        'New Town',
-                        'Kolkata',
-                        'Tollygunge',
-                        'Ballygunge',
-                        'Behala',
-                      ].map((loc) => (
-                        <button
-                          key={loc}
-                          type="button"
-                          onClick={() => handleSelectLocation(loc)}
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            padding: '4px 8px',
-                            borderRadius: '8px',
-                            background: '#f6efdf',
-                            color: '#0b2545',
-                            border: '1px solid #ebe1c9',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {loc}
-                        </button>
-                      ))}
+                    <div>
+                      <p style={{ margin: '0 0 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Nearby &amp; Popular Areas (Kolkata)
+                      </p>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {[
+                          'Rajpur Sonarpur',
+                          'Jadavpur',
+                          'Garia',
+                          'Salt Lake',
+                          'New Town',
+                          'Kolkata',
+                          'Tollygunge',
+                          'Ballygunge',
+                          'Behala',
+                        ].map((loc) => (
+                          <button
+                            key={loc}
+                            type="button"
+                            onClick={() => handleSelectLocation(loc)}
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              padding: '4px 9px',
+                              borderRadius: '8px',
+                              background: selectedLocationName === loc ? '#0b2545' : '#f6efdf',
+                              color: selectedLocationName === loc ? '#ffffff' : '#0b2545',
+                              border: '1px solid #ebe1c9',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {loc}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (locationQuery.trim()) {
-                          handleSelectLocation(locationQuery.trim());
-                        }
-                      }}
-                      style={{
-                        padding: '10px',
-                        borderRadius: '12px',
-                        background: '#FF9A1F',
-                        color: '#ffffff',
-                        border: 'none',
-                        fontSize: '13px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Apply location
-                    </button>
+                    <div>
+                      <p style={{ margin: '0 0 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Popular Cities
+                      </p>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '4px' }}>
+                        {[
+                          'Ahmedabad', 'Bangalore', 'Chennai', 'Gurgaon',
+                          'Hyderabad', 'Indore', 'Jaipur', 'Lucknow',
+                          'Mumbai', 'Navi Mumbai', 'New Delhi', 'Noida',
+                          'Pune', 'Thane', 'Bhubaneswar', 'Guwahati',
+                        ].map((cityItem) => (
+                          <button
+                            key={cityItem}
+                            type="button"
+                            onClick={() => handleSelectLocation(cityItem)}
+                            style={{
+                              textAlign: 'left',
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              padding: '4px 6px',
+                              borderRadius: '6px',
+                              background: 'transparent',
+                              color: '#334155',
+                              border: 'none',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {cityItem}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
                     <button
                       type="button"
@@ -1086,80 +1121,110 @@ export default function Navbar({
                 <span>For Tenants</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '560px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '28px' }}>
+              <div className="nav-mega" style={{ width: '820px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.25fr 1.05fr', gap: '22px' }}>
                   <div>
                     <p className="nav-mega-title">Find a Home</p>
                     <ul className="nav-mega-list">
                       <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => {
-                            onSwitchPillar?.('SearchKart');
-                            navigate('/tenant/search?type=flat');
-                          }}
-                        >
+                        <button type="button" className="nav-mega-btn" onClick={() => { onSwitchPillar?.('SearchKart'); navigate('/tenant/search?category=FLAT'); }}>
                           Flats for Rent
                         </button>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => {
-                            onSwitchPillar?.('SearchKart');
-                            navigate('/tenant/search?type=pg');
-                          }}
-                        >
-                          PG &amp; Rooms
+                        <button type="button" className="nav-mega-btn" onClick={() => { onSwitchPillar?.('SearchKart'); navigate('/tenant/search?category=ROOM'); }}>
+                          Rooms for Rent
                         </button>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => {
-                            onSwitchPillar?.('SearchKart');
-                            navigate('/tenant/search?type=room');
-                          }}
-                        >
-                          Bachelor-Friendly Homes
+                        <button type="button" className="nav-mega-btn" onClick={() => { onSwitchPillar?.('SearchKart'); navigate('/tenant/search?category=PG'); }}>
+                          PG for Rent
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => { onSwitchPillar?.('SearchKart'); navigate('/tenant/search?category=MESS'); }}>
+                          Mess for Rent
                         </button>
                       </li>
                     </ul>
-                  </div>
-                  <div>
-                    <p className="nav-mega-title">Popular Areas</p>
+                    <p className="nav-mega-title" style={{ marginTop: '14px' }}>Popular Areas</p>
                     <ul className="nav-mega-list">
                       {['Rajpur Sonarpur', 'Jadavpur', 'Garia', 'Salt Lake', 'New Town'].map((loc) => (
                         <li key={loc}>
-                          <button
-                            type="button"
-                            className="nav-mega-btn"
-                            onClick={() => {
-                              handleSelectLocation(loc);
-                              onSwitchPillar?.('SearchKart');
-                            }}
-                          >
+                          <button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation(loc); onSwitchPillar?.('SearchKart'); }}>
                             {loc}
                           </button>
                         </li>
                       ))}
                     </ul>
                   </div>
+                  <div>
+                    <p className="nav-mega-title">In Your Location &amp; Criteria</p>
+                    <ul className="nav-mega-list">
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search')}>
+                          Find properties near preferred location
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?max_rent=10000')}>
+                          Filter homes based on your budget
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search')}>
+                          Furnished, Semi or Unfurnished homes
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?gender=FAMILY')}>
+                          Family, Bachelor or Student-friendly
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search')}>
+                          Filter properties by facilities
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search')}>
+                          Nearby schools, hospitals &amp; markets
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                  <div style={{ background: '#f4f8ff', border: '1px solid #dbeafe', borderRadius: '14px', padding: '14px' }}>
+                    <p className="nav-mega-title" style={{ color: '#0b2545', marginBottom: '10px' }}>Tenant Services</p>
+                    <ul className="nav-mega-list">
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => { window.dispatchEvent(new CustomEvent('pk_open_chatbot')); }}>
+                          🤖 Guidance using NestAI Chatbot
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>
+                          🛠️ After-rent Facilities Section
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={handleProtectedLocker}>
+                          🔐 Bills &amp; Finances in Locker Section
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* 2. For Owners/Builders */}
+            {/* 2. For Owners (Separate Profile & Menu) */}
             <div className="nav-group">
               <button
                 type="button"
                 className="nav-trigger"
                 onClick={() => {
                   if (!user) {
-                    openAuthModal?.('input', 'owner', 'Please log in or sign up to post a property or manage listings.');
+                    openAuthModal?.('input', 'owner', 'Please log in or sign up as an Owner to post or manage listings.');
                     return;
                   }
                   if (isOwnerOrHasPosted) {
@@ -1169,107 +1234,117 @@ export default function Navbar({
                   }
                 }}
               >
-                <span>For Owners/Builders</span>
+                <span>For Owners</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '560px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '28px' }}>
+              <div className="nav-mega" style={{ width: '620px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '24px' }}>
                   <div>
-                    <p className="nav-mega-title">Owners</p>
+                    <p className="nav-mega-title">Website Features for Owners</p>
                     <ul className="nav-mega-list">
                       <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedPostProperty}
-                        >
+                        <button type="button" className="nav-mega-btn" onClick={handleProtectedPostProperty}>
                           Post Property FREE
                         </button>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => {
-                            if (!user) {
-                              openAuthModal?.('input', 'owner', 'Please log in or sign up to view your properties.');
-                              return;
-                            }
-                            setShowMyPropertiesModal(true);
-                          }}
-                        >
-                          🏠 My Properties &amp; Verification Tracker
+                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'owner', 'Please log in to manage properties.'); return; } setShowMyPropertiesModal(true); }}>
+                          🏠 Manage My Properties &amp; Verification
                         </button>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => {
-                            if (!user) {
-                              openAuthModal?.('input', 'owner', 'Please log in or sign up to view visit requests.');
-                              return;
-                            }
-                            setShowVisitRequestsModal(true);
-                          }}
-                        >
-                          📅 Visit Requests (Confirm &amp; Reschedule)
+                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'owner', 'Please log in to view visit requests.'); return; } setShowVisitRequestsModal(true); }}>
+                          📅 Tenant Visit Requests
                         </button>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          Home Care for Your Property
+                        <button type="button" className="nav-mega-btn" onClick={handleProtectedLocker}>
+                          💳 Rent &amp; Payment Tracker
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>
+                          🛠️ Home Care &amp; Maintenance
                         </button>
                       </li>
                     </ul>
                   </div>
-                  <div>
-                    <p className="nav-mega-title">Builders</p>
-                    <ul className="nav-mega-list">
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedPostProperty}
-                        >
-                          New Projects &amp; Society Units
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedPostProperty}
-                        >
-                          Bulk Unit Onboarding
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => {
-                            if (!user) {
-                              openAuthModal?.('input', 'owner', 'Please log in or sign up to view visit requests.');
-                              return;
-                            }
-                            setShowVisitRequestsModal(true);
-                          }}
-                        >
-                          📅 Tenant Visit Requests
-                        </button>
-                      </li>
+                  <div style={{ background: '#faf6ee', border: '1px solid #eadfc8', borderRadius: '14px', padding: '14px' }}>
+                    <p className="nav-mega-title" style={{ color: '#0b2545', marginBottom: '8px' }}>Who It&apos;s For (Owners)</p>
+                    <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#475569', lineHeight: 1.7 }}>
+                      <li>Individual flat owners</li>
+                      <li>Independent house owners</li>
+                      <li>Apartment owners</li>
+                      <li>Owners renting out a spare room</li>
+                      <li>Landlords with multiple properties</li>
                     </ul>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* 3. For Facilities */}
+            {/* 3. For Builders (Separate Profile & Menu) */}
+            <div className="nav-group">
+              <button
+                type="button"
+                className="nav-trigger"
+                onClick={() => {
+                  if (!user) {
+                    openAuthModal?.('input', 'builder', 'Please log in or sign up as a Builder / Developer.');
+                    return;
+                  }
+                  if (isOwnerOrHasPosted) {
+                    setShowMyPropertiesModal(true);
+                  } else {
+                    handleProtectedPostProperty();
+                  }
+                }}
+              >
+                <span>For Builders</span>
+                <span className="chevron">▼</span>
+              </button>
+              <div className="nav-mega" style={{ width: '640px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '24px' }}>
+                  <div>
+                    <p className="nav-mega-title">Website Features for Builders</p>
+                    <ul className="nav-mega-list">
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={handleProtectedPostProperty}>
+                          🏗️ Post New Projects &amp; Bulk Units
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in to manage units.'); return; } setShowMyPropertiesModal(true); }}>
+                          🏢 Manage Multiple Units &amp; Inventory
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in to view tenant enquiries.'); return; } setShowVisitRequestsModal(true); }}>
+                          📅 Tenant Visit Requests &amp; Enquiries
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in.'); return; } setShowMyPropertiesModal(true); }}>
+                          ✅ Project Profile &amp; Verification
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                  <div style={{ background: '#f4f8ff', border: '1px solid #dbeafe', borderRadius: '14px', padding: '14px' }}>
+                    <p className="nav-mega-title" style={{ color: '#0b2545', marginBottom: '8px' }}>Who It&apos;s For (Builders)</p>
+                    <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#475569', lineHeight: 1.7 }}>
+                      <li>Real estate developers</li>
+                      <li>Apartment project developers</li>
+                      <li>Residential project companies</li>
+                      <li>Developers managing multiple housing units</li>
+                      <li>Builders offering newly constructed flats</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 4. For Facilities */}
             <div className="nav-group">
               <button
                 type="button"
@@ -1279,109 +1354,40 @@ export default function Navbar({
                 <span>For Facilities</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '800px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '24px' }}>
+              <div className="nav-mega" style={{ width: '820px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '22px' }}>
                   <div>
-                    <p className="nav-mega-title">Daily Essentials</p>
+                    <p className="nav-mega-title">Delivery Essentials</p>
                     <ul className="nav-mega-list">
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          WaterJar &amp; GasGo
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          Tiffin &amp; Grocery Delivery
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          Laundry &amp; Ironing
-                        </button>
-                      </li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Water Jar &amp; Milk Delivery</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Food &amp; Tiffin Home Delivery</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Newspaper Home Delivery</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Laundry &amp; Ironing</button></li>
                     </ul>
                   </div>
                   <div>
-                    <p className="nav-mega-title">Home &amp; Moving</p>
+                    <p className="nav-mega-title">Your House Our Services</p>
                     <ul className="nav-mega-list">
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          Cleaning, Cook &amp; Repairs
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          MiniMove &amp; Setup
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          FlatMate &amp; Lifestyle
-                        </button>
-                      </li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Cleaning &amp; Domestic Help</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Repair &amp; Maintenance</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Installation &amp; Home Improvement</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Safety &amp; Security (Emergency)</button></li>
                     </ul>
                   </div>
                   <div>
-                    <p className="nav-mega-title">More Facilities</p>
+                    <p className="nav-mega-title">Moving, Wi-Fi &amp; Lifestyle</p>
                     <ul className="nav-mega-list">
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          All Facilities
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          Home Services
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedServices}
-                        >
-                          Delivery Services
-                        </button>
-                      </li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Packers &amp; Movers / Mini Truck</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Wi-Fi, Broadband &amp; DTH Setup</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Flatmate Search</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Fitness &amp; Wellness</button></li>
                     </ul>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* 4. For Locker */}
+            {/* 5. For Locker */}
             <div className="nav-group">
               <button
                 type="button"
@@ -1391,108 +1397,75 @@ export default function Navbar({
                 <span>For Locker</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '800px' }}>
+              <div className="nav-mega" style={{ width: '780px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '24px' }}>
                   <div>
                     <p className="nav-mega-title">PickBills</p>
                     <ul className="nav-mega-list">
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedLocker}
-                        >
-                          Rent bills
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedLocker}
-                        >
-                          Electricity &amp; water bills
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={handleProtectedLocker}
-                        >
-                          Service bills
-                        </button>
-                      </li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedLocker}>Rent bills</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedLocker}>Electricity &amp; water bills</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedLocker}>Service bills</button></li>
                     </ul>
                   </div>
                   <div>
                     <p className="nav-mega-title">DocStore</p>
                     <ul className="nav-mega-list">
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => setActiveModal('addressBook')}
-                        >
-                          Rent agreements
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => setActiveModal('payments')}
-                        >
-                          Receipts
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => setActiveModal('addressBook')}
-                        >
-                          Identity papers
-                        </button>
-                      </li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => setActiveModal('addressBook')}>Rent agreements</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => setActiveModal('payments')}>Receipts</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => setActiveModal('addressBook')}>Identity papers</button></li>
                     </ul>
                   </div>
                   <div>
                     <p className="nav-mega-title">Accounting</p>
                     <ul className="nav-mega-list">
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenExpenses?.();
-                            onSwitchPillar?.('BudgetKart');
-                          }}
-                        >
-                          Monthly expenses
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => {
-                            onOpenExpenses?.();
-                            onSwitchPillar?.('BudgetKart');
-                          }}
-                        >
-                          Paid &amp; due amounts
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          onClick={() => setActiveModal('history')}
-                        >
-                          Month-wise history
-                        </button>
-                      </li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => { onOpenExpenses?.(); onSwitchPillar?.('BudgetKart'); }}>Monthly expenses</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => { onOpenExpenses?.(); onSwitchPillar?.('BudgetKart'); }}>Paid &amp; due amounts</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => setActiveModal('history')}>Month-wise history</button></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 6. Explore */}
+            <div className="nav-group">
+              <button
+                type="button"
+                className="nav-trigger"
+                onClick={() => navigate('/tenant/search')}
+              >
+                <span>Explore</span>
+                <span className="chevron">▼</span>
+              </button>
+              <div className="nav-mega" style={{ width: '760px', left: 'auto', right: 0, transform: 'none' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.1fr', gap: '22px' }}>
+                  <div>
+                    <p className="nav-mega-title">Properties in {selectedLocationName}</p>
+                    <ul className="nav-mega-list">
+                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?category=FLAT')}>Flats</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?category=ROOM')}>Rooms</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?category=PG')}>PG &amp; Hostels</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?category=MESS')}>Student Mess</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?verified=true')}>Verified Properties</button></li>
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="nav-mega-title">Popular Searches</p>
+                    <ul className="nav-mega-list">
+                      <li><button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation('Rajpur Sonarpur'); navigate('/tenant/search'); }}>Homes in Rajpur Sonarpur</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation('Salt Lake'); navigate('/tenant/search'); }}>Homes in Salt Lake</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation('Jadavpur'); navigate('/tenant/search'); }}>Homes in Jadavpur</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation('New Town'); navigate('/tenant/search'); }}>Homes in New Town</button></li>
+                    </ul>
+                  </div>
+                  <div style={{ background: '#f4f8ff', border: '1px solid #dbeafe', borderRadius: '14px', padding: '14px' }}>
+                    <span style={{ fontSize: '9.5px', fontWeight: 900, color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.08em' }}>INTRODUCING</span>
+                    <p style={{ margin: '2px 0 10px', fontSize: '16px', fontWeight: 900, color: '#0b2545' }}>Explore</p>
+                    <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#334155', lineHeight: 1.75 }}>
+                      <li>Understand localities</li>
+                      <li>Read Resident Reviews</li>
+                      <li>Check Price Trends</li>
+                      <li>Tools, Utilities &amp; more</li>
                     </ul>
                   </div>
                 </div>
@@ -1789,6 +1762,40 @@ export default function Navbar({
                     >
                       ❓ Help &amp; Support
                     </button>
+
+                    <div style={{ borderTop: '1px solid #e8e0d3', marginTop: '6px', paddingTop: '6px' }}>
+                      <p style={{ margin: '4px 12px 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        My Activity
+                      </p>
+                      <button
+                        type="button"
+                        className="nav-mega-btn"
+                        style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12.5px' }}
+                        onClick={() => { setProfileOpen(false); navigate('/tenant/search'); }}
+                      >
+                        🔍 Recent Searches
+                      </button>
+                      <button
+                        type="button"
+                        className="nav-mega-btn"
+                        style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12.5px' }}
+                        onClick={() => { setProfileOpen(false); setShowBookedPropertiesModal(true); }}
+                      >
+                        ❤️ Saved &amp; Booked Properties
+                      </button>
+                      {isOwnerOrHasPosted && (
+                        <>
+                          <button
+                            type="button"
+                            className="nav-mega-btn"
+                            style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12.5px' }}
+                            onClick={() => { setProfileOpen(false); setShowMyPropertiesModal(true); }}
+                          >
+                            ⏳ Under Review &amp; My Listings
+                          </button>
+                        </>
+                      )}
+                    </div>
 
                     <div style={{ height: '1px', background: '#e8e0d3', margin: '6px 0' }} />
 

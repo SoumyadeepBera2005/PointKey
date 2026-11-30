@@ -102,7 +102,9 @@ export default function TenantHome() {
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All'); // 'All' | 'Flats' | 'Rooms' | 'PG'
+  const [selectedCategory, setSelectedCategory] = useState('All'); // 'All' | 'Flats' | 'Rooms' | 'PG' | 'Mess'
+  const [budgetFilter, setBudgetFilter] = useState('ALL');
+  const [facilityFilter, setFacilityFilter] = useState('ALL');
   const [selectedCity, setSelectedCity] = useState(() => {
     try {
       const saved = localStorage.getItem('prent_selected_location');
@@ -651,6 +653,26 @@ export default function TenantHome() {
       if (selectedCategory === 'Rooms' && !pType.includes('room')) return false;
       if (selectedCategory === 'PG' && !pType.includes('pg') && !pType.includes('co-living') && !pType.includes('shared'))
         return false;
+      if (selectedCategory === 'Mess' && !pType.includes('mess')) return false;
+    }
+
+    // Budget filter
+    if (budgetFilter !== 'ALL') {
+      const price = Number(prop.price || prop.rent_amount || 0);
+      if (budgetFilter === 'under_5k' && price > 5000) return false;
+      if (budgetFilter === '5k_10k' && (price < 5000 || price > 10000)) return false;
+      if (budgetFilter === '10k_20k' && (price < 10000 || price > 20000)) return false;
+      if (budgetFilter === '20k_plus' && price < 20000) return false;
+    }
+
+    // Facility filter
+    if (facilityFilter !== 'ALL') {
+      const text = `${prop.furnishing || ''} ${prop.bathroom || ''} ${prop.food || ''} ${prop.subtype || ''} ${prop.keywords || ''}`.toLowerCase();
+      if (facilityFilter === 'furnished' && !text.includes('furnished')) return false;
+      if (facilityFilter === 'food' && !text.includes('included') && !text.includes('food')) return false;
+      if (facilityFilter === 'attached_bath' && !text.includes('private') && !text.includes('attached')) return false;
+      if (facilityFilter === 'wifi' && !text.includes('wifi') && !text.includes('wi-fi')) return false;
+      if (facilityFilter === 'ac' && !text.includes('ac')) return false;
     }
 
     // Search query filter
@@ -2221,44 +2243,100 @@ export default function TenantHome() {
         </div>
         <div className="hero-overlay" />
 
-        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col justify-center gap-6 sm:gap-7 min-h-[540px] sm:min-h-[620px] z-10">
-          <div className="text-center max-w-3xl mx-auto">
+        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col justify-center gap-5 sm:gap-6 min-h-[540px] sm:min-h-[620px] z-10">
+          <div className="text-center max-w-4xl mx-auto">
             <h1 className="hero-text-shadow text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
-              Find Direct <span className="hero-word">Flats</span>, <span className="hero-word">PGs</span> &amp; <span className="hero-word">Rooms</span> — Zero Brokerage
+              Find Direct <span className="hero-word">Rooms</span>, <span className="hero-word">Flats</span>, <span className="hero-word">PGs</span> &amp; <span className="hero-word">Messes</span> — Zero Brokerage, <span className="hero-word">Save Time &amp; Energy</span>
             </h1>
+            <p className="mt-3 text-sm sm:text-base font-semibold text-white/95 drop-shadow max-w-2xl mx-auto">
+              Easily find properties and manage everything after moving in — rental facilities and accounting, all in one place.
+            </p>
           </div>
 
-          {/* Hero Search Box (Matching Image 1 Design) */}
-          <div ref={heroSearchRef} className="max-w-3xl w-full mx-auto bg-white rounded-2xl shadow-2xl border border-white/80 p-2 sm:p-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="pk-search-input-wrap">
-                <span className="pk-search-icon">🔍</span>
-                <input
-                  type="text"
-                  className="pk-search-input"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && scrollToListings()}
-                  placeholder={searchQuery ? '' : typewriterPlaceholder}
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    className="pk-clear-btn"
-                    onClick={() => setSearchQuery('')}
-                    title="Clear Search"
-                  >
-                    ✕
-                  </button>
-                )}
+          {/* Hero Multi-Filter Search Box (Doc Design) */}
+          <div ref={heroSearchRef} className="max-w-4xl w-full mx-auto bg-white rounded-full shadow-2xl border border-white/90 p-1.5 sm:p-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0">
+              {/* 1. Select Location */}
+              <div className="flex items-center gap-2 px-4 py-2 sm:border-r border-slate-200 flex-1 min-w-0">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E11D48" strokeWidth="2.4" className="shrink-0">
+                  <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
+                  <circle cx="12" cy="10" r="2.5" />
+                </svg>
+                <select
+                  value={selectedCity}
+                  onChange={(e) => setSelectedCity(e.target.value)}
+                  className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer truncate"
+                  aria-label="Select Location"
+                >
+                  <option value="All Cities">Select Location</option>
+                  <option value="Kolkata">Kolkata</option>
+                  <option value="Rajpur Sonarpur">Rajpur Sonarpur</option>
+                  <option value="Jadavpur">Jadavpur</option>
+                  <option value="Garia">Garia</option>
+                  <option value="Salt Lake">Salt Lake</option>
+                  <option value="New Town">New Town</option>
+                </select>
               </div>
+
+              {/* 2. Property Type (All / Rooms / Flats / PGs / Messes) */}
+              <div className="flex items-center gap-2 px-4 py-2 sm:border-r border-slate-200 min-w-[130px]">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer"
+                  aria-label="Property Type"
+                >
+                  <option value="All">All Types</option>
+                  <option value="Rooms">Rooms</option>
+                  <option value="Flats">Flats</option>
+                  <option value="PG">PGs</option>
+                  <option value="Mess">Messes</option>
+                </select>
+              </div>
+
+              {/* 3. Budget */}
+              <div className="flex items-center gap-1.5 px-4 py-2 sm:border-r border-slate-200 min-w-[135px]">
+                <span className="text-xs font-black text-slate-500">₹</span>
+                <select
+                  value={budgetFilter}
+                  onChange={(e) => setBudgetFilter(e.target.value)}
+                  className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer"
+                  aria-label="Budget"
+                >
+                  <option value="ALL">Budget</option>
+                  <option value="under_5k">Under ₹5,000</option>
+                  <option value="5k_10k">₹5,000 – ₹10,000</option>
+                  <option value="10k_20k">₹10,000 – ₹20,000</option>
+                  <option value="20k_plus">₹20,000+</option>
+                </select>
+              </div>
+
+              {/* 4. Facilities */}
+              <div className="flex items-center gap-1.5 px-4 py-2 min-w-[140px]">
+                <span className="text-xs text-[#0b2545]">★</span>
+                <select
+                  value={facilityFilter}
+                  onChange={(e) => setFacilityFilter(e.target.value)}
+                  className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer"
+                  aria-label="Facilities"
+                >
+                  <option value="ALL">Facilities</option>
+                  <option value="furnished">Furnished</option>
+                  <option value="attached_bath">Attached Bath</option>
+                  <option value="food">Food Included</option>
+                  <option value="wifi">Wi-Fi</option>
+                  <option value="ac">AC</option>
+                </select>
+              </div>
+
+              {/* 5. Search Button */}
               <button
                 type="button"
                 onClick={scrollToListings}
-                className="pk-search-btn"
+                className="shrink-0 h-11 px-6 rounded-full bg-[#FF9A1F] hover:bg-[#ea8408] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
+                aria-label="Search Properties"
               >
-                <i className="fa-solid fa-magnifying-glass text-xs mr-1"></i>
-                <span>Search</span>
+                <i className="fa-solid fa-magnifying-glass text-sm"></i>
               </button>
             </div>
           </div>
@@ -2685,17 +2763,6 @@ export default function TenantHome() {
             {/* SECTION: POINTKEY LOCKER & FINANCIAL HUB (PICKBILLS, DOCSTORE, ACC)      */}
             {/* ========================================================================= */}
             <PointKeyLocker onOpenAuth={openAuthModal} />
-
-            {/* ========================================================================= */}
-            {/* SECTION: LIVE SMART PROPERTY MATCHING ENGINE                            */}
-            {/* ========================================================================= */}
-            <SmartPropertyMatching
-              listings={displayListings.length ? displayListings : properties}
-              selectedCity={selectedCity}
-              selectedCategory={selectedCategory}
-              searchQuery={searchQuery}
-              onSelectProperty={(p) => navigate(`/tenant/property/${p.id}`)}
-            />
 
             {/* RENT RELATED QUESTIONS & ANSWERS (FAQ ACCORDION) */}
             <section className="pk-faq-shell" id="rentFaqSection" aria-label="Rent Related Questions">

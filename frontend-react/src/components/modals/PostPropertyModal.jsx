@@ -171,6 +171,40 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
   // 8. Consideration Limit (Due Rent Payment Grace Period)
   const [dueGraceLimit, setDueGraceLimit] = useState('1 Month');
 
+  // Additional Doc Fields (Furnishing items, Other rooms, Parking, Notice, House Rules, YouTube)
+  const [furnishingItems, setFurnishingItems] = useState([]);
+  const [otherRooms, setOtherRooms] = useState([]);
+  const [coveredParking, setCoveredParking] = useState(0);
+  const [openParking, setOpenParking] = useState(0);
+  const [availableFrom, setAvailableFrom] = useState('');
+  const [noticeMonths, setNoticeMonths] = useState('1 month');
+  const [earlyLeavingCharges, setEarlyLeavingCharges] = useState('None');
+  const [houseRulesMap, setHouseRulesMap] = useState({
+    pets: 'No',
+    visitors: 'Yes',
+    smoking: 'No',
+    alcohol: 'No',
+    party: 'No',
+  });
+  const [lastEntryTime, setLastEntryTime] = useState('10:30 PM');
+  const [youtubeLink, setYoutubeLink] = useState('');
+
+  // Live Property Score (0% - 100%)
+  const propertyScore = (() => {
+    let score = 9;
+    if (propertyTitle.trim()) score += 8;
+    if (locality.trim() && city.trim()) score += 8;
+    if (houseFlatNo.trim() || buildingName.trim()) score += 5;
+    if (ownerFullName.trim() && ownerPhone.trim()) score += 10;
+    if (monthlyRent && Number(monthlyRent) > 0) score += 11;
+    if (furnishingItems.length > 0 || otherRooms.length > 0 || coveredParking > 0 || openParking > 0) score += 8;
+    if (rulesAndRegulations.trim()) score += 5;
+    if (photoBedroom && photoBathroom && photoKitchen && photoBalcony && photoOutside) score += 18;
+    if (videoFile || youtubeLink.trim()) score += 10;
+    if (ownershipDoc && idProof && taxReceipt && electricityBill) score += 8;
+    return Math.min(100, score);
+  })();
+
   // ==========================================
   // STEP 3: PHOTOS & DOCUMENTS UPLOAD
   // ==========================================
@@ -687,6 +721,16 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
         wifi: wifiOption,
         minimum_stay: minimumStayMonths,
         grace_period: dueGraceLimit,
+        furnishing_items: furnishingItems,
+        other_rooms: otherRooms,
+        covered_parking: coveredParking,
+        open_parking: openParking,
+        available_from: availableFrom || null,
+        notice_months: noticeMonths,
+        early_leaving_charges: earlyLeavingCharges,
+        house_rules_map: houseRulesMap,
+        last_entry_time: lastEntryTime,
+        youtube_link: youtubeLink.trim() || null,
         ownership_doc: ownershipDocType,
         ownership_doc_name: ownershipDoc?.name || null,
         ownership_doc_url: ownershipDoc?.dataUrl || null,
@@ -801,7 +845,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
       onClick={handleResetAndClose}
     >
       <div
-        className="bg-[#fffaf0] border border-[#d8cba9] rounded-3xl max-w-3xl w-full p-5 sm:p-7 shadow-2xl relative my-6 text-[#17324D] animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col"
+        className="bg-[#fffaf0] border border-[#d8cba9] rounded-3xl max-w-5xl w-full p-5 sm:p-7 shadow-2xl relative my-6 text-[#17324D] animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -956,8 +1000,77 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
               </div>
             </div>
 
-            {/* Scrollable Form Body */}
-            <div ref={formContainerRef} className="flex-1 overflow-y-auto pr-1 py-1 space-y-5">
+            {/* Main Layout: Left Sidebar (Stepper + Property Score) + Scrollable Form Body */}
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-5">
+              {/* Left Sidebar (Desktop) */}
+              <aside className="hidden md:flex md:w-64 shrink-0 flex-col gap-3.5">
+                <div className="p-4 rounded-2xl bg-[#f4f7fb] border border-[#dce4f0] space-y-3">
+                  {[
+                    { step: 1, title: 'Property & Profile', sub: `${listerType} · ${propertyType}` },
+                    { step: 2, title: `${listerType} Details`, sub: 'Name & Contact' },
+                    { step: 3, title: 'Pricing & Rules', sub: 'Rent, Deposit & Amenities' },
+                    { step: 4, title: 'Photos, Video & Docs', sub: 'Max 100MB Walkthrough' },
+                  ].map((s) => {
+                    const isActive = currentStep === s.step;
+                    const isDone = currentStep > s.step;
+                    return (
+                      <div key={s.step} className="flex items-start gap-2.5">
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5 border ${
+                            isDone
+                              ? 'bg-[#2563eb] border-[#2563eb] text-white'
+                              : isActive
+                              ? 'bg-white border-2 border-[#2563eb] text-[#2563eb]'
+                              : 'bg-white border-slate-300 text-slate-400'
+                          }`}
+                        >
+                          {isDone ? '✓' : s.step}
+                        </div>
+                        <div className="min-w-0">
+                          <p className={`text-xs font-black truncate ${isActive || isDone ? 'text-[#0b2545]' : 'text-slate-500'}`}>
+                            {s.title}
+                          </p>
+                          <p className="text-[10.5px] text-slate-500 truncate">{s.sub}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Live Property Score Gauge */}
+                <div className="p-4 rounded-2xl bg-[#f4f7fb] border border-[#dce4f0] flex items-center gap-3">
+                  <div className="relative w-14 h-14 shrink-0">
+                    <svg className="w-14 h-14 -rotate-90" viewBox="0 0 36 36">
+                      <path
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                        fill="none"
+                        stroke="#cbd5e1"
+                        strokeWidth="3.2"
+                      />
+                      <path
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                        fill="none"
+                        stroke="#16a34a"
+                        strokeWidth="3.2"
+                        strokeDasharray={`${propertyScore}, 100`}
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span className="absolute inset-0 flex items-center justify-center text-xs font-black text-[#0b2545]">
+                      {propertyScore}%
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-[#0b2545]">Property Score</p>
+                    <p className="text-[10.5px] text-slate-500 leading-snug">
+                      Better your property score, greater your visibility
+                    </p>
+                  </div>
+                </div>
+              </aside>
+
+              {/* Scrollable Form Body */}
+              <div ref={formContainerRef} className="flex-1 overflow-y-auto pr-1 py-1 space-y-5">
               {/* ==============================================================
                   STEP 1: LOCATION & PROPERTY DETAILS
                   ============================================================== */}
@@ -1912,6 +2025,183 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                       ))}
                     </div>
                   </div>
+
+                  {/* 9. Furnishing Amenities, Other Rooms & Reserved Parking (Doc Spec) */}
+                  <div className="p-4 rounded-2xl bg-white border border-[#e5dac4] space-y-4">
+                    <div>
+                      <label className="block text-xs font-black text-[#17324D] mb-2">
+                        9. Furnishing Amenities <span className="text-slate-400 font-semibold">(Optional)</span>
+                      </label>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                        {['AC', 'TV', 'Beds', 'Wardrobe', 'Light', 'Fans', 'Geyser', 'Fridge', 'Curtains', 'Study Table'].map((item) => {
+                          const checked = furnishingItems.includes(item);
+                          return (
+                            <label key={item} className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) setFurnishingItems([...furnishingItems, item]);
+                                  else setFurnishingItems(furnishingItems.filter((x) => x !== item));
+                                }}
+                                className="rounded text-[#1f4d3f]"
+                              />
+                              <span>{item}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                        Other Rooms <span className="text-slate-400 font-semibold">(Optional)</span>
+                      </label>
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        {['Pooja Room', 'Study Room', 'Servant Room', 'Store Room'].map((rm) => {
+                          const active = otherRooms.includes(rm);
+                          return (
+                            <button
+                              key={rm}
+                              type="button"
+                              onClick={() =>
+                                setOtherRooms(active ? otherRooms.filter((x) => x !== rm) : [...otherRooms, rm])
+                              }
+                              className={`px-3 py-1 rounded-full border font-bold transition cursor-pointer ${
+                                active
+                                  ? 'bg-[#0b2545] text-white border-[#0b2545]'
+                                  : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
+                              }`}
+                            >
+                              {active ? '✓ ' : '+ '}
+                              {rm}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-600 mb-1">Covered Parking</span>
+                        <div className="inline-flex items-center gap-2 border border-[#d8cba9] rounded-xl px-2.5 py-1 bg-[#fcfaf5]">
+                          <button type="button" onClick={() => setCoveredParking(Math.max(0, coveredParking - 1))} className="w-5 h-5 font-black text-slate-600 cursor-pointer">−</button>
+                          <span className="text-xs font-black w-4 text-center">{coveredParking}</span>
+                          <button type="button" onClick={() => setCoveredParking(coveredParking + 1)} className="w-5 h-5 font-black text-slate-600 cursor-pointer">+</button>
+                        </div>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-600 mb-1">Open Parking</span>
+                        <div className="inline-flex items-center gap-2 border border-[#d8cba9] rounded-xl px-2.5 py-1 bg-[#fcfaf5]">
+                          <button type="button" onClick={() => setOpenParking(Math.max(0, openParking - 1))} className="w-5 h-5 font-black text-slate-600 cursor-pointer">−</button>
+                          <span className="text-xs font-black w-4 text-center">{openParking}</span>
+                          <button type="button" onClick={() => setOpenParking(openParking + 1)} className="w-5 h-5 font-black text-slate-600 cursor-pointer">+</button>
+                        </div>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-600 mb-1">Available From</span>
+                        <input
+                          type="date"
+                          value={availableFrom}
+                          onChange={(e) => setAvailableFrom(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] text-xs font-semibold"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 10. Notice Period, Early Leaving & House Rules (Doc Spec) */}
+                  <div className="p-4 rounded-2xl bg-white border border-[#e5dac4] space-y-4">
+                    <div>
+                      <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                        10. Months of Notice <span className="text-slate-400 font-semibold">(Optional)</span>
+                      </label>
+                      <div className="flex flex-wrap gap-1.5 text-xs">
+                        {['None', '1 month', '2 months', '3 months', '4 months', '5 months', '6 months'].map((nm) => (
+                          <button
+                            key={nm}
+                            type="button"
+                            onClick={() => setNoticeMonths(nm)}
+                            className={`px-3 py-1 rounded-full border font-bold transition cursor-pointer ${
+                              noticeMonths === nm
+                                ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
+                                : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
+                            }`}
+                          >
+                            {nm}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#17324D] mb-1.5">
+                        Early Leaving Charges <span className="text-slate-400 font-semibold">(Optional)</span>
+                      </label>
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        {['None', 'Fixed', 'Multiple of Rent'].map((ec) => (
+                          <button
+                            key={ec}
+                            type="button"
+                            onClick={() => setEarlyLeavingCharges(ec)}
+                            className={`px-3 py-1 rounded-full border font-bold transition cursor-pointer ${
+                              earlyLeavingCharges === ec
+                                ? 'bg-[#0b2545] text-white border-[#0b2545]'
+                                : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
+                            }`}
+                          >
+                            {ec}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="block text-xs font-black text-[#17324D]">
+                        Some House Rules <span className="text-slate-400 font-semibold">(Optional)</span>
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        {[
+                          { key: 'pets', label: 'Pets allowed' },
+                          { key: 'visitors', label: 'Visitors allowed' },
+                          { key: 'smoking', label: 'Smoking allowed' },
+                          { key: 'alcohol', label: 'Alcohol allowed' },
+                          { key: 'party', label: 'Party / Event allowed' },
+                        ].map((r) => (
+                          <div key={r.key} className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#fcfaf5] border border-[#e5dac4]">
+                            <span className="font-semibold text-slate-700">{r.label}</span>
+                            <div className="flex items-center gap-3">
+                              {['Yes', 'No'].map((opt) => (
+                                <label key={opt} className="flex items-center gap-1 cursor-pointer font-bold">
+                                  <input
+                                    type="radio"
+                                    name={`rule_${r.key}`}
+                                    checked={houseRulesMap[r.key] === opt}
+                                    onChange={() => setHouseRulesMap({ ...houseRulesMap, [r.key]: opt })}
+                                  />
+                                  <span>{opt}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                        <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#fcfaf5] border border-[#e5dac4]">
+                          <span className="font-semibold text-slate-700">Last entry time</span>
+                          <select
+                            value={lastEntryTime}
+                            onChange={(e) => setLastEntryTime(e.target.value)}
+                            className="bg-transparent text-xs font-bold text-[#0b2545] outline-none"
+                          >
+                            <option value="No Curfew">No Curfew</option>
+                            <option value="10:00 PM">10:00 PM</option>
+                            <option value="10:30 PM">10:30 PM</option>
+                            <option value="11:00 PM">11:00 PM</option>
+                            <option value="12:00 AM">12:00 AM</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -2037,6 +2327,18 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                     )}
                     {videoError && <p className="text-rose-600 text-[11px] font-bold">⚠️ {videoError}</p>}
                     {stepErrors.video && !videoFile && <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.video}</p>}
+                    <div className="pt-2 border-t border-[#efe7d6]">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        YouTube Video Link (Optional)
+                      </label>
+                      <input
+                        type="url"
+                        value={youtubeLink}
+                        onChange={(e) => setYoutubeLink(e.target.value)}
+                        placeholder="Paste YouTube link of your property video (optional)"
+                        className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] text-xs font-semibold outline-none focus:border-[#1f4d3f]"
+                      />
+                    </div>
                   </div>
 
                   {/* 3. Ownership Document */}
@@ -2265,6 +2567,7 @@ export default function PostPropertyModal({ isOpen, onClose, onSuccess }) {
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {/* Bottom Actions Footer */}

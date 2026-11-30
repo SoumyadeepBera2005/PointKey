@@ -526,8 +526,8 @@ export default function Navbar({
         }
 
         .pk-brand-logo-box {
-          height: 42px;
-          width: 42px;
+          height: 50px;
+          width: 50px;
           padding: 0;
           border-radius: 12px;
           overflow: hidden;
@@ -947,7 +947,7 @@ export default function Navbar({
                 <img
                   src="/assets/images/pointkey-brand-logo.png"
                   alt="PointKey"
-                  style={{ height: '100%', width: '100%', objectFit: 'cover' }}
+                  style={{ height: '100%', width: '100%', objectFit: 'cover', transform: 'scale(1.2)' }}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                   }}

@@ -820,6 +820,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
           video_name: propertyPayload.video_name,
         };
       }
+      if (res.data?.token) localStorage.setItem('prent_token', res.data.token);
       if (res.data?.user) {
         localStorage.setItem('prent_user', JSON.stringify(res.data.user));
         window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: res.data.user }));

@@ -232,8 +232,14 @@ async function myRefunds(req, res, next) {
 // POST /api/v1/payments/:id/refund  { reason }  → 100% refund if room not confirmed
 async function requestRefund(req, res, next) {
   try {
-    const [[payment]] = await db.query('SELECT * FROM payments WHERE id = ? AND payer_id = ?', [req.params.id, req.user.id]);
+    const [[payment]] = await db.query(
+      'SELECT pay.*, prop.booking_status FROM payments pay JOIN properties prop ON prop.id = pay.property_id WHERE pay.id = ? AND pay.payer_id = ?',
+      [req.params.id, req.user.id]
+    );
     if (!payment) return res.status(404).json({ message: 'Payment not found' });
+    if (String(payment.booking_status || '').toUpperCase() === 'BOOKED') {
+      return res.status(400).json({ message: 'This property is already booked and is no longer eligible for an unconfirmed-room refund.' });
+    }
     if (payment.status !== 'SUCCESS' && payment.status !== 'REFUND_REQUESTED') {
       return res.status(400).json({ message: 'Only successful payments can be refunded' });
     }

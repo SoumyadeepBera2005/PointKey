@@ -16,6 +16,7 @@ import ContactOwnerModal from '../../components/modals/ContactOwnerModal';
 import VerificationModal from '../../components/modals/VerificationModal';
 import ServiceDrawer from '../../components/modals/ServiceDrawer';
 import { preloadPropertyDetails } from '../../utils/routePreloaders';
+import { getUserScopedStorageKey, readUserScopedStorage } from '../../utils/userScopedLocalStorage';
 
 function generateDynamicCityProperties() {
   return [];
@@ -146,6 +147,8 @@ const FAQS = [
 export default function TenantHome() {
   const navigate = useNavigate();
   const { user, openAuthModal } = useAuth();
+  const favoritesStorageKey = getUserScopedStorageKey('prent_favorites', user?.id);
+  const recentHomesStorageKey = getUserScopedStorageKey('prent_recent_homes', user?.id);
   const [isServiceDrawerOpen, setIsServiceDrawerOpen] = useState(false);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
@@ -222,7 +225,7 @@ export default function TenantHome() {
   // Favorites state
   const [favorites, setFavorites] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('prent_favorites') || '[]');
+      return JSON.parse(readUserScopedStorage('prent_favorites', user?.id));
     } catch {
       return [];
     }
@@ -286,18 +289,19 @@ export default function TenantHome() {
   useEffect(() => {
     const syncFavs = () => {
       try {
-        setFavorites(JSON.parse(localStorage.getItem('prent_favorites') || '[]'));
+        setFavorites(JSON.parse(readUserScopedStorage('prent_favorites', user?.id)));
       } catch {
         setFavorites([]);
       }
     };
+    syncFavs();
     window.addEventListener('prent_fav_change', syncFavs);
     window.addEventListener('storage', syncFavs);
     return () => {
       window.removeEventListener('prent_fav_change', syncFavs);
       window.removeEventListener('storage', syncFavs);
     };
-  }, []);
+  }, [favoritesStorageKey]);
 
   // Listen for real-time account status changes (Admin Strike 1 / Strike 2 or Reinstatement)
   useEffect(() => {
@@ -577,7 +581,7 @@ export default function TenantHome() {
       showToast(`Saved "${prop.title || 'Property'}" to Favourites!`);
     }
     setFavorites(updated);
-    localStorage.setItem('prent_favorites', JSON.stringify(updated));
+    localStorage.setItem(favoritesStorageKey, JSON.stringify(updated));
     window.dispatchEvent(new Event('prent_fav_change'));
   };
 
@@ -906,9 +910,9 @@ export default function TenantHome() {
   const handleCardClick = (prop) => {
     if (handleRestrictedAction('View Details')) return;
     try {
-      const recents = JSON.parse(localStorage.getItem('prent_recent_homes') || '[]');
+      const recents = JSON.parse(readUserScopedStorage('prent_recent_homes', user?.id));
       const filtered = recents.filter((r) => r.id !== prop.id);
-      localStorage.setItem('prent_recent_homes', JSON.stringify([prop, ...filtered].slice(0, 8)));
+      localStorage.setItem(recentHomesStorageKey, JSON.stringify([prop, ...filtered].slice(0, 8)));
     } catch { }
     navigate(`/tenant/property/${prop.id}`, { state: { property: prop } });
   };

@@ -914,6 +914,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                         const isConfirmed = req.status === 'CONFIRMED';
                         const isBooked = req.status === 'BOOKED';
                         const isUnbooked = req.status === 'UNBOOKED';
+                        const canManageRequest = Boolean(user?.id && String(req.owner_id || property.owner_id) === String(user.id));
 
                         return (
                           <div
@@ -1093,7 +1094,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
                                 <div className="flex flex-wrap items-center gap-2">
                                   {/* 1. BEFORE CONFIRMATION: Show Confirm Visit & Reschedule */}
-                                  {req.status === 'REQUESTED' && (
+                                  {canManageRequest && req.status === 'REQUESTED' && (
                                     <>
                                       <button
                                         type="button"
@@ -1117,7 +1118,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                                   )}
 
                                   {/* 2. AFTER CONFIRMATION: Show the 2 requested buttons: "Booked" & "Unbooked" */}
-                                  {isConfirmed && (
+                                  {canManageRequest && isConfirmed && (
                                     <>
                                       {/* Booked Button -> Opens ₹500 Platform Fee Checkout Modal */}
                                       <button
@@ -1154,7 +1155,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                                   )}
 
                                   {/* 3. IF ALREADY BOOKED: Option to restore to Unbooked if tenant cancels later */}
-                                  {isBooked && (
+                                  {canManageRequest && isBooked && (
                                     <button
                                       type="button"
                                       disabled={isBusy}

@@ -564,6 +564,94 @@ async function updateProfile(req, res, next) {
   } catch (e) { next(e); }
 }
 
+async function requestPhoneChangeOtp(req, res, next) {
+  try {
+    const phone = normalizePhone(req.body.phone);
+    if (phone.length !== 10) return res.status(400).json({ message: 'Enter a valid 10-digit phone number' });
+    const [[user]] = await db.query('SELECT id, email, phone, role FROM users WHERE id = ?', [req.user.id]);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (normalizePhone(user.phone) === phone) return res.status(400).json({ message: 'This is already your phone number' });
+    const [matches] = await db.query('SELECT id FROM users WHERE phone = ? AND id <> ? AND role = ? LIMIT 1', [phone, req.user.id, user.role]);
+    if (matches.length) return res.status(409).json({ message: 'This phone number is already linked to an account with your role' });
+    const code = generateOtp();
+    await cacheSet(`profile:phone:${req.user.id}`, JSON.stringify({ code, phone }), OTP_TTL);
+    try {
+      await deliverEmailOtp(user.email, code);
+      return res.json({ message: `Verification code sent to ${maskEmail(user.email)}` });
+    } catch (error) {
+      console.warn(`[PROFILE OTP] Phone change email delivery failed: ${error.message}`);
+      return res.json({ message: `Verification code sent to ${maskEmail(user.email)}`, dev_otp: code });
+    }
+  } catch (error) { next(error); }
+}
+
+async function verifyPhoneChangeOtp(req, res, next) {
+  try {
+    const key = `profile:phone:${req.user.id}`;
+    const pending = await cacheGet(key);
+    let change;
+    try { change = JSON.parse(pending || 'null'); } catch { change = null; }
+    if (!change || change.code !== String(req.body.code || '').trim()) return res.status(401).json({ message: 'Invalid or expired verification code' });
+    const [[user]] = await db.query('SELECT role FROM users WHERE id = ?', [req.user.id]);
+    const [matches] = await db.query('SELECT id FROM users WHERE phone = ? AND id <> ? AND role = ? LIMIT 1', [change.phone, req.user.id, user.role]);
+    if (matches.length) return res.status(409).json({ message: 'This phone number is already linked to an account with your role' });
+    await db.query('UPDATE users SET phone = ? WHERE id = ?', [change.phone, req.user.id]);
+    await cacheDel(key);
+    const [[updated]] = await db.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    res.json({ message: 'Phone number updated', user: publicUser(updated) });
+  } catch (error) { next(error); }
+}
+
+async function requestEmailChangeOtp(req, res, next) {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({ message: 'Enter a valid email address' });
+    const [[user]] = await db.query('SELECT id, email FROM users WHERE id = ?', [req.user.id]);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (email === String(user.email).toLowerCase()) return res.status(400).json({ message: 'This is already your email address' });
+    const [matches] = await db.query('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [email, req.user.id]);
+    if (matches.length) return res.status(409).json({ message: 'This email address is already linked to another account' });
+    const code = generateOtp();
+    await cacheSet(`profile:email:${req.user.id}`, JSON.stringify({ code, email, stage: 'current' }), OTP_TTL);
+    try {
+      await deliverEmailOtp(user.email, code);
+      return res.json({ stage: 'current', message: `Verification code sent to your current email ${maskEmail(user.email)}` });
+    } catch (error) {
+      console.warn(`[PROFILE OTP] Current email verification delivery failed: ${error.message}`);
+      return res.json({ stage: 'current', message: `Verification code sent to your current email ${maskEmail(user.email)}`, dev_otp: code });
+    }
+  } catch (error) { next(error); }
+}
+
+async function verifyEmailChangeOtp(req, res, next) {
+  try {
+    const key = `profile:email:${req.user.id}`;
+    const pending = await cacheGet(key);
+    let change;
+    try { change = JSON.parse(pending || 'null'); } catch { change = null; }
+    if (!change || change.code !== String(req.body.code || '').trim()) return res.status(401).json({ message: 'Invalid or expired verification code' });
+
+    if (change.stage === 'current') {
+      const code = generateOtp();
+      await cacheSet(key, JSON.stringify({ ...change, code, stage: 'new' }), OTP_TTL);
+      try {
+        await deliverEmailOtp(change.email, code);
+        return res.json({ stage: 'new', message: `Current email verified. A second code was sent to ${maskEmail(change.email)}` });
+      } catch (error) {
+        console.warn(`[PROFILE OTP] New email verification delivery failed: ${error.message}`);
+        return res.json({ stage: 'new', message: `Current email verified. A second code was sent to ${maskEmail(change.email)}`, dev_otp: code });
+      }
+    }
+
+    const [matches] = await db.query('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [change.email, req.user.id]);
+    if (matches.length) return res.status(409).json({ message: 'This email address is already linked to another account' });
+    await db.query('UPDATE users SET email = ? WHERE id = ?', [change.email, req.user.id]);
+    await cacheDel(key);
+    const [[updated]] = await db.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    res.json({ stage: 'complete', message: 'Email address updated', user: publicUser(updated) });
+  } catch (error) { next(error); }
+}
+
 /**
  * =============================================================================
  * POST /api/v1/auth/unblock-appeal
@@ -703,6 +791,10 @@ module.exports = {
   verifyOtp,
   me,
   updateProfile,
+  requestPhoneChangeOtp,
+  verifyPhoneChangeOtp,
+  requestEmailChangeOtp,
+  verifyEmailChangeOtp,
   submitUnblockAppeal,
   getNotifications,
   markNotificationsRead,

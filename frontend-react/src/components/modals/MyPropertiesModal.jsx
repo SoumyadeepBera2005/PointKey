@@ -138,12 +138,13 @@ function getSafeGPS(prop) {
   return null;
 }
 
-export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty, onOpenVisitRequests }) {
+export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty, onOpenVisitRequests, initialView = 'ALL' }) {
   const { user } = useAuth();
   const [properties, setProperties] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [bookingFilter, setBookingFilter] = useState('ALL'); // 'ALL' | 'UNBOOKED' | 'BOOKED'
+  const [viewFilter, setViewFilter] = useState('ALL');
 
   // Sync properties posted by this user from localStorage & backend
   const loadUserProperties = async (isInitial = false) => {
@@ -253,7 +254,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
         if (uId && pOwnerId && uId === pOwnerId) return true;
         if (uEmail && pEmail && uEmail === pEmail) return true;
         if (uPhone && pPhone && uPhone === pPhone) return true;
-        return true; // allow device-level tracking for seamless experience
+        return false;
       });
 
       // Sort newest first
@@ -269,11 +270,13 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
 
   useEffect(() => {
     if (isOpen) {
+      setViewFilter(initialView);
+      setBookingFilter('ALL');
       loadUserProperties(true);
       const interval = setInterval(() => loadUserProperties(false), 3500);
       return () => clearInterval(interval);
     }
-  }, [isOpen, user]);
+  }, [isOpen, user, initialView]);
 
   // Real-time listener: status changes by Admin update immediately across all open tabs!
   useEffect(() => {
@@ -359,11 +362,11 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
           </div>
 
           {/* Booking & Status Filter Tabs */}
-          {properties.length > 0 && (
+          {properties.length > 0 && viewFilter === 'ALL' && (
             <div className="flex items-center gap-2 pt-2 border-b border-[#e5dac4] pb-2 text-xs shrink-0">
               <button
                 type="button"
-                onClick={() => setBookingFilter('ALL')}
+                onClick={() => { setViewFilter('ALL'); setBookingFilter('ALL'); }}
                 className={`px-3 py-1 rounded-xl font-bold transition ${
                   bookingFilter === 'ALL'
                     ? 'bg-[#17324D] text-white shadow-xs'
@@ -374,7 +377,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
               </button>
               <button
                 type="button"
-                onClick={() => setBookingFilter('UNBOOKED')}
+                onClick={() => { setViewFilter('ALL'); setBookingFilter('UNBOOKED'); }}
                 className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 ${
                   bookingFilter === 'UNBOOKED'
                     ? 'bg-emerald-600 text-white shadow-xs'
@@ -386,7 +389,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
               </button>
               <button
                 type="button"
-                onClick={() => setBookingFilter('BOOKED')}
+                onClick={() => { setViewFilter('ALL'); setBookingFilter('BOOKED'); }}
                 className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 ${
                   bookingFilter === 'BOOKED'
                     ? 'bg-purple-700 text-white shadow-xs'
@@ -425,6 +428,10 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
             ) : (
               properties
                 .filter((p) => {
+                  const verification = String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase();
+                  if (viewFilter === 'PENDING') return ['PENDING', 'UNDER_REVIEW'].includes(verification);
+                  if (viewFilter === 'UNBOOKED') return verification === 'VERIFIED' && String(p.booking_status || '').toUpperCase() !== 'BOOKED';
+                  if (viewFilter === 'BOOKED') return String(p.booking_status || '').toUpperCase() === 'BOOKED';
                   if (bookingFilter === 'BOOKED') return p.booking_status === 'BOOKED';
                   if (bookingFilter === 'UNBOOKED') return p.booking_status !== 'BOOKED';
                   return true;

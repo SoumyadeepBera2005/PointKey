@@ -9,6 +9,7 @@ import PostPropertyModal from '../modals/PostPropertyModal';
 import MyPropertiesModal from '../modals/MyPropertiesModal';
 import OwnerVisitRequestsModal from '../modals/OwnerVisitRequestsModal';
 import TenantBookedPropertiesModal from '../modals/TenantBookedPropertiesModal';
+import TenantActivityPropertiesModal from '../modals/TenantActivityPropertiesModal';
 import ServiceDrawer from '../modals/ServiceDrawer';
 
 function getRecentLocationsStorageKey(currentUser) {
@@ -117,14 +118,20 @@ export default function Navbar({
   // Modals & Drawers state
   const [showPostPropertyModal, setShowPostPropertyModal] = useState(false);
   const [showMyPropertiesModal, setShowMyPropertiesModal] = useState(false);
+  const [myPropertiesView, setMyPropertiesView] = useState('ALL');
   const [showVisitRequestsModal, setShowVisitRequestsModal] = useState(false);
   const [showBookedPropertiesModal, setShowBookedPropertiesModal] = useState(false);
 
   // Detect whether the current user has posted a property or is an owner/builder
+  const belongsToCurrentUser = (property) => Boolean(
+    (user?.id && String(property?.owner_id || property?.ownerId || '') === String(user.id)) ||
+    (user?.email && String(property?.owner_email || '').toLowerCase() === String(user.email).toLowerCase()) ||
+    (user?.phone && String(property?.owner_phone || property?.phone || '').replace(/\D/g, '') === String(user.phone).replace(/\D/g, ''))
+  );
   const [hasPostedProps, setHasPostedProps] = useState(() => {
     try {
       const list = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
-      return Array.isArray(list) && list.length > 0;
+      return Array.isArray(list) && list.some(belongsToCurrentUser);
     } catch {
       return false;
     }
@@ -134,7 +141,7 @@ export default function Navbar({
     const handlePropsSync = () => {
       try {
         const list = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
-        setHasPostedProps(Array.isArray(list) && list.length > 0);
+        setHasPostedProps(Array.isArray(list) && list.some(belongsToCurrentUser));
       } catch {
         setHasPostedProps(false);
       }
@@ -147,7 +154,7 @@ export default function Navbar({
       window.removeEventListener('prent_new_pending_property', handlePropsSync);
       window.removeEventListener('storage', handlePropsSync);
     };
-  }, []);
+  }, [user?.id, user?.email, user?.phone]);
 
   const isOwnerOrHasPosted = Boolean(
     (user?.role || '').toUpperCase() === 'OWNER' ||
@@ -169,6 +176,8 @@ export default function Navbar({
   // Dropdowns & Menu state
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileActivityOpen, setProfileActivityOpen] = useState(false);
+  const [activityModalMode, setActivityModalMode] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeModal, setActiveModal] = useState(null); // 'addressBook' | 'payments' | 'refunds' | 'history' | 'support'
 
@@ -882,6 +891,13 @@ export default function Navbar({
           color: #ea580c;
         }
 
+        .pk-profile-menu .nav-mega-btn::before {
+          content: '➢';
+          display: inline-block;
+          width: 18px;
+          color: #0b2545;
+        }
+
         /* RIGHT ACTIONS */
         .pk-right-actions {
           display: flex;
@@ -1587,7 +1603,7 @@ export default function Navbar({
                     <p className="nav-mega-title">DocStore</p>
                     <ul className="nav-mega-list">
                       <li><button type="button" className="nav-mega-btn" onClick={() => setActiveModal('addressBook')}>Rent agreements</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={() => setActiveModal('payments')}>Receipts</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/profile?tab=payments')}>Receipts</button></li>
                       <li><button type="button" className="nav-mega-btn" onClick={() => setActiveModal('addressBook')}>Identity papers</button></li>
                     </ul>
                   </div>
@@ -1744,7 +1760,7 @@ export default function Navbar({
               <div style={{ position: 'relative' }} ref={profileRef}>
                 <button
                   type="button"
-                  onClick={() => setProfileOpen(!profileOpen)}
+                  onClick={() => { setProfileOpen(!profileOpen); setProfileActivityOpen(false); }}
                   className="pk-profile-avatar"
                   title="Open profile"
                 >
@@ -1753,8 +1769,8 @@ export default function Navbar({
 
                 {profileOpen && (
                   <div
-                    className="pk-nav-popover"
-                    style={{ right: 0, width: '240px', padding: '8px' }}
+                    className="pk-nav-popover pk-profile-menu"
+                    style={{ right: 0, width: '280px', maxHeight: 'min(82vh, 680px)', overflowY: 'auto', padding: '8px' }}
                   >
                     <div
                       style={{
@@ -1764,11 +1780,9 @@ export default function Navbar({
                       }}
                     >
                       <b style={{ fontSize: '13px', color: '#0b2545', display: 'block' }}>
-                        {profileDisplayName}
+                        Profile
                       </b>
-                      <small style={{ color: '#64748b', fontSize: '11px' }}>
-                        {user.role || 'TENANT'} • {user.email || user.phone}
-                      </small>
+                      <small style={{ color: '#64748b', fontSize: '11px' }}>Hi {user.full_name || profileDisplayName}</small>
                     </div>
 
                     {user.role === 'ADMIN' && (
@@ -1797,153 +1811,56 @@ export default function Navbar({
                         </button>
                       </>
                     )}
-                    <button
-                      type="button"
-                      className="nav-mega-btn"
-                      style={{ padding: '8px 12px', borderRadius: '8px' }}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        navigate('/tenant/profile');
-                      }}
-                    >
-                      ⚙️ Account Settings
+                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); handleProtectedPostProperty(); }}>
+                      Post Property Free
                     </button>
-                    <button
-                      type="button"
-                      className="nav-mega-btn"
-                      style={{ padding: '8px 12px', borderRadius: '8px' }}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        setActiveModal('addressBook');
-                      }}
-                    >
-                      📍 Address Book
+                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); navigate('/tenant/profile'); }}>
+                      Manage Profile
                     </button>
-                    <button
-                      type="button"
-                      className="nav-mega-btn"
-                      style={{ padding: '8px 12px', borderRadius: '8px' }}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        setActiveModal('payments');
-                      }}
+                    <div
+                      style={{ borderTop: '1px solid #e8e0d3', marginTop: '6px', paddingTop: '6px' }}
+                      onMouseEnter={() => setProfileActivityOpen(true)}
+                      onMouseLeave={() => setProfileActivityOpen(false)}
                     >
-                      💳 My Payments
-                    </button>
-
-                    <button
-                      type="button"
-                      className="nav-mega-btn"
-                      style={{
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        fontWeight: '700',
-                        color: '#1f4d3f',
-                        background: '#edf7f2',
-                      }}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        setShowBookedPropertiesModal(true);
-                      }}
-                    >
-                      🏠 Book Property
-                    </button>
-
-                    {/* ONLY SHOW MY PROPERTIES AND VISIT REQUESTS WHEN USER IS OWNER / HAS POSTED PROPERTY */}
-                    {isOwnerOrHasPosted && (
-                      <>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          style={{
-                            padding: '8px 12px',
-                            borderRadius: '8px',
-                            fontWeight: '600',
-                            color: '#0b2545',
-                          }}
-                          onClick={() => {
-                            setProfileOpen(false);
-                            setShowMyPropertiesModal(true);
-                          }}
-                        >
-                          🏠 My Properties
-                        </button>
-                        <button
-                          type="button"
-                          className="nav-mega-btn"
-                          style={{
-                            padding: '8px 12px',
-                            borderRadius: '8px',
-                            fontWeight: '700',
-                            color: '#1d4ed8',
-                            background: '#eff6ff',
-                          }}
-                          onClick={() => {
-                            setProfileOpen(false);
-                            setShowVisitRequestsModal(true);
-                          }}
-                        >
-                          📅 Visit Requests
-                        </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className="nav-mega-btn"
-                      style={{ padding: '8px 12px', borderRadius: '8px' }}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        setActiveModal('history');
-                      }}
-                    >
-                      🕘 Rental History
-                    </button>
-                    <button
-                      type="button"
-                      className="nav-mega-btn"
-                      style={{ padding: '8px 12px', borderRadius: '8px' }}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        setActiveModal('support');
-                      }}
-                    >
-                      ❓ Help &amp; Support
-                    </button>
-
-                    <div style={{ borderTop: '1px solid #e8e0d3', marginTop: '6px', paddingTop: '6px' }}>
-                      <p style={{ margin: '4px 12px 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        My Activity
-                      </p>
-                      <button
-                        type="button"
-                        className="nav-mega-btn"
-                        style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12.5px' }}
-                        onClick={() => { setProfileOpen(false); navigate('/tenant/search'); }}
-                      >
-                        🔍 Recent Searches
+                      <button type="button" className="nav-mega-btn" aria-expanded={profileActivityOpen} style={{ padding: '8px 12px', borderRadius: '8px', fontWeight: 800 }} onClick={() => setProfileActivityOpen(true)}>
+                        My Activity <span style={{ float: 'right' }}>{profileActivityOpen ? '−' : '+'}</span>
                       </button>
-                      <button
-                        type="button"
-                        className="nav-mega-btn"
-                        style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12.5px' }}
-                        onClick={() => { setProfileOpen(false); setShowBookedPropertiesModal(true); }}
-                      >
-                        ❤️ Saved &amp; Booked Properties
-                      </button>
-                      {isOwnerOrHasPosted && (
-                        <>
-                          <button
-                            type="button"
-                            className="nav-mega-btn"
-                            style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12.5px' }}
-                            onClick={() => { setProfileOpen(false); setShowMyPropertiesModal(true); }}
-                          >
-                            ⏳ Under Review &amp; My Listings
+                      {profileActivityOpen && (
+                        <div style={{ paddingBottom: '4px' }}>
+                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('recent'); }}>
+                            Recent Searches
                           </button>
-                        </>
+                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('saved'); }}>
+                            Saved Properties
+                          </button>
+                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('contacted'); }}>
+                            Contacted Properties
+                          </button>
+                          {isOwnerOrHasPosted && (
+                            <>
+                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('PENDING'); setShowMyPropertiesModal(true); }}>
+                                Under Review (Pending)
+                              </button>
+                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('UNBOOKED'); setShowMyPropertiesModal(true); }}>
+                                My Listings (Unbooked)
+                              </button>
+                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('BOOKED'); setShowMyPropertiesModal(true); }}>
+                                My Bookings (Booked)
+                              </button>
+                            </>
+                          )}
+                        </div>
                       )}
                     </div>
-
+                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowVisitRequestsModal(true); }}>
+                      View Responses
+                    </button>
+                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); navigate('/tenant/profile?tab=payments'); }}>
+                      My Payments &amp; Refunds
+                    </button>
+                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActiveModal('support'); }}>
+                      Help and Support
+                    </button>
                     <div style={{ height: '1px', background: '#e8e0d3', margin: '6px 0' }} />
 
                     <button
@@ -2117,6 +2034,7 @@ export default function Navbar({
       {/* MY PROPERTIES & REAL-TIME VERIFICATION TRACKER MODAL */}
       <MyPropertiesModal
         isOpen={showMyPropertiesModal}
+        initialView={myPropertiesView}
         onClose={() => setShowMyPropertiesModal(false)}
         onOpenPostProperty={() => setShowPostPropertyModal(true)}
         onOpenVisitRequests={() => {
@@ -2135,6 +2053,12 @@ export default function Navbar({
       <TenantBookedPropertiesModal
         isOpen={showBookedPropertiesModal}
         onClose={() => setShowBookedPropertiesModal(false)}
+      />
+
+      <TenantActivityPropertiesModal
+        isOpen={Boolean(activityModalMode)}
+        mode={activityModalMode || 'saved'}
+        onClose={() => setActivityModalMode(null)}
       />
 
       {/* SERVICE CART DRAWER */}

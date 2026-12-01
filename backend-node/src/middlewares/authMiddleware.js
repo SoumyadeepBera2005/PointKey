@@ -24,10 +24,13 @@ async function authMiddleware(req, res, next) {
     try {
       const db = require('../config/db');
       const [[u]] = await db.query(
-        'SELECT account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
+        'SELECT role, email, phone, account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
         [req.user.id]
       );
       if (u) {
+        req.user.role = u.role;
+        req.user.email = u.email;
+        req.user.phone = u.phone;
         req.user.account_status = u.account_status;
         req.user.strike_count = Number(u.strike_count || 0);
         req.user.unblock_appeal_status = u.unblock_appeal_status;
@@ -52,10 +55,13 @@ async function optionalAuth(req, _res, next) {
       try {
         const db = require('../config/db');
         const [[u]] = await db.query(
-          'SELECT account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
+          'SELECT role, email, phone, account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
           [req.user.id]
         );
         if (u) {
+          req.user.role = u.role;
+          req.user.email = u.email;
+          req.user.phone = u.phone;
           req.user.account_status = u.account_status;
           req.user.strike_count = Number(u.strike_count || 0);
           req.user.unblock_appeal_status = u.unblock_appeal_status;
@@ -72,7 +78,9 @@ async function optionalAuth(req, _res, next) {
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ message: 'Authentication required' });
-    if (!roles.includes(req.user.role)) {
+    const userRoles = new Set(String(req.user.role || '').toUpperCase().split(/[+|,\s]+/).filter(Boolean));
+    const allowed = roles.some((role) => userRoles.has(String(role).toUpperCase()));
+    if (!allowed) {
       return res.status(403).json({ message: 'Forbidden for this role' });
     }
     next();

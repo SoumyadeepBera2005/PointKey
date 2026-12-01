@@ -135,8 +135,8 @@ async function myListings(req, res, next) {
               p.rules_and_regulations, p.lister_type,
               ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
               (SELECT media_url FROM property_media m WHERE m.property_id = p.id ORDER BY m.is_cover DESC LIMIT 1) AS cover_url
-       FROM properties p WHERE (p.owner_id = ? OR p.id IN (SELECT property_id FROM visit_bookings WHERE tenant_id = ?)) ORDER BY p.created_at DESC`,
-      [req.user.id, req.user.id]
+       FROM properties p WHERE p.owner_id = ? ORDER BY p.created_at DESC`,
+      [req.user.id]
     );
     const parsedRows = rows.map((r) => {
       let photos = parseJson(r.photos);
@@ -275,15 +275,10 @@ async function createProperty(req, res, next) {
     const [[currentUser]] = await db.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
     if (currentUser && currentUser.role !== 'ADMIN') {
       const isBuilder = String(lister_type || '').toLowerCase().includes('builder');
-      let targetRole = currentUser.role;
-
-      if (currentUser.role === 'TENANT') {
-        targetRole = isBuilder ? 'TENANT+BUILDER' : 'TENANT+OWNER';
-      } else if (currentUser.role === 'TENANT+OWNER' && isBuilder) {
-        targetRole = 'TENANT+BUILDER';
-      } else if (!currentUser.role.includes('OWNER') && !currentUser.role.includes('BUILDER')) {
-        targetRole = isBuilder ? 'TENANT+BUILDER' : 'TENANT+OWNER';
-      }
+      const roles = new Set(String(currentUser.role || '').toUpperCase().split(/[+|,\s]+/).filter(Boolean));
+      roles.add('TENANT');
+      roles.add(isBuilder ? 'BUILDER' : 'OWNER');
+      const targetRole = ['TENANT', 'OWNER', 'BUILDER'].filter((role) => roles.has(role)).join('+');
 
       if (targetRole !== currentUser.role) {
         await db.query('UPDATE users SET role = ? WHERE id = ?', [targetRole, req.user.id]);

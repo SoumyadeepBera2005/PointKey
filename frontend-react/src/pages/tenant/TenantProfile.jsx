@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ChevronRight, Undo2, History, MapPin, Heart, Star, Receipt, Settings, ShieldCheck, LifeBuoy, Info, FileText, LogOut, CalendarClock, Loader2,
 } from 'lucide-react';
@@ -15,25 +15,131 @@ import { formatINR } from '../../utils/currencyFormatter';
 import { formatDate } from '../../utils/dateTimestampHelper';
 
 export default function TenantProfile() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [modal, setModal] = useState(null); // 'refunds' | 'history' | 'visits' | 'ratings' | 'receipts' | 'settings' | 'support' | 'about' | 'terms'
   const [refunds, setRefunds] = useState([]);
   const [visits, setVisits] = useState([]);
   const [receipts, setReceipts] = useState([]);
   const [toast, setToast] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [phoneInput, setPhoneInput] = useState(user?.phone || '');
+  const [phoneCode, setPhoneCode] = useState('');
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneDevOtp, setPhoneDevOtp] = useState('');
+  const [emailInput, setEmailInput] = useState(user?.email || '');
+  const [emailCode, setEmailCode] = useState('');
+  const [emailStage, setEmailStage] = useState('');
+  const [emailDevOtp, setEmailDevOtp] = useState('');
+
+  useEffect(() => {
+    if (user?.phone) setPhoneInput(user.phone);
+    if (user?.email) setEmailInput(user.email);
+  }, [user?.id, user?.phone, user?.email]);
 
   const open = async (key) => {
     setModal(key);
     try {
       if (key === 'refunds') setRefunds((await api.get('/payments/my-refunds')).data.payments || []);
-      if (key === 'visits') setVisits((await api.get('/visits/mine')).data.visits || []);
+      if (key === 'visits') {
+        const [visitRes, refundRes] = await Promise.all([api.get('/visits/mine'), api.get('/payments/my-refunds')]);
+        setVisits(visitRes.data.visits || []);
+        setRefunds(refundRes.data.payments || []);
+      }
       if (key === 'receipts') setReceipts((await api.get('/payments/receipts')).data.receipts || []);
+      if (key === 'payments') {
+        const [receiptRes, refundRes, visitRes] = await Promise.all([api.get('/payments/receipts'), api.get('/payments/my-refunds'), api.get('/visits/mine')]);
+        setReceipts(receiptRes.data.receipts || []);
+        setRefunds(refundRes.data.payments || []);
+        setVisits(visitRes.data.visits || []);
+      }
     } catch { /* ignore */ }
   };
 
+  useEffect(() => {
+    if (searchParams.get('tab') === 'payments') open('payments');
+  }, [searchParams]);
+
+  const requestPhoneOtp = async (event) => {
+    event?.preventDefault();
+    setBusy(true);
+    try {
+      const { data } = await api.post('/auth/profile/phone/request-otp', { phone: phoneInput });
+      setPhoneOtpSent(true);
+      setPhoneCode('');
+      setPhoneDevOtp(data.dev_otp || '');
+      setToast({ type: 'success', message: data.message || 'OTP sent to your current email.' });
+    } catch (error) {
+      setToast({ type: 'error', message: error.response?.data?.message || 'Could not send verification code.' });
+    } finally { setBusy(false); }
+  };
+
+  const verifyPhoneOtp = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await api.post('/auth/profile/phone/verify-otp', { code: phoneCode });
+      await refreshUser();
+      setPhoneOtpSent(false);
+      setPhoneDevOtp('');
+      setToast({ type: 'success', message: 'Phone number updated successfully.' });
+    } catch (error) {
+      setToast({ type: 'error', message: error.response?.data?.message || 'Phone verification failed.' });
+    } finally { setBusy(false); }
+  };
+
+  const requestEmailOtp = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const { data } = await api.post('/auth/profile/email/request-otp', { email: emailInput });
+      setEmailStage(data.stage || 'current');
+      setEmailCode('');
+      setEmailDevOtp(data.dev_otp || '');
+      setToast({ type: 'success', message: data.message || 'Verification code sent.' });
+    } catch (error) {
+      setToast({ type: 'error', message: error.response?.data?.message || 'Could not start email verification.' });
+    } finally { setBusy(false); }
+  };
+
+  const verifyEmailOtp = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const { data } = await api.post('/auth/profile/email/verify-otp', { code: emailCode });
+      setEmailCode('');
+      setEmailDevOtp(data.dev_otp || '');
+      if (data.stage === 'new') {
+        setEmailStage('new');
+        setToast({ type: 'success', message: data.message });
+      } else {
+        await refreshUser();
+        setEmailStage('');
+        setEmailDevOtp('');
+        setToast({ type: 'success', message: 'Email address updated successfully.' });
+      }
+    } catch (error) {
+      setToast({ type: 'error', message: error.response?.data?.message || 'Email verification failed.' });
+    } finally { setBusy(false); }
+  };
+
+  const requestVisitRefund = async (visit) => {
+    if (!visit.payment_id) return setToast({ type: 'error', message: 'No payment is linked to this visit request.' });
+    setBusy(true);
+    try {
+      await api.post(`/payments/${visit.payment_id}/refund`, { reason: 'Tenant did not like the room after the visit' });
+      const [visitRes, refundRes] = await Promise.all([api.get('/visits/mine'), api.get('/payments/my-refunds')]);
+      setVisits(visitRes.data.visits || []);
+      setRefunds(refundRes.data.payments || []);
+      setToast({ type: 'success', message: 'Refund request submitted. Track it under My Payments & Refunds.' });
+    } catch (error) {
+      setToast({ type: 'error', message: error.response?.data?.message || 'Could not submit refund request.' });
+    } finally { setBusy(false); }
+  };
+
   const MENU = [
+    { key: 'payments', label: 'My Payments & Refunds', sub: 'Receipts, payment dates and refunds', icon: Receipt, tone: 'text-violet-600 bg-violet-50' },
     { key: 'refunds', label: 'My Refunds', sub: '100% refund tracker', icon: Undo2, tone: 'text-emerald-600 bg-emerald-50' },
     { key: 'visits', label: 'My Bookings', sub: 'Visit slots & status', icon: CalendarClock, tone: 'text-sky-600 bg-sky-50' },
     { key: 'receipts', label: 'Payment Receipts', sub: 'All Razorpay receipts', icon: Receipt, tone: 'text-violet-600 bg-violet-50' },
@@ -56,7 +162,8 @@ export default function TenantProfile() {
         tenant_gender: form.get('tenant_gender'),
         tenant_occupation: form.get('tenant_occupation'),
       });
-      setToast({ type: 'success', message: 'Profile updated. Please login again to refresh.' });
+      await refreshUser();
+      setToast({ type: 'success', message: 'Profile updated successfully.' });
       setModal(null);
     } catch {
       setToast({ type: 'error', message: 'Update failed' });
@@ -85,6 +192,37 @@ export default function TenantProfile() {
           </div>
         </div>
 
+        <section className="glass-card mt-4 space-y-5 p-5">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-800">Manage Profile</h2>
+            <p className="mt-1 text-xs text-slate-500">Update your phone and email after verifying each change with OTP.</p>
+          </div>
+          <form onSubmit={phoneOtpSent ? verifyPhoneOtp : requestPhoneOtp} className="space-y-2 border-b border-slate-100 pb-5">
+            <label className="block text-xs font-bold text-slate-600" htmlFor="profile-phone">Phone number</label>
+            <div className="flex flex-wrap gap-2">
+              <input id="profile-phone" type="tel" value={phoneInput} onChange={(event) => setPhoneInput(event.target.value)} className="input min-w-[180px] flex-1" required readOnly={phoneOtpSent} />
+              {phoneOtpSent && <input aria-label="Phone update OTP" inputMode="numeric" maxLength={6} value={phoneCode} onChange={(event) => setPhoneCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit OTP" className="input w-32" required />}
+              <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Please wait…' : phoneOtpSent ? 'Verify phone' : 'Send OTP'}</button>
+              {phoneOtpSent && <button type="button" disabled={busy} onClick={() => requestPhoneOtp()} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">Resend OTP</button>}
+            </div>
+            {phoneOtpSent && <p className="text-xs text-slate-500">The code was sent to your current email: {user?.email}</p>}
+            {phoneDevOtp && <p className="text-xs font-bold text-amber-700">Development OTP: {phoneDevOtp}</p>}
+          </form>
+
+          <form onSubmit={emailStage ? verifyEmailOtp : requestEmailOtp} className="space-y-2">
+            <label className="block text-xs font-bold text-slate-600" htmlFor="profile-email">Email address</label>
+            <div className="flex flex-wrap gap-2">
+              <input id="profile-email" type="email" value={emailInput} onChange={(event) => setEmailInput(event.target.value)} className="input min-w-[220px] flex-1" required readOnly={Boolean(emailStage)} />
+              {emailStage && <input aria-label="Email update OTP" inputMode="numeric" maxLength={6} value={emailCode} onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit OTP" className="input w-32" required />}
+              <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Please wait…' : emailStage ? 'Verify OTP' : 'Change email'}</button>
+              {emailStage && <button type="button" disabled={busy} onClick={() => { setEmailStage(''); setEmailCode(''); setEmailDevOtp(''); }} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">Start over</button>}
+            </div>
+            {emailStage === 'current' && <p className="text-xs text-slate-500">First verify the code sent to your current email: {user?.email}</p>}
+            {emailStage === 'new' && <p className="text-xs text-slate-500">Now verify the code sent to the new email: {emailInput}</p>}
+            {emailDevOtp && <p className="text-xs font-bold text-amber-700">Development OTP: {emailDevOtp}</p>}
+          </form>
+        </section>
+
         <div className="glass-card mt-4 divide-y divide-slate-100 overflow-hidden">
           {MENU.map(({ key, label, sub, icon: Icon, tone }) => (
             <button key={key} onClick={() => open(key)} className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition hover:bg-slate-50">
@@ -104,6 +242,25 @@ export default function TenantProfile() {
       </main>
 
       {/* Modals */}
+      {modal === 'payments' && (
+        <Modal title="My Payments & Refunds" onClose={() => setModal(null)}>
+          {receipts.length === 0 ? <p className="text-sm text-slate-400">No payment receipts yet.</p> : (
+            <ul className="space-y-2">{receipts.map((receipt) => {
+              const refund = refunds.find((item) => String(item.id) === String(receipt.id));
+              const visit = visits.find((item) => String(item.payment_id) === String(receipt.id));
+              return (
+                <li key={receipt.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 text-sm">
+                  <span className="min-w-0"><b className="block truncate">{receipt.property_title || 'Property payment'}</b><span className="block text-xs text-slate-500">{formatDate(receipt.created_at)} · {receipt.payment_method || 'Payment'} · {receipt.gateway_txn_id || receipt.id}</span></span>
+                  <span className="text-right"><b className="block">{formatINR(receipt.amount)}</b><span className="text-xs font-bold text-slate-500">{refund?.status || receipt.status}</span></span>
+                  {visit && ['REQUESTED', 'CONFIRMED', 'RESCHEDULED'].includes(String(visit.status).toUpperCase()) && receipt.status === 'SUCCESS' && !['REFUND_REQUESTED', 'REFUNDED'].includes(refund?.status) && (
+                    <button type="button" disabled={busy} onClick={() => requestVisitRefund(visit)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 disabled:opacity-50">Request Refund</button>
+                  )}
+                </li>
+              );
+            })}</ul>
+          )}
+        </Modal>
+      )}
       {modal === 'refunds' && (
         <Modal title="My Refunds" onClose={() => setModal(null)}>
           {refunds.length === 0 ? <p className="text-sm text-slate-400">No refund activity yet. If a room isn&apos;t confirmed, request a refund from the property page.</p> : (
@@ -123,6 +280,9 @@ export default function TenantProfile() {
               <li key={v.id} className="rounded-xl border border-slate-100 p-3 text-sm">
                 <div className="flex items-center justify-between"><b>{v.property_title}</b><Badge tone={v.status === 'CONFIRMED' ? 'green' : v.status === 'CANCELLED' ? 'red' : 'amber'}>{v.status}</Badge></div>
                 <p className="mt-1 text-xs text-slate-500">{formatDate(v.visit_date)} · {v.time_slot}</p>
+                {v.payment_id && ['REQUESTED', 'CONFIRMED', 'RESCHEDULED'].includes(String(v.status).toUpperCase()) && !['REFUND_REQUESTED', 'REFUNDED'].includes(refunds.find((refund) => String(refund.id) === String(v.payment_id))?.status) && (
+                  <button type="button" disabled={busy} onClick={() => requestVisitRefund(v)} className="mt-2 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 disabled:opacity-50">Room not suitable? Request refund</button>
+                )}
               </li>
             ))}</ul>
           )}

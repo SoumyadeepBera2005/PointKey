@@ -15,6 +15,9 @@ try {
  * (single-process dev setups). Keys carry their own expiry timestamps.
  */
 const memStore = new Map();
+// When Redis fails for a key, its old value may still be readable. Prefer the
+// in-memory copy for that key so a failed SET cannot make a fresh OTP look old.
+const memoryAuthoritativeKeys = new Set();
 function memGet(key) {
   const entry = memStore.get(key);
   if (!entry) return null;
@@ -32,20 +35,32 @@ setInterval(() => {
 
 /** Best-effort cache helpers — never throw when Redis is unavailable. */
 async function cacheGet(key) {
+  if (memoryAuthoritativeKeys.has(key)) return memGet(key);
   try { const v = redis ? await redis.get(key) : null; if (v !== null && v !== undefined) return v; } catch { /* fall through */ }
   return memGet(key);
 }
 async function cacheSet(key, value, ttlSeconds = 60) {
-  try { if (redis) await redis.set(key, value, 'EX', ttlSeconds); } catch { /* fall through */ }
+  try {
+    if (!redis) throw new Error('Redis unavailable');
+    await redis.set(key, value, 'EX', ttlSeconds);
+    memoryAuthoritativeKeys.delete(key);
+  } catch {
+    memoryAuthoritativeKeys.add(key);
+  }
   memSet(key, value, ttlSeconds);
 }
 async function cacheDel(key) {
+  // Ignore a potentially stale Redis value if deletion cannot reach Redis.
+  memoryAuthoritativeKeys.add(key);
   try { if (redis) await redis.del(key); } catch { /* best effort */ }
   memStore.delete(key);
 }
 async function cacheFlushPrefix(prefix) {
   for (const k of memStore.keys()) {
-    if (String(k).startsWith(prefix)) memStore.delete(k);
+    if (String(k).startsWith(prefix)) {
+      memoryAuthoritativeKeys.add(k);
+      memStore.delete(k);
+    }
   }
   try {
     if (redis) {

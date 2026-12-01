@@ -526,12 +526,12 @@ export default function Navbar({
         }
 
         .pk-brand-logo-box {
-          height: 50px;
-          width: 50px;
+          height: 42px;
+          width: 42px;
           padding: 0;
           border-radius: 12px;
           overflow: hidden;
-          background: transparent;
+          background: #ffffff;
           border: 1px solid rgba(255, 255, 255, 0.25);
           display: flex;
           align-items: center;
@@ -707,6 +707,18 @@ export default function Navbar({
 
         .nav-group:hover .nav-mega {
           display: block;
+        }
+
+        /* Keep the tenant menu inside the viewport instead of centering its
+           wide panel on the first nav item (which can push it off the left). */
+        @media (min-width: 1024px) {
+          .pk-mega-nav > .nav-group:first-child > .nav-mega {
+            left: 0;
+            transform: none;
+            width: min(820px, calc(100vw - 32px)) !important;
+            max-height: calc(100vh - 100px);
+            overflow-y: auto;
+          }
         }
 
         .nav-mega-title {
@@ -947,7 +959,7 @@ export default function Navbar({
                 <img
                   src="/assets/images/pointkey-brand-logo.png"
                   alt="PointKey"
-                  style={{ height: '100%', width: '100%', objectFit: 'cover', transform: 'scale(1.2)' }}
+                  style={{ height: '145%', width: '145%', maxWidth: 'none', flexShrink: 0, objectFit: 'contain' }}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                   }}

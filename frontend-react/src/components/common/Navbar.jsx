@@ -568,8 +568,8 @@ export default function Navbar({
 
         .pk-header-inner {
           width: 100%;
-          max-width: 1360px;
-          margin: 0 auto;
+          max-width: none;
+          margin: 0;
           padding: 0 16px;
           height: 68px;
           display: flex;
@@ -583,7 +583,7 @@ export default function Navbar({
             display: grid;
             grid-template-columns: auto 1fr auto;
             height: 74px;
-            padding: 0 24px;
+            padding: 0 16px;
           }
         }
 
@@ -618,9 +618,13 @@ export default function Navbar({
         }
 
         .pk-brand-name {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
           font-size: 20px;
           font-weight: 900;
           letter-spacing: -0.5px;
+          line-height: 0.92;
           color: #ffffff;
           text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8), 0 2px 8px rgba(0, 0, 0, 0.6);
         }
@@ -630,7 +634,7 @@ export default function Navbar({
           color: #0B2545;
           padding: 1px 7px;
           border-radius: 7px;
-          margin-left: 3px;
+          margin-left: 0;
           text-shadow: none;
           display: inline-block;
         }
@@ -1537,12 +1541,27 @@ export default function Navbar({
                     </ul>
                   </div>
                   <div>
-                    <p className="nav-mega-title">Moving, Wi-Fi &amp; Lifestyle</p>
+                    <p className="nav-mega-title">Lifestyle</p>
                     <ul className="nav-mega-list">
-                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Packers &amp; Movers / Mini Truck</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Wi-Fi, Broadband &amp; DTH Setup</button></li>
                       <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Flatmate Search</button></li>
                       <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Fitness &amp; Wellness</button></li>
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="nav-mega-title">Moving &amp; Relocation</p>
+                    <ul className="nav-mega-list">
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Packers &amp; Movers</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Local Shifting</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Loading &amp; Unloading</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Mini Truck Booking</button></li>
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="nav-mega-title">Internet &amp; Connectivity</p>
+                    <ul className="nav-mega-list">
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Wi-Fi Installation</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Broadband Connection</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>DTH &amp; Cable TV</button></li>
                     </ul>
                   </div>
                 </div>

@@ -113,8 +113,8 @@ export default function FacilitiesCarousel({ onAddToCart }) {
                     onTouchEnd={() => animationRef.current?.play()}
                     className="group flex w-[84vw] shrink-0 flex-col overflow-hidden rounded-[1.35rem] border border-[#e6ddce] bg-[#fffdfa] shadow-[0_8px_22px_rgba(44,34,18,0.09)] transition duration-300 hover:-translate-y-2 hover:scale-[1.015] hover:shadow-[0_18px_35px_rgba(44,34,18,0.2)] sm:w-[calc((100vw-1rem)/2)] lg:w-[calc((100vw-3rem)/4)]"
                   >
-              <div className="relative h-48 shrink-0 overflow-hidden bg-slate-100 sm:h-56">
-                <img src={SRV_PHOTOS[category.key]} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" referrerPolicy="no-referrer" />
+              <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-[#0b2545]">
+                <img src={SRV_PHOTOS[category.key]} alt="" className="h-full w-full object-contain" loading="lazy" referrerPolicy="no-referrer" />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0b2545]/35 via-transparent to-transparent"></div>
                 <span className="absolute bottom-0 left-5 z-10 flex h-14 w-14 translate-y-1/2 items-center justify-center rounded-2xl border border-[#e8d7bc] bg-white text-xl shadow-[0_5px_14px_rgba(40,30,15,.16)] transition-transform duration-300 group-hover:scale-110" style={{ color: category.accent }}>
                   <i className={`fa-solid ${category.icon}`}></i>

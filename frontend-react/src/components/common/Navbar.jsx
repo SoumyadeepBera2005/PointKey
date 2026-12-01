@@ -16,6 +16,51 @@ function getRecentLocationsStorageKey(currentUser) {
   return uid ? `prent_recent_locations_${uid}` : 'prent_recent_locations_guest';
 }
 
+const CITY_AREAS = {
+  Kolkata: ['Salt Lake', 'New Town', 'Jadavpur', 'Garia', 'Tollygunge', 'Ballygunge', 'Behala', 'Howrah', 'Rajpur Sonarpur'],
+  Mumbai: ['Thane', 'Navi Mumbai', 'Andheri', 'Borivali', 'Dadar', 'Powai', 'Bandra', 'Kalyan'],
+  Delhi: ['Noida', 'Gurgaon', 'Ghaziabad', 'Faridabad', 'Dwarka', 'Rohini', 'Saket'],
+  'New Delhi': ['Noida', 'Gurgaon', 'Ghaziabad', 'Faridabad', 'Dwarka', 'Rohini', 'Saket'],
+  Bengaluru: ['Whitefield', 'Electronic City', 'Indiranagar', 'Marathahalli', 'Hebbal', 'Yelahanka'],
+  Bangalore: ['Whitefield', 'Electronic City', 'Indiranagar', 'Marathahalli', 'Hebbal', 'Yelahanka'],
+  Hyderabad: ['Gachibowli', 'Madhapur', 'Kukatpally', 'Miyapur', 'Kondapur', 'Secunderabad'],
+  Chennai: ['Tambaram', 'Velachery', 'Porur', 'Anna Nagar', 'OMR', 'Chromepet'],
+  Pune: ['Hinjawadi', 'Wakad', 'Kothrud', 'Hadapsar', 'Baner', 'Pimpri-Chinchwad'],
+  Ahmedabad: ['Gandhinagar', 'Bopal', 'Maninagar', 'Satellite', 'Thaltej'],
+  Gurgaon: ['Sohna Road', 'Golf Course Road', 'Dwarka Expressway', 'Manesar', 'Sector 56'],
+  Jaipur: ['Vaishali Nagar', 'Mansarovar', 'Jagatpura', 'Malviya Nagar', 'Sanganer'],
+  Lucknow: ['Gomti Nagar', 'Aliganj', 'Indira Nagar', 'Hazratganj', 'Sushant Golf City'],
+  Indore: ['Vijay Nagar', 'Rau', 'Bhawarkua', 'Palasia', 'Rajendra Nagar'],
+  Noida: ['Greater Noida', 'Ghaziabad', 'Indirapuram', 'Sector 62', 'Sector 137'],
+  'Navi Mumbai': ['Vashi', 'Nerul', 'Belapur', 'Kharghar', 'Panvel'],
+  Thane: ['Mulund', 'Mira Road', 'Kalyan', 'Dombivli', 'Ghodbunder Road'],
+  Bhubaneswar: ['Patia', 'Jayadev Vihar', 'Saheed Nagar', 'Khandagiri', 'Old Town'],
+  Guwahati: ['Dispur', 'Six Mile', 'Paltan Bazaar', 'Zoo Road', 'Lokhra'],
+  Agra: ['Sikandra', 'Tajganj', 'Dayal Bagh', 'Kamla Nagar'],
+  Bhopal: ['MP Nagar', 'Kolar Road', 'Arera Colony', 'Bawadiya Kalan'],
+  Chandigarh: ['Mohali', 'Panchkula', 'Zirakpur', 'Manimajra'],
+  Coimbatore: ['Peelamedu', 'Gandhipuram', 'Saravanampatti', 'RS Puram'],
+  Dehradun: ['Rajpur Road', 'Clement Town', 'Prem Nagar', 'Sahastradhara Road'],
+  Faridabad: ['NIT', 'Greater Faridabad', 'Ballabgarh', 'Sector 15'],
+  Ghaziabad: ['Indirapuram', 'Vaishali', 'Raj Nagar Extension', 'Crossings Republik'],
+  Kochi: ['Edappally', 'Kakkanad', 'Aluva', 'Fort Kochi'],
+  Ludhiana: ['Sarabha Nagar', 'Model Town', 'Ferozepur Road', 'Dugri'],
+  Mysore: ['Vijayanagar', 'Hebbal', 'Saraswathipuram', 'Jayalakshmipuram'],
+  Nagpur: ['Dharampeth', 'Manish Nagar', 'Hingna', 'Wardha Road'],
+  Nashik: ['College Road', 'Gangapur Road', 'Indira Nagar', 'Panchavati'],
+  Patna: ['Kankarbagh', 'Danapur', 'Boring Road', 'Phulwari Sharif'],
+  Raipur: ['Shankar Nagar', 'Telibandha', 'Avanti Vihar', 'Naya Raipur'],
+  Ranchi: ['Harmu', 'Morabadi', 'Lalpur', 'Kanke Road'],
+  Siliguri: ['Sevoke Road', 'Matigara', 'Hill Cart Road', 'Pradhan Nagar'],
+  Surat: ['Adajan', 'Vesu', 'Piplod', 'Varachha'],
+  Vadodara: ['Alkapuri', 'Manjalpur', 'Gotri', 'Vasna-Bhayli'],
+  Varanasi: ['Lanka', 'Sigra', 'Bhelupur', 'Ramnagar'],
+  Vijayawada: ['Benz Circle', 'Patamata', 'Poranki', 'Gannavaram'],
+};
+
+const POPULAR_CITIES = ['Ahmedabad', 'Bangalore', 'Chennai', 'Gurgaon', 'Hyderabad', 'Indore', 'Jaipur', 'Kolkata', 'Lucknow', 'Mumbai', 'Navi Mumbai', 'New Delhi', 'Noida', 'Pune', 'Thane', 'Bhubaneswar', 'Guwahati'];
+const OTHER_CITIES = ['Agra', 'Aurangabad', 'Bhiwandi', 'Bhopal', 'Chandigarh', 'Coimbatore', 'Dehradun', 'Faridabad', 'Ghaziabad', 'Goa', 'Gorakhpur', 'Jabalpur', 'Jodhpur', 'Kanpur', 'Kochi', 'Ludhiana', 'Mysore', 'Nagpur', 'Nashik', 'Patna', 'Raipur', 'Ranchi', 'Salem', 'Shimla', 'Siliguri', 'Surat', 'Thiruvananthapuram', 'Vadodara', 'Varanasi', 'Vijayawada'];
+
 function getNotificationVisual(notification) {
   const type = String(notification?.type || '').toUpperCase();
   if (/BLOCK|FAIL|ERROR|REJECT/.test(type)) {
@@ -59,6 +104,7 @@ export default function Navbar({
   // Location selector state
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationQuery, setLocationQuery] = useState('');
+  const manualLocationSelection = useRef(false);
   const [selectedLocationName, setSelectedLocationName] = useState(() => {
     try {
       return localStorage.getItem('prent_selected_location') || 'Kolkata';
@@ -411,7 +457,8 @@ export default function Navbar({
   }, []);
 
   // Handle location selection
-  const handleSelectLocation = (loc) => {
+  const handleSelectLocation = (loc, closeDropdown = true) => {
+    manualLocationSelection.current = true;
     setSelectedLocationName(loc);
     try {
       localStorage.setItem('prent_selected_location', loc);
@@ -423,7 +470,7 @@ export default function Navbar({
       }
     } catch {}
     if (onSelectLocation) onSelectLocation(loc);
-    setLocationOpen(false);
+    if (closeDropdown) setLocationOpen(false);
   };
 
   // Detect GPS Location
@@ -454,6 +501,30 @@ export default function Navbar({
     );
   };
 
+  useEffect(() => {
+    let hasSavedCity = false;
+    try { hasSavedCity = Boolean(localStorage.getItem('prent_selected_location')); } catch {}
+    if (hasSavedCity || !navigator.geolocation) return undefined;
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${pos.coords.latitude}&longitude=${pos.coords.longitude}&localityLanguage=en`)
+          .then((response) => response.json())
+          .then((data) => {
+            if (manualLocationSelection.current) return;
+            const city = data.city || data.locality || 'Kolkata';
+            setSelectedLocationName(city);
+            try { localStorage.setItem('prent_selected_location', city); } catch {}
+            onSelectLocation?.(city);
+          })
+          .catch(() => {});
+      },
+      () => {},
+      { timeout: 6000, maximumAge: 300000 }
+    );
+    return undefined;
+  }, []);
+
   const initialLetter = (() => {
     const emailAlpha = (user?.email || '').replace(/[^a-zA-Z]/g, '');
     if (emailAlpha.length >= 2) return emailAlpha.slice(0, 2).toUpperCase();
@@ -462,6 +533,7 @@ export default function Navbar({
     if (nameStr) return nameStr.slice(0, 2).toUpperCase();
     return 'U';
   })();
+  const nearbyCityOptions = CITY_AREAS[selectedLocationName] || [];
 
   return (
     <>
@@ -621,7 +693,34 @@ export default function Navbar({
 
         .pk-location-popover {
           left: 0;
-          width: min(340px, calc(100vw - 24px));
+          width: min(740px, calc(100vw - 250px));
+          max-height: min(72vh, 620px);
+          overflow-y: auto;
+        }
+
+        .pk-city-select-btn {
+          min-height: 40px;
+          max-width: 180px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          padding: 0 12px;
+          border: 1px solid transparent;
+          border-radius: 12px;
+          background: transparent;
+          color: #ffffff;
+          font-size: 13px;
+          font-weight: 800;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        @media (max-width: 640px) {
+          .pk-location-popover {
+            left: -110px;
+            width: calc(100vw - 24px);
+          }
         }
 
         @keyframes popFade {
@@ -975,23 +1074,22 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={() => setLocationOpen(!locationOpen)}
-                className="pk-nav-icon-btn"
+                className="pk-city-select-btn"
                 title={`Location: ${selectedLocationName}`}
                 aria-label="Choose location"
-                style={{ background: '#ffffff', borderColor: 'rgba(255,255,255,0.6)' }}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E11D48" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
-                  <circle cx="12" cy="10" r="2.5" />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedLocationName}</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={locationOpen ? 'm6 9 6 6 6-6' : 'm6 15 6-6 6 6'} />
                 </svg>
               </button>
 
               {locationOpen && (
-                <div className="pk-nav-popover pk-location-popover" style={{ width: 'min(92vw, 540px)' }}>
+                <div className="pk-nav-popover pk-location-popover">
                   <div style={{ padding: '14px 16px', borderBottom: '1px solid #e8e0d3', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                     <div>
                       <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 900, color: '#0b2545' }}>
-                        📍 INDIA · Choose City or Locality
+                        INDIA ? Choose City or Locality
                       </p>
                       <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: '#64748b' }}>
                         Find rental homes around your preferred city or area.
@@ -1067,20 +1165,10 @@ export default function Navbar({
 
                     <div>
                       <p style={{ margin: '0 0 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        Nearby &amp; Popular Areas (Kolkata)
+                        Nearby Cities in {selectedLocationName}
                       </p>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                        {[
-                          'Rajpur Sonarpur',
-                          'Jadavpur',
-                          'Garia',
-                          'Salt Lake',
-                          'New Town',
-                          'Kolkata',
-                          'Tollygunge',
-                          'Ballygunge',
-                          'Behala',
-                        ].map((loc) => (
+                        {nearbyCityOptions.length ? nearbyCityOptions.map((loc) => (
                           <button
                             key={loc}
                             type="button"
@@ -1098,7 +1186,7 @@ export default function Navbar({
                           >
                             {loc}
                           </button>
-                        ))}
+                        )) : <span style={{ color: '#64748b', fontSize: '11px' }}>Nearby localities will appear as listings are added.</span>}
                       </div>
                     </div>
 
@@ -1107,16 +1195,11 @@ export default function Navbar({
                         Popular Cities
                       </p>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '4px' }}>
-                        {[
-                          'Ahmedabad', 'Bangalore', 'Chennai', 'Gurgaon',
-                          'Hyderabad', 'Indore', 'Jaipur', 'Lucknow',
-                          'Mumbai', 'Navi Mumbai', 'New Delhi', 'Noida',
-                          'Pune', 'Thane', 'Bhubaneswar', 'Guwahati',
-                        ].map((cityItem) => (
+                        {POPULAR_CITIES.map((cityItem) => (
                           <button
                             key={cityItem}
                             type="button"
-                            onClick={() => handleSelectLocation(cityItem)}
+                            onClick={() => handleSelectLocation(cityItem, false)}
                             style={{
                               textAlign: 'left',
                               fontSize: '11.5px',
@@ -1128,6 +1211,24 @@ export default function Navbar({
                               border: 'none',
                               cursor: 'pointer',
                             }}
+                          >
+                            {cityItem}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p style={{ margin: '0 0 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Other Cities
+                      </p>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '2px 8px' }}>
+                        {OTHER_CITIES.map((cityItem) => (
+                          <button
+                            key={cityItem}
+                            type="button"
+                            onClick={() => handleSelectLocation(cityItem, false)}
+                            style={{ textAlign: 'left', fontSize: '11px', fontWeight: 500, padding: '3px 2px', color: '#475569', background: 'transparent', border: 'none', cursor: 'pointer' }}
                           >
                             {cityItem}
                           </button>
@@ -1478,50 +1579,6 @@ export default function Navbar({
               </div>
             </div>
 
-            {/* 6. Explore */}
-            <div className="nav-group">
-              <button
-                type="button"
-                className="nav-trigger"
-                onClick={() => navigate('/tenant/search')}
-              >
-                <span>Explore</span>
-                <span className="chevron">▼</span>
-              </button>
-              <div className="nav-mega" style={{ width: '760px', left: 'auto', right: 0, transform: 'none' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.1fr', gap: '22px' }}>
-                  <div>
-                    <p className="nav-mega-title">Properties in {selectedLocationName}</p>
-                    <ul className="nav-mega-list">
-                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?category=FLAT')}>Flats</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?category=ROOM')}>Rooms</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?category=PG')}>PG &amp; Hostels</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?category=MESS')}>Student Mess</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search?verified=true')}>Verified Properties</button></li>
-                    </ul>
-                  </div>
-                  <div>
-                    <p className="nav-mega-title">Popular Searches</p>
-                    <ul className="nav-mega-list">
-                      <li><button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation('Rajpur Sonarpur'); navigate('/tenant/search'); }}>Homes in Rajpur Sonarpur</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation('Salt Lake'); navigate('/tenant/search'); }}>Homes in Salt Lake</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation('Jadavpur'); navigate('/tenant/search'); }}>Homes in Jadavpur</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation('New Town'); navigate('/tenant/search'); }}>Homes in New Town</button></li>
-                    </ul>
-                  </div>
-                  <div style={{ background: '#f4f8ff', border: '1px solid #dbeafe', borderRadius: '14px', padding: '14px' }}>
-                    <span style={{ fontSize: '9.5px', fontWeight: 900, color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.08em' }}>INTRODUCING</span>
-                    <p style={{ margin: '2px 0 10px', fontSize: '16px', fontWeight: 900, color: '#0b2545' }}>Explore</p>
-                    <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#334155', lineHeight: 1.75 }}>
-                      <li>Understand localities</li>
-                      <li>Read Resident Reviews</li>
-                      <li>Check Price Trends</li>
-                      <li>Tools, Utilities &amp; more</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
           </nav>
 
           {/* Right: Post Property, Cart, Notifications & Profile/Login */}

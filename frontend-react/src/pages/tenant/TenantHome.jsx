@@ -30,6 +30,92 @@ const HERO_SLIDES = [
   'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=2000&q=85',
 ];
 
+const CITY_LOCATION_SUGGESTIONS = {
+  Kolkata: ['Gordaha', 'Gorachand Road', 'Goramari', 'Goran Bose', 'Gora Bazar', 'Salt Lake', 'New Town', 'Garia', 'Gariahat', 'Jadavpur', 'Ballygunge', 'Behala', 'Park Street', 'Dum Dum', 'Tollygunge', 'Howrah', 'Rajarhat', 'Kasba', 'Rajpur Sonarpur', 'Boral', 'Baral', 'Sonarpur', 'Baruipur', 'Narendrapur', 'Kamalgazi', 'Subhasgram'],
+  Mumbai: ['Andheri', 'Bandra', 'Borivali', 'Dadar', 'Powai', 'Thane', 'Navi Mumbai', 'Kalyan', 'Mira Road', 'Malad'],
+  Delhi: ['Dwarka', 'Rohini', 'Saket', 'South Delhi', 'Vasant Kunj', 'Karol Bagh', 'Lajpat Nagar'],
+  'New Delhi': ['Dwarka', 'Rohini', 'Saket', 'South Delhi', 'Vasant Kunj', 'Karol Bagh', 'Lajpat Nagar'],
+  Bangalore: ['Whitefield', 'Electronic City', 'Indiranagar', 'Marathahalli', 'Hebbal', 'Yelahanka'],
+  Bengaluru: ['Whitefield', 'Electronic City', 'Indiranagar', 'Marathahalli', 'Hebbal', 'Yelahanka'],
+  Hyderabad: ['Gachibowli', 'Madhapur', 'Kukatpally', 'Miyapur', 'Kondapur', 'Secunderabad'],
+  Chennai: ['Tambaram', 'Velachery', 'Porur', 'Anna Nagar', 'OMR', 'Chromepet'],
+  Pune: ['Hinjawadi', 'Wakad', 'Kothrud', 'Hadapsar', 'Baner', 'Pimpri-Chinchwad'],
+  'Salt Lake': ['Sector I', 'Sector II', 'Sector III', 'Sector V', 'Karunamoyee', 'City Centre 1'],
+  'New Town': ['Action Area 1', 'Action Area 2', 'Action Area 3', 'Rajarhat', 'Eco Park'],
+  Garia: ['Garia Station', 'Mahamayatala', 'Kavi Nazrul Metro', 'Garia More', 'Kamalgazi', 'Patuli', 'Boral', 'Narendrapur'],
+  Jadavpur: ['Jadavpur University', '8B Bus Stand', 'Sulekha', 'Santoshpur'],
+  'Rajpur Sonarpur': ['Boral', 'Baral', 'Boral Station', 'Rania', 'Sonarpur Station', 'Sonarpur Bazar', 'Narendrapur', 'Rajpur', 'Rajpur Bazar', 'Subhasgram', 'Mahamayatala', 'Kamalgazi', 'Garia-Sonarpur Connector', 'Panchasayar', 'Harinavi', 'Bidyanagar', 'Bamanghata'],
+  Boral: ['Boral Station', 'Rania', 'Boral Bazaar', 'Boral Main Road', 'Boral High School'],
+  Baruipur: ['Baruipur Station', 'Padmapukur', 'Madanpur', 'Khasmallik', 'Uttarbhag'],
+  Ballygunge: ['Ballygunge Phari', 'Gariahat', 'Southern Avenue', 'Hazra'],
+  Behala: ['Behala Chowrasta', 'Taratala', 'Parnasree', 'Thakurpukur'],
+};
+
+const CITY_SEARCH_BIASES = {
+  Kolkata: { lat: 22.5726, lng: 88.3639 },
+  Mumbai: { lat: 19.076, lng: 72.8777 },
+  Delhi: { lat: 28.6139, lng: 77.209 },
+  'New Delhi': { lat: 28.6139, lng: 77.209 },
+  Bangalore: { lat: 12.9716, lng: 77.5946 },
+  Bengaluru: { lat: 12.9716, lng: 77.5946 },
+  Hyderabad: { lat: 17.385, lng: 78.4867 },
+  Chennai: { lat: 13.0827, lng: 80.2707 },
+  Pune: { lat: 18.5204, lng: 73.8567 },
+  Garia: { lat: 22.4673, lng: 88.4 },
+  'Rajpur Sonarpur': { lat: 22.4388, lng: 88.432 },
+  Boral: { lat: 22.44427, lng: 88.37395 },
+  Baruipur: { lat: 22.3654, lng: 88.4325 },
+};
+
+const INDIAN_CITIES = [
+  'Ahmedabad', 'Agra', 'Amritsar', 'Bengaluru', 'Bhopal', 'Bhubaneswar', 'Chandigarh', 'Chennai', 'Coimbatore', 'Dehradun',
+  'Delhi', 'Dhanbad', 'Faridabad', 'Gurgaon', 'Guwahati', 'Gwalior', 'Hyderabad', 'Indore', 'Jaipur', 'Jabalpur', 'Jodhpur',
+  'Kanpur', 'Kochi', 'Kolkata', 'Kota', 'Lucknow', 'Ludhiana', 'Madurai', 'Meerut', 'Mumbai', 'Mysore', 'Nagpur', 'Nashik',
+  'Navi Mumbai', 'New Delhi', 'Noida', 'Patna', 'Pune', 'Raipur', 'Rajkot', 'Ranchi', 'Salem', 'Shimla', 'Siliguri', 'Surat',
+  'Thane', 'Thiruvananthapuram', 'Tiruchirappalli', 'Udaipur', 'Vadodara', 'Varanasi', 'Vijayawada', 'Visakhapatnam', 'Baruipur',
+];
+const LOCATION_PICKER_OPTIONS = [...new Set([...INDIAN_CITIES, ...Object.keys(CITY_LOCATION_SUGGESTIONS)])].sort((a, b) => a.localeCompare(b));
+
+// Local education fallback for places that are not consistently indexed by map autocomplete.
+// Future Institute address and coordinates are listed by WBJEEB and MAKAUT.
+const CITY_EDUCATION_SUGGESTIONS = {
+  Kolkata: [
+    { name: 'Future Institute of Technology', label: 'Future Institute of Technology, Boral Main Road, Garia', kind: 'college', isPointOfInterest: true, coordinates: { lat: 22.44427, lng: 88.37395 } },
+    { name: 'Dinabandhu Andrews College', label: 'Dinabandhu Andrews College, Garia, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Jadavpur University', label: 'Jadavpur University, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Netaji Subhash Engineering College', label: 'Netaji Subhash Engineering College, Garia, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Future Institute of Engineering and Management', label: 'Future Institute of Engineering and Management, Sonarpur, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Swami Vivekananda Institute of Science and Technology', label: 'Swami Vivekananda Institute of Science and Technology, Sonarpur, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'KPC Medical College and Hospital', label: 'KPC Medical College and Hospital, Jadavpur, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'University of Calcutta', label: 'University of Calcutta, College Street, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: "St. Xavier's College", label: "St. Xavier's College, Park Street, Kolkata", kind: 'college', isPointOfInterest: true },
+    { name: 'Asutosh College', label: 'Asutosh College, Hazra Road, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Scottish Church College', label: 'Scottish Church College, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Heritage Institute of Technology', label: 'Heritage Institute of Technology, Anandapur, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Institute of Engineering and Management', label: 'Institute of Engineering and Management, Salt Lake, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Baruipur College', label: 'Baruipur College, Purandarpur Math, Baruipur', kind: 'college', isPointOfInterest: true },
+  ],
+  Garia: [
+    { name: 'Future Institute of Technology', label: 'Future Institute of Technology, Boral Main Road, Garia', kind: 'college', isPointOfInterest: true, coordinates: { lat: 22.44427, lng: 88.37395 } },
+    { name: 'Dinabandhu Andrews College', label: 'Dinabandhu Andrews College, Garia, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Netaji Subhash Engineering College', label: 'Netaji Subhash Engineering College, Garia, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Future Institute of Engineering and Management', label: 'Future Institute of Engineering and Management, Sonarpur, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'Swami Vivekananda Institute of Science and Technology', label: 'Swami Vivekananda Institute of Science and Technology, Sonarpur, Kolkata', kind: 'college', isPointOfInterest: true },
+    { name: 'KPC Medical College and Hospital', label: 'KPC Medical College and Hospital, Jadavpur, Kolkata', kind: 'college', isPointOfInterest: true },
+  ],
+  Boral: [
+    { name: 'Future Institute of Technology', label: 'Future Institute of Technology, 240 Boral Main Road, Garia', kind: 'college', isPointOfInterest: true, coordinates: { lat: 22.44427, lng: 88.37395 } },
+  ],
+  'Rajpur Sonarpur': [
+    { name: 'Future Institute of Technology', label: 'Future Institute of Technology, Boral Main Road, Garia', kind: 'college', isPointOfInterest: true, coordinates: { lat: 22.44427, lng: 88.37395 } },
+    { name: 'Future Institute of Engineering and Management', label: 'Future Institute of Engineering and Management, Sonarpur', kind: 'college', isPointOfInterest: true },
+    { name: 'Swami Vivekananda Institute of Science and Technology', label: 'Swami Vivekananda Institute of Science and Technology, Sonarpur', kind: 'college', isPointOfInterest: true },
+  ],
+  Baruipur: [
+    { name: 'Baruipur College', label: 'Baruipur College, Purandarpur Math, Baruipur', kind: 'college', isPointOfInterest: true },
+  ],
+};
+
 const FAQS = [
   {
     q: 'How much security deposit is usually required when renting a Flat, Room, or PG?',
@@ -103,6 +189,16 @@ export default function TenantHome() {
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
+  const [locationInput, setLocationInput] = useState('');
+  const [selectedSearchAreas, setSelectedSearchAreas] = useState([]);
+  const [selectedAreaPoints, setSelectedAreaPoints] = useState({});
+  const [selectedAreaKinds, setSelectedAreaKinds] = useState({});
+  const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
+  const [remoteLocationOptions, setRemoteLocationOptions] = useState([]);
+  const [isSearchingLocations, setIsSearchingLocations] = useState(false);
+  const [nearbyPlaces, setNearbyPlaces] = useState([]);
+  const [nearbyPlacesArea, setNearbyPlacesArea] = useState('');
+  const [isLoadingNearbyPlaces, setIsLoadingNearbyPlaces] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All'); // 'All' | 'Flats' | 'Rooms' | 'PG' | 'Mess'
   const [budgetFilter, setBudgetFilter] = useState('ALL');
   const [facilityFilter, setFacilityFilter] = useState('ALL');
@@ -513,15 +609,196 @@ export default function TenantHome() {
     return deduped;
   }, [properties, getDeletedPropertyIds, isApprovedAndVerified]);
 
+  useEffect(() => {
+    const typed = locationInput.trim();
+    if (!showLocationSuggestions || typed.length < 2) {
+      setRemoteLocationOptions((current) => current.length ? [] : current);
+      setIsSearchingLocations(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const parentArea = selectedSearchAreas[selectedSearchAreas.length - 1];
+    const activeCity = selectedCity && !['All Cities', 'All Locations', 'All'].includes(selectedCity) ? selectedCity : '';
+    const bias = selectedAreaPoints[parentArea] || CITY_SEARCH_BIASES[parentArea] || CITY_SEARCH_BIASES[selectedCity];
+    const query = bias ? `${typed}, India` : `${typed}, ${[parentArea, activeCity, 'India'].filter(Boolean).join(', ')}`;
+    const params = new URLSearchParams({ q: query, countrycode: 'IN', limit: '50', lang: 'en' });
+    if (bias) {
+      params.set('lat', String(bias.lat));
+      params.set('lon', String(bias.lng));
+      params.set('zoom', '13');
+      params.set('location_bias_scale', '0.2');
+    }
+    const timer = window.setTimeout(async () => {
+      setIsSearchingLocations(true);
+      try {
+        const response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, { signal: controller.signal });
+        if (!response.ok) throw new Error('Location search failed');
+        const result = await response.json();
+        const options = (result.features || []).map((feature) => {
+          const place = feature.properties || {};
+          const name = place.name || place.street || place.locality || place.district || place.city;
+          const contextParts = [...new Set([place.district, place.city, place.state, place.country].filter((part) => part && part !== name))];
+          const coordinates = feature.geometry?.coordinates;
+          const isPointOfInterest = ['amenity', 'shop', 'office', 'tourism', 'leisure'].includes(String(place.osm_key || '').toLowerCase());
+          return name ? {
+            name,
+            label: [name, ...contextParts].join(', '),
+            coordinates: Array.isArray(coordinates) ? { lng: Number(coordinates[0]), lat: Number(coordinates[1]) } : null,
+            kind: isPointOfInterest ? (place.osm_value || place.osm_key) : 'locality',
+            isPointOfInterest,
+          } : null;
+        }).filter(Boolean);
+        setRemoteLocationOptions(options);
+      } catch (error) {
+        if (error.name !== 'AbortError') setRemoteLocationOptions([]);
+      } finally {
+        if (!controller.signal.aborted) setIsSearchingLocations(false);
+      }
+    }, 500);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [locationInput, selectedCity, selectedSearchAreas, showLocationSuggestions]);
+
+  const locationSuggestionOptions = useMemo(() => {
+    const city = String(selectedCity || '').trim();
+    const cityLower = city.toLowerCase();
+    const typed = locationInput.trim().toLowerCase();
+    const curated = CITY_LOCATION_SUGGESTIONS[city] || [];
+    const selectedArea = selectedSearchAreas[selectedSearchAreas.length - 1];
+    const curatedEducation = [...(CITY_EDUCATION_SUGGESTIONS[city] || []), ...(CITY_EDUCATION_SUGGESTIONS[selectedArea] || [])];
+    const curatedEducationByName = new Map(curatedEducation.map((option) => [option.name.toLowerCase(), option]));
+    const parentCity = ['Rajpur Sonarpur', 'Jadavpur', 'Garia', 'Salt Lake', 'New Town', 'Ballygunge', 'Behala'].includes(city)
+      ? 'Kolkata'
+      : city;
+    const isKolkataLocality = parentCity !== city;
+    const zoneAreas = CITY_LOCATION_SUGGESTIONS[city] || [];
+    const live = allProperties
+      .filter((property) => {
+        const belongsToCity = !parentCity || ['All Cities', 'All Locations', 'All'].includes(parentCity) || String(property.city || '').toLowerCase().includes(parentCity.toLowerCase());
+        if (!belongsToCity || !isKolkataLocality) return belongsToCity;
+        const propertyLocation = `${property.locality || ''} ${property.location || ''} ${property.title || ''}`.toLowerCase();
+        return propertyLocation.includes(cityLower) || zoneAreas.some((area) => propertyLocation.includes(area.toLowerCase()));
+      })
+      .map((property) => property.locality || property.location)
+      .filter(Boolean)
+      .map((location) => String(location).split(',')[0].trim());
+    const remoteNames = remoteLocationOptions.map((option) => option.name);
+    const remoteByName = new Map(remoteLocationOptions.map((option) => [option.name.toLowerCase(), option]));
+    return [...new Set([...remoteNames, ...curatedEducation.map((option) => option.name), ...curated, ...live])]
+      .filter((name) => name && !selectedSearchAreas.includes(name))
+      .filter((name) => !typed || name.toLowerCase().includes(typed))
+      .map((name) => remoteByName.get(name.toLowerCase()) || curatedEducationByName.get(name.toLowerCase()) || ({ name, label: name.toLowerCase().includes(cityLower) ? name : `${name}, ${city && !['All Cities', 'All Locations', 'All'].includes(city) ? city : 'India'}`, isPointOfInterest: false }));
+  }, [allProperties, locationInput, selectedCity, selectedSearchAreas, remoteLocationOptions]);
+
+  const addSearchArea = (areaOrOption) => {
+    const option = typeof areaOrOption === 'string' ? { name: areaOrOption } : areaOrOption;
+    const area = option.name;
+    setSelectedSearchAreas((current) => current.includes(area) ? current : [...current, area]);
+    if (option.coordinates) setSelectedAreaPoints((current) => ({ ...current, [area]: option.coordinates }));
+    setSelectedAreaKinds((current) => ({ ...current, [area]: option.isPointOfInterest ? option.kind : null }));
+    setLocationInput('');
+    setShowLocationSuggestions(false);
+  };
+
+  const selectedAreaFilters = selectedSearchAreas.filter((area) => !selectedAreaKinds[area]);
+
+  const loadNearbyPlaces = async () => {
+    const target = selectedSearchAreas[selectedSearchAreas.length - 1] || selectedCity;
+    if (!target || ['All Cities', 'All Locations', 'All'].includes(target)) return;
+
+    setNearbyPlacesArea(target);
+    setNearbyPlaces([]);
+    setIsLoadingNearbyPlaces(true);
+    try {
+      let point = selectedAreaPoints[target];
+      if (!point) {
+        const bias = CITY_SEARCH_BIASES[target] || CITY_SEARCH_BIASES[selectedCity];
+        const params = new URLSearchParams({ q: `${target}, India`, countrycode: 'IN', limit: '1', lang: 'en' });
+        if (bias) {
+          params.set('lat', String(bias.lat));
+          params.set('lon', String(bias.lng));
+          params.set('zoom', '13');
+          params.set('location_bias_scale', '0.2');
+        }
+        let response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`);
+        if (!response.ok) throw new Error('Could not locate this area');
+        let data = await response.json();
+        if (!data.features?.length && selectedCity && !['All Cities', 'All Locations', 'All'].includes(selectedCity) && selectedCity !== target) {
+          const fallbackParams = new URLSearchParams({ q: `${target}, ${selectedCity}, India`, countrycode: 'IN', limit: '1', lang: 'en' });
+          response = await fetch(`https://photon.komoot.io/api/?${fallbackParams.toString()}`);
+          if (response.ok) data = await response.json();
+        }
+        const coordinates = data.features?.[0]?.geometry?.coordinates;
+        if (!Array.isArray(coordinates)) throw new Error('No coordinates found');
+        point = { lng: Number(coordinates[0]), lat: Number(coordinates[1]) };
+      }
+
+      const categories = [
+        { title: 'Schools', tag: 'amenity:school' },
+        { title: 'Colleges', tag: 'amenity:college' },
+        { title: 'Shops', tag: 'shop' },
+      ];
+      const results = await Promise.all(categories.map(async (category) => {
+        const params = new URLSearchParams({
+          lat: String(point.lat),
+          lon: String(point.lng),
+          radius: '3',
+          osm_tag: category.tag,
+          limit: '50',
+          lang: 'en',
+        });
+        const response = await fetch(`https://photon.komoot.io/reverse?${params.toString()}`);
+        if (!response.ok) return [];
+        const data = await response.json();
+        return (data.features || []).map((feature) => {
+          const place = feature.properties || {};
+          const coords = feature.geometry?.coordinates;
+          return {
+            name: place.name || place.street || category.title,
+            category: category.title,
+            address: [place.street, place.district, place.city].filter(Boolean).join(', '),
+            coordinates: Array.isArray(coords) ? { lng: Number(coords[0]), lat: Number(coords[1]) } : point,
+            osmId: place.osm_id,
+          };
+        });
+      }));
+      const unique = new Map();
+      results.flat().forEach((place) => unique.set(`${place.category}:${place.osmId || place.name}`, place));
+      (CITY_EDUCATION_SUGGESTIONS[target] || []).forEach((college) => {
+        unique.set(`Colleges:${college.name}`, {
+          name: college.name,
+          category: 'Colleges',
+          address: college.label,
+          coordinates: college.coordinates || point,
+        });
+      });
+      setNearbyPlaces([...unique.values()]);
+    } catch {
+      setNearbyPlaces([]);
+    } finally {
+      setIsLoadingNearbyPlaces(false);
+    }
+  };
+
   // Filter properties
   const filteredListings = allProperties.filter((prop) => {
     // City filter
-    if (selectedCity && selectedCity !== 'All Cities' && selectedCity !== 'All') {
+    if (selectedCity && selectedCity !== 'All Cities' && selectedCity !== 'All Locations' && selectedCity !== 'All') {
       const cityLower = selectedCity.toLowerCase().trim();
       const pCity = (prop.city || 'Kolkata').toLowerCase();
-      const pLoc = (prop.location || '').toLowerCase();
+      const pLoc = `${prop.locality || ''} ${prop.location || ''}`.toLowerCase();
       const pKeywords = (prop.keywords || '').toLowerCase();
       const pTitle = (prop.title || '').toLowerCase();
+      const cityAreaMatch = (CITY_LOCATION_SUGGESTIONS[selectedCity] || []).some((area) =>
+        pLoc.includes(area.toLowerCase()) || pTitle.includes(area.toLowerCase()) || pKeywords.includes(area.toLowerCase())
+      );
+      const selectedLocationMatch = selectedAreaFilters.some((area) =>
+        pLoc.includes(area.toLowerCase()) || pTitle.includes(area.toLowerCase()) || pKeywords.includes(area.toLowerCase())
+      );
 
       // If selectedCity is 'Purba Medinipur' or contains 'medinipur'
       const isMedinipurQuery = cityLower.includes('medinipur') || cityLower.includes('midnapore');
@@ -550,6 +827,8 @@ export default function TenantHome() {
       const matchesCity =
         (isMedinipurQuery && (pCity.includes('medinipur') || isMedinipurLocality || pKeywords.includes('medinipur'))) ||
         (isKolkataQuery && (pCity.includes('kolkata') || isKolkataLocality || pKeywords.includes('kolkata'))) ||
+        cityAreaMatch ||
+        selectedLocationMatch ||
         pCity.includes(cityLower) ||
         cityLower.includes(pCity) ||
         pLoc.includes(cityLower) ||
@@ -558,6 +837,11 @@ export default function TenantHome() {
         pKeywords.includes(cityLower);
 
       if (!matchesCity) return false;
+    }
+
+    if (selectedAreaFilters.length) {
+      const locationText = `${prop.locality || ''} ${prop.location || ''} ${prop.title || ''} ${prop.keywords || ''}`.toLowerCase();
+      if (!selectedAreaFilters.some((area) => locationText.includes(area.toLowerCase()))) return false;
     }
 
     // Category filter
@@ -641,6 +925,10 @@ export default function TenantHome() {
     setSearchQuery('');
     setSelectedCategory('All');
     setSelectedCity('Kolkata');
+    setSelectedSearchAreas([]);
+    setSelectedAreaPoints({});
+    setSelectedAreaKinds({});
+    setNearbyPlacesArea('');
     setSortOption('featured');
     setActivePillar('SearchKart');
   };
@@ -2100,11 +2388,11 @@ export default function TenantHome() {
         onSwitchPillar={(pillar) => setActivePillar(pillar)}
         onSelectLocation={(loc) => {
           setSelectedCity(loc);
-          if (loc !== 'All Locations' && loc !== 'All Cities') {
-            setSearchQuery(loc);
-          } else {
-            setSearchQuery('');
-          }
+          setSelectedSearchAreas([]);
+          setSelectedAreaPoints({});
+          setSelectedAreaKinds({});
+          setNearbyPlacesArea('');
+          setSearchQuery('');
           showToast(`Filtered listings in ${loc}`);
         }}
         onOpenServices={() => setActivePillar('FacilityKart')}
@@ -2123,7 +2411,7 @@ export default function TenantHome() {
                 <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
                 <circle cx="12" cy="10" r="2.5" />
               </svg>
-              <select value={selectedCity} onChange={(e) => setSelectedCity(e.target.value)} className="w-full min-w-0 truncate bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Select Location">
+              <select value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setSelectedSearchAreas([]); setSelectedAreaPoints({}); setSelectedAreaKinds({}); setNearbyPlacesArea(''); setSearchQuery(''); }} className="w-full min-w-0 truncate bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Select Location">
                 <option value="All Cities">Select Location</option>
                 <option value="Kolkata">Kolkata</option>
                 <option value="Rajpur Sonarpur">Rajpur Sonarpur</option>
@@ -2202,25 +2490,78 @@ export default function TenantHome() {
           <div ref={heroSearchRef} className="max-w-4xl w-full mx-auto bg-white rounded-full shadow-2xl border border-white/90 p-1.5 sm:p-2">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0">
               {/* 1. Select Location */}
-              <div className="flex items-center gap-2 px-4 py-2 sm:border-r border-slate-200 flex-1 min-w-0">
+              <div className="relative flex flex-1 min-w-0 flex-wrap items-center gap-1.5 px-3 py-2 sm:border-r border-slate-200">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E11D48" strokeWidth="2.4" className="shrink-0">
                   <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
                   <circle cx="12" cy="10" r="2.5" />
                 </svg>
                 <select
                   value={selectedCity}
-                  onChange={(e) => setSelectedCity(e.target.value)}
-                  className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer truncate"
+                  onChange={(e) => {
+                    setSelectedCity(e.target.value);
+                    setSelectedSearchAreas([]);
+                    setSelectedAreaPoints({});
+                    setSelectedAreaKinds({});
+                    setNearbyPlacesArea('');
+                    setLocationInput('');
+                  }}
+                  className="max-w-[118px] bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer truncate"
                   aria-label="Select Location"
                 >
                   <option value="All Cities">Select Location</option>
-                  <option value="Kolkata">Kolkata</option>
-                  <option value="Rajpur Sonarpur">Rajpur Sonarpur</option>
-                  <option value="Jadavpur">Jadavpur</option>
-                  <option value="Garia">Garia</option>
-                  <option value="Salt Lake">Salt Lake</option>
-                  <option value="New Town">New Town</option>
+                  <option value="All Locations">All Locations</option>
+                  {!LOCATION_PICKER_OPTIONS.includes(selectedCity) && <option value={selectedCity}>{selectedCity}</option>}
+                  {LOCATION_PICKER_OPTIONS.map((place) => <option key={place} value={place}>{place}</option>)}
                 </select>
+                {selectedSearchAreas.map((area) => (
+                  <span key={area} className="inline-flex max-w-[145px] items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-[#0b2545]">
+                    <span className="truncate">{area}</span>
+                    <button type="button" onClick={() => {
+                      setSelectedSearchAreas((current) => current.filter((item) => item !== area));
+                      setSelectedAreaPoints((current) => { const next = { ...current }; delete next[area]; return next; });
+                      setSelectedAreaKinds((current) => { const next = { ...current }; delete next[area]; return next; });
+                    }} className="shrink-0 text-slate-500 hover:text-rose-600" aria-label={`Remove ${area}`}>&times;</button>
+                  </span>
+                ))}
+                <input
+                  type="search"
+                  value={locationInput}
+                  onFocus={() => setShowLocationSuggestions(true)}
+                  onChange={(event) => {
+                    setLocationInput(event.target.value);
+                    setShowLocationSuggestions(true);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && locationInput.trim()) {
+                      event.preventDefault();
+                      addSearchArea(locationSuggestionOptions[0] || locationInput.trim());
+                    }
+                    if (event.key === 'Escape') setShowLocationSuggestions(false);
+                  }}
+                  placeholder="Add more locations..."
+                  className="min-w-[90px] flex-1 border-0 bg-transparent px-1 py-1 text-xs font-medium text-[#0b2545] outline-none placeholder:text-slate-400 sm:text-sm"
+                  aria-label="Search city localities"
+                />
+                {showLocationSuggestions && locationInput.trim() && (
+                  <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-[280px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl" onMouseDown={(event) => event.preventDefault()}>
+                    <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      {locationInput.trim() ? 'Matching locations' : 'You can enter a city or locality'}
+                    </p>
+                    {locationSuggestionOptions.length ? locationSuggestionOptions.map((option) => (
+                      <button key={`${option.name}-${option.label}`} type="button" onClick={() => addSearchArea(option)} className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-slate-700 hover:bg-rose-50">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600"><i className="fa-solid fa-location-dot text-xs"></i></span>
+                        <span className="min-w-0"><span className="font-semibold">{option.name}</span><span className="ml-1 text-xs text-slate-500">{option.label.includes(',') ? `, ${option.label.split(',').slice(1).join(',').trim()}` : ''}</span>{option.isPointOfInterest && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase text-blue-700">{option.kind}</span>}</span>
+                      </button>
+                    )) : isSearchingLocations ? (
+                      <p className="px-4 py-3 text-xs text-slate-500">Searching places in {selectedCity}...</p>
+                    ) : (
+                      <p className="px-4 py-3 text-xs text-slate-500">No matching places. Press Enter to add &quot;{locationInput}&quot;.</p>
+                    )}
+                    <div className="mt-1 border-t border-slate-100 px-4 pt-2 text-[10px] text-slate-400">
+                      Place data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a> &middot; Search by Photon
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* 2. Property Type (All / Rooms / Flats / PGs / Messes) */}
@@ -2277,7 +2618,11 @@ export default function TenantHome() {
               {/* 5. Search Button */}
               <button
                 type="button"
-                onClick={scrollToListings}
+                onClick={() => {
+                  setShowLocationSuggestions(false);
+                  loadNearbyPlaces();
+                  scrollToListings();
+                }}
                 className="shrink-0 h-11 px-6 rounded-full bg-[#FF9A1F] hover:bg-[#ea8408] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
                 aria-label="Search Properties"
               >
@@ -2347,31 +2692,6 @@ export default function TenantHome() {
           </div>
         </div>
       </section>
-
-      {/* POPULAR LOCATIONS BAR DIRECTLY UNDER HERO */}
-      <div className="relative z-30 bg-white border-b border-[#e8e0d3] shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs sm:text-sm">
-          <span className="font-extrabold text-[#0b2545] mr-1 flex items-center gap-1.5">
-            <span style={{ color: '#FF9A1F', fontSize: '14px' }}>📍</span>
-            <span>Popular Locations:</span>
-          </span>
-          {['Rajpur Sonarpur', 'Jadavpur', 'Garia', 'Salt Lake', 'New Town'].map((loc) => (
-            <button
-              key={loc}
-              type="button"
-              onClick={() => {
-                setSelectedCity(loc);
-                setSearchQuery(loc);
-                showToast(`Filtered listings for ${loc}`);
-                scrollToListings();
-              }}
-              className="px-3.5 py-1 rounded-full bg-[#f6f1e7] hover:bg-[#FF9A1F] hover:text-white text-[#0b2545] font-semibold border border-[#d8cba9] transition cursor-pointer"
-            >
-              {loc}
-            </button>
-          ))}
-        </div>
-      </div>
 
       {/* MAIN CONTENT AREA */}
       <main className="pk-main-content">
@@ -2483,6 +2803,45 @@ export default function TenantHome() {
                 </button>
               </div>
             </div>
+
+            {nearbyPlacesArea && (
+              <section className="mb-7 rounded-2xl border border-[#d8e3f0] bg-white p-4 shadow-sm sm:p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-black text-[#0b2545]">Schools, colleges &amp; shops near {nearbyPlacesArea}</h3>
+                    <p className="mt-1 text-xs text-slate-500">Nearby places within about 3 km of this location.</p>
+                  </div>
+                  <button type="button" onClick={() => setNearbyPlacesArea('')} className="rounded-full px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-100">Hide</button>
+                </div>
+                {isLoadingNearbyPlaces ? (
+                  <p className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">Finding schools, colleges and shops near {nearbyPlacesArea}...</p>
+                ) : nearbyPlaces.length ? (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {nearbyPlaces.map((place) => (
+                      <a
+                        key={`${place.category}:${place.osmId || place.name}`}
+                        href={`https://www.google.com/maps/search/?api=1&query=${place.coordinates.lat},${place.coordinates.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-inherit no-underline transition hover:border-blue-200 hover:bg-blue-50"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-blue-700 shadow-sm">
+                          <i className={`fa-solid ${place.category === 'Schools' ? 'fa-school' : place.category === 'Colleges' ? 'fa-graduation-cap' : 'fa-shop'}`}></i>
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-bold text-[#0b2545]">{place.name}</span>
+                          <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-blue-700">{place.category}</span>
+                          {place.address && <span className="mt-0.5 block truncate text-[11px] text-slate-500">{place.address}</span>}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">No nearby places were found in the map data for this location.</p>
+                )}
+                <p className="mt-3 text-[10px] text-slate-400">Place data &copy; OpenStreetMap contributors &middot; Search by Photon</p>
+              </section>
+            )}
 
             {/* Property Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

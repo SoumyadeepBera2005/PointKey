@@ -821,12 +821,22 @@ export default function Navbar({
         }
 
         .nav-mega-title {
-          font-size: 11px;
+          display: inline-block;
+          font-size: 13px;
           font-weight: 900;
           text-transform: uppercase;
-          letter-spacing: 0.6px;
-          color: #64748b;
+          letter-spacing: 0.75px;
+          color: #0b2545;
+          border-bottom: 2px solid #ff9a1f;
+          padding-bottom: 3px;
           margin-bottom: 12px;
+        }
+
+        .nav-feature-card {
+          background: transparent;
+          border: none;
+          border-radius: 0;
+          padding: 14px;
         }
 
         .nav-mega-list {
@@ -1311,7 +1321,7 @@ export default function Navbar({
                     </ul>
                   </div>
                   <div>
-                    <p className="nav-mega-title">In Your Location &amp; Criteria</p>
+                    <p className="nav-mega-title">IN YOUR LOCATION AND BASED ON YOUR CRITERIA</p>
                     <ul className="nav-mega-list">
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={() => navigate('/tenant/search')}>
@@ -1345,7 +1355,7 @@ export default function Navbar({
                       </li>
                     </ul>
                   </div>
-                  <div style={{ background: '#f4f8ff', border: '1px solid #dbeafe', borderRadius: '14px', padding: '14px' }}>
+                  <div className="nav-feature-card">
                     <p className="nav-mega-title" style={{ color: '#0b2545', marginBottom: '10px' }}>Tenant Services</p>
                     <ul className="nav-mega-list">
                       <li>
@@ -1421,7 +1431,7 @@ export default function Navbar({
                       </li>
                     </ul>
                   </div>
-                  <div style={{ background: '#faf6ee', border: '1px solid #eadfc8', borderRadius: '14px', padding: '14px' }}>
+                  <div className="nav-feature-card">
                     <p className="nav-mega-title" style={{ color: '#0b2545', marginBottom: '8px' }}>Who It&apos;s For (Owners)</p>
                     <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#475569', lineHeight: 1.7 }}>
                       <li>Individual flat owners</li>
@@ -1482,7 +1492,7 @@ export default function Navbar({
                       </li>
                     </ul>
                   </div>
-                  <div style={{ background: '#f4f8ff', border: '1px solid #dbeafe', borderRadius: '14px', padding: '14px' }}>
+                  <div className="nav-feature-card">
                     <p className="nav-mega-title" style={{ color: '#0b2545', marginBottom: '8px' }}>Who It&apos;s For (Builders)</p>
                     <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#475569', lineHeight: 1.7 }}>
                       <li>Real estate developers</li>

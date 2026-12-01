@@ -2463,7 +2463,7 @@ export default function TenantHome() {
       </div>
 
       {/* ==================== 2. HERO SECTION WITH 7-IMAGE LOOPING SLIDESHOW ==================== */}
-      <section id="top" className="relative overflow-hidden bg-[#0b2545] flex min-h-[580px] sm:min-h-[660px] -mt-[68px] lg:-mt-[74px] pt-[68px] lg:pt-[74px]">
+      <section id="top" className="relative overflow-hidden bg-[#0b2545] flex min-h-[100svh] -mt-[68px] lg:-mt-[74px] pt-[68px] lg:pt-[74px]">
         {/* Animated background slideshow (7 images, looping) */}
         <div className="hero-bg" aria-hidden="true">
           <div className="hero-slide" style={{ backgroundImage: "url('/assets/images/hero-slide-1.jpg')" }} />
@@ -2476,7 +2476,7 @@ export default function TenantHome() {
         </div>
         <div className="hero-overlay" />
 
-        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col justify-center gap-5 sm:gap-6 min-h-[540px] sm:min-h-[620px] z-10">
+        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col justify-center gap-5 sm:gap-6 min-h-[calc(100svh-68px)] lg:min-h-[calc(100svh-74px)] z-10">
           <div className="text-center max-w-4xl mx-auto">
             <h1 className="hero-text-shadow text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
               Find Direct <span className="hero-word">Rooms</span>, <span className="hero-word">Flats</span>, <span className="hero-word">PGs</span> &amp; <span className="hero-word">Messes</span> — Zero Brokerage, <span className="hero-word">Save Time &amp; Energy</span>

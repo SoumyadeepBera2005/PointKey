@@ -533,6 +533,7 @@ export default function Navbar({
     if (nameStr) return nameStr.slice(0, 2).toUpperCase();
     return 'U';
   })();
+  const profileDisplayName = user?.email?.split('@')[0] || user?.full_name || user?.name || 'User';
   const nearbyCityOptions = CITY_AREAS[selectedLocationName] || [];
 
   return (
@@ -840,7 +841,19 @@ export default function Navbar({
           background: transparent;
           border: none;
           border-radius: 0;
-          padding: 14px;
+          padding: 0;
+        }
+
+        .nav-feature-list {
+          list-style: none;
+          margin: 0;
+          padding: 0;
+          display: grid;
+          gap: 10px;
+          font-size: 13px;
+          font-weight: 600;
+          line-height: 1.5;
+          color: #1e293b;
         }
 
         .nav-mega-list {
@@ -1313,16 +1326,6 @@ export default function Navbar({
                         </button>
                       </li>
                     </ul>
-                    <p className="nav-mega-title" style={{ marginTop: '14px' }}>Popular Areas</p>
-                    <ul className="nav-mega-list">
-                      {['Rajpur Sonarpur', 'Jadavpur', 'Garia', 'Salt Lake', 'New Town'].map((loc) => (
-                        <li key={loc}>
-                          <button type="button" className="nav-mega-btn" onClick={() => { handleSelectLocation(loc); onSwitchPillar?.('SearchKart'); }}>
-                            {loc}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
                   </div>
                   <div>
                     <p className="nav-mega-title">IN YOUR LOCATION AND BASED ON YOUR CRITERIA</p>
@@ -1436,8 +1439,8 @@ export default function Navbar({
                     </ul>
                   </div>
                   <div className="nav-feature-card">
-                    <p className="nav-mega-title" style={{ color: '#0b2545', marginBottom: '8px' }}>Who It&apos;s For (Owners)</p>
-                    <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#475569', lineHeight: 1.7 }}>
+                    <p className="nav-mega-title">Who It&apos;s For (Owners)</p>
+                    <ul className="nav-feature-list">
                       <li>Individual flat owners</li>
                       <li>Independent house owners</li>
                       <li>Apartment owners</li>
@@ -1497,8 +1500,8 @@ export default function Navbar({
                     </ul>
                   </div>
                   <div className="nav-feature-card">
-                    <p className="nav-mega-title" style={{ color: '#0b2545', marginBottom: '8px' }}>Who It&apos;s For (Builders)</p>
-                    <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#475569', lineHeight: 1.7 }}>
+                    <p className="nav-mega-title">Who It&apos;s For (Builders)</p>
+                    <ul className="nav-feature-list">
                       <li>Real estate developers</li>
                       <li>Apartment project developers</li>
                       <li>Residential project companies</li>
@@ -1541,13 +1544,6 @@ export default function Navbar({
                     </ul>
                   </div>
                   <div>
-                    <p className="nav-mega-title">Lifestyle</p>
-                    <ul className="nav-mega-list">
-                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Flatmate Search</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Fitness &amp; Wellness</button></li>
-                    </ul>
-                  </div>
-                  <div>
                     <p className="nav-mega-title">Moving &amp; Relocation</p>
                     <ul className="nav-mega-list">
                       <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Packers &amp; Movers</button></li>
@@ -1557,11 +1553,10 @@ export default function Navbar({
                     </ul>
                   </div>
                   <div>
-                    <p className="nav-mega-title">Internet &amp; Connectivity</p>
+                    <p className="nav-mega-title">Lifestyle</p>
                     <ul className="nav-mega-list">
-                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Wi-Fi Installation</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Broadband Connection</button></li>
-                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>DTH &amp; Cable TV</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Flatmate Search</button></li>
+                      <li><button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>Fitness &amp; Wellness</button></li>
                     </ul>
                   </div>
                 </div>
@@ -1769,7 +1764,7 @@ export default function Navbar({
                       }}
                     >
                       <b style={{ fontSize: '13px', color: '#0b2545', display: 'block' }}>
-                        {user.name || 'User'}
+                        {profileDisplayName}
                       </b>
                       <small style={{ color: '#64748b', fontSize: '11px' }}>
                         {user.role || 'TENANT'} • {user.email || user.phone}

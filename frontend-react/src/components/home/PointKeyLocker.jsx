@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { useAuth } from '../../context/AuthContext';
 
 function LockerCardVisual({ kind }) {
   if (kind === 'summary') {
@@ -41,28 +40,9 @@ function LockerCardVisual({ kind }) {
   );
 }
 
-export default function PointKeyLocker({ onOpenAuth }) {
-  const { user } = useAuth();
+export default function PointKeyLocker() {
   const sectionRef = useRef(null);
   const [hasEnteredViewport, setHasEnteredViewport] = useState(false);
-  const isTenant = user?.role !== 'Owner' && user?.role !== 'Builder';
-  const roleLabel = user ? (user.role || 'Tenant') : 'Tenant';
-
-  // Sample or stored bills / records
-  const [records] = useState(() => {
-    try {
-      const saved = localStorage.getItem('pointkey_locker_records');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return [
-      { id: 1, title: 'Apartment Monthly Rent - Current Month', kind: 'bills', amount: 8500, date: '2026-11-05', status: 'Paid', category: 'Rent' },
-      { id: 2, title: 'CESC Electricity Submeter Bill', kind: 'bills', amount: 920, date: '2026-11-12', status: 'Due', category: 'Utility' },
-      { id: 3, title: 'Registered Rental Tenancy Agreement', kind: 'docs', amount: 0, date: '2026-06-01', status: 'Verified', category: 'Legal' },
-      { id: 4, title: 'Security Deposit Acknowledgment Receipt', kind: 'docs', amount: 17000, date: '2026-06-01', status: 'Secured', category: 'Deposit' },
-      { id: 5, title: 'Broadband Wi-Fi Monthly Setup', kind: 'expenses', amount: 699, date: '2026-11-08', status: 'Paid', category: 'Internet' },
-      { id: 6, title: '20L Drinking Water Jar Subscription', kind: 'expenses', amount: 280, date: '2026-11-15', status: 'Paid', category: 'Essentials' },
-    ];
-  });
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -83,33 +63,46 @@ export default function PointKeyLocker({ onOpenAuth }) {
 
   const lockerCards = [
     {
-      title: 'PickBills',
+      title: 'Summary',
       visual: 'summary',
       num: '01',
-      desc: 'Collect and organise rent, electricity, water, gas and service bills in one place.',
+      tag: "Your money and what's due, in one flip",
+      features: [
+        'Income, expenses and savings summed up for you',
+        'Notifications for bills and payments that are due',
+        'Flip the card: summary on one side, alerts on the other',
+      ],
+      action: 'Inspect Summary',
       accent: '#0f766e',
       icon: 'fa-file-invoice-dollar',
-      tabKey: 'bills',
     },
     {
-      title: 'DocStore',
+      title: 'PaperBank',
       visual: 'papers',
       num: '02',
-      desc: 'Save agreements, rent receipts, identity papers, police verification & tax documents.',
+      tag: 'Every paper you may need later',
+      features: [
+        'Bills and receipts: rent, electricity, water, Wi-Fi and every other service',
+        'Rental agreements and personal documents',
+        'Find any paper by name, month or type',
+      ],
+      action: 'Inspect PaperBank',
       accent: '#4f46e5',
       icon: 'fa-folder-open',
-      tabKey: 'docs',
     },
     {
       title: 'Accounting',
       visual: 'wheel',
       num: '03',
-      desc: isTenant
-        ? 'Track every living expense, roommate splits, paid amount and pending dues with monthly history.'
-        : 'Track tenant rental income, maintenance costs, and property financial performance.',
+      tag: 'Know where the month went',
+      features: [
+        'Monthly expenses and profit, calculated for you',
+        'Reminders for important payments that are due',
+        'Calendar with a chart and list of paid and due expenses',
+      ],
+      action: 'Inspect Accounting',
       accent: '#ea580c',
       icon: 'fa-chart-line',
-      tabKey: 'expenses',
     },
   ];
 
@@ -125,7 +118,7 @@ export default function PointKeyLocker({ onOpenAuth }) {
             Locker
           </h2>
           <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            Keep your bills, rent receipts, legal agreements and living expenses neatly organized — with an intelligent vault customized for your {roleLabel} profile.
+            Keep bills, receipts, agreements and monthly expenses together in one place.
           </p>
         </div>
 
@@ -156,19 +149,23 @@ export default function PointKeyLocker({ onOpenAuth }) {
 
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
-                  <h3 className="mb-2 text-lg font-black leading-tight text-[#0B2545] sm:text-xl">{card.title}</h3>
-                  <p className="text-sm font-medium leading-relaxed text-slate-700 sm:text-base">{card.desc}</p>
+                  <h3 className="text-lg font-black leading-tight text-[#0B2545] sm:text-xl">{card.title}</h3>
+                  <p className="mt-1 text-sm font-medium leading-relaxed text-slate-600">{card.tag}</p>
+                  <ul className="mt-4 space-y-2.5">
+                    {card.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2 text-sm leading-relaxed text-slate-700">
+                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-lime-100 text-[10px] font-black text-lime-800">✓</span>
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                <div className="mt-5 border-t border-slate-100 pt-4">
                   <span
-                    className="text-sm font-black inline-flex items-center gap-1 group-hover:gap-2 transition-all"
-                    style={{ color: card.accent }}
+                    className="inline-flex items-center gap-2 rounded-full bg-lime-400 px-5 py-3 text-sm font-black text-[#0B2545] transition-all group-hover:-translate-y-0.5 group-hover:bg-lime-300"
                   >
-                    <span>View {card.title}</span>
+                    <span>{card.action}</span>
                     <i className="fa-solid fa-arrow-right"></i>
-                  </span>
-                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                    {records.filter((r) => r.kind === card.tabKey).length} records
                   </span>
                 </div>
               </div>

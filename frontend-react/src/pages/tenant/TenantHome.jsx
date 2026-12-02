@@ -203,17 +203,18 @@ export default function TenantHome() {
   const [selectedContactProp, setSelectedContactProp] = useState(null);
 
   const handleAddToCart = (srv) => {
-    if (!user) {
+    if (!user || !srv?.id) {
       openAuthModal?.('input', 'tenant', 'Please log in or sign up to book home services.');
-      return;
+      return false;
     }
     try {
       const currentCart = JSON.parse(localStorage.getItem('prent_service_cart') || '{}');
-      currentCart[srv.id] = (currentCart[srv.id] || 0) + 1;
+      currentCart[srv.id] = Number(currentCart[srv.id] || 0) + 1;
       localStorage.setItem('prent_service_cart', JSON.stringify(currentCart));
       window.dispatchEvent(new Event('prent_cart_updated'));
       showToast(`🛒 Added ${srv.title} to FacilityKart bag!`);
-    } catch { }
+      return true;
+    } catch { return false; }
   };
 
   const handlePersonaSelect = (persona) => {
@@ -4011,6 +4012,10 @@ export default function TenantHome() {
         isOpen={isServiceDrawerOpen}
         onClose={() => setIsServiceDrawerOpen(false)}
         onCartCountChange={() => window.dispatchEvent(new Event('prent_cart_updated'))}
+        onBrowseServices={() => {
+          setIsServiceDrawerOpen(false);
+          window.setTimeout(() => document.getElementById('services')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+        }}
       />
 
       {/* FLOATING NESTAI / HOMEMATE CHATBOT (BOTTOM RIGHT) */}

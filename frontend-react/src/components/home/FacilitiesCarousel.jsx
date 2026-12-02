@@ -68,9 +68,9 @@ export default function FacilitiesCarousel({ onAddToCart }) {
       openAuthModal?.('input', 'tenant', 'Please log in or sign up to book home services.');
       return;
     }
+    if (onAddToCart?.(service) === false) return;
     setAddedItems((prev) => ({ ...prev, [service.id]: true }));
     window.setTimeout(() => setAddedItems((prev) => ({ ...prev, [service.id]: false })), 1800);
-    onAddToCart?.(service);
   };
 
   const filteredServices = selectedCategory

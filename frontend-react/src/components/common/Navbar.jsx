@@ -2026,6 +2026,10 @@ export default function Navbar({
             isOpen
             onClose={() => setShowServiceDrawer(false)}
             onCartCountChange={setServiceCartCount}
+            onBrowseServices={() => {
+              setShowServiceDrawer(false);
+              handleGoToFacilities();
+            }}
           />
         )}
       </Suspense>

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { HOME_SERVICES_DATA } from '../../data/homeServicesData';
 
-export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
+export default function ServiceDrawer({ isOpen, onClose, onCartCountChange, onBrowseServices }) {
   const { user, openAuthModal } = useAuth();
   const [cart, setCart] = useState(() => {
     try {
@@ -32,27 +32,21 @@ export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
     }
   }, [isOpen, user]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('prent_service_cart', JSON.stringify(cart));
-      const totalCount = Object.values(cart).reduce((a, b) => a + b, 0);
-      if (onCartCountChange) onCartCountChange(totalCount);
-    } catch {}
-  }, [cart, onCartCountChange]);
-
   if (!isOpen || !user) return null;
 
   const updateQuantity = (id, delta) => {
-    setCart((prev) => {
-      const current = prev[id] || 0;
-      const next = current + delta;
-      if (next <= 0) {
-        const copy = { ...prev };
-        delete copy[id];
-        return copy;
-      }
-      return { ...prev, [id]: next };
-    });
+    let currentCart = {};
+    try {
+      currentCart = JSON.parse(localStorage.getItem('prent_service_cart') || '{}');
+    } catch {}
+    const nextQuantity = Number(currentCart[id] || 0) + delta;
+    if (nextQuantity <= 0) delete currentCart[id];
+    else currentCart[id] = nextQuantity;
+    setCart(currentCart);
+    try {
+      localStorage.setItem('prent_service_cart', JSON.stringify(currentCart));
+    } catch {}
+    window.dispatchEvent(new Event('prent_cart_updated'));
   };
 
   const clearCart = () => {
@@ -64,13 +58,14 @@ export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
   };
 
   const bookableServices = HOME_SERVICES_DATA.filter((s) => s.category !== 'emergency');
+  const cartItems = bookableServices.filter((item) => (cart[item.id] || 0) > 0);
 
   const totalAmount = Object.entries(cart).reduce((sum, [id, qty]) => {
     const item = bookableServices.find((s) => s.id === id);
     return sum + (item ? item.price * qty : 0);
   }, 0);
 
-  const totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
+  const totalItems = cartItems.reduce((sum, item) => sum + Number(cart[item.id] || 0), 0);
 
   const handleCheckout = () => {
     setBookingSuccess(true);
@@ -125,11 +120,26 @@ export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
           ) : (
             <>
               <div className="flex items-center justify-between text-xs font-black text-slate-500 uppercase tracking-wider mb-2">
-                <span>Select Everyday Facility</span>
+                <span>Your services</span>
                 <span>{totalItems} in bag</span>
               </div>
 
-              {bookableServices.map((item) => {
+              {cartItems.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#d9ccb5] bg-white px-5 py-10 text-center">
+                  <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFE8D6] text-xl text-[#E85D04]">
+                    <i className="fa-solid fa-basket-shopping" aria-hidden="true"></i>
+                  </span>
+                  <h4 className="font-black text-[#0B2545]">Your bag is empty</h4>
+                  <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
+                    Add services from Facilities and they will appear here with the total price.
+                  </p>
+                  {onBrowseServices && (
+                    <button type="button" onClick={onBrowseServices} className="mt-4 rounded-xl bg-[#0B2545] px-4 py-2.5 text-xs font-black text-white transition hover:bg-[#E85D04]">
+                      Browse Facilities
+                    </button>
+                  )}
+                </div>
+              ) : cartItems.map((item) => {
                 const qty = cart[item.id] || 0;
                 return (
                   <div
@@ -147,12 +157,10 @@ export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
                           {item.title}
                         </h4>
                         <p className="text-[11px] text-slate-500 line-clamp-1">{item.subtitle}</p>
-                        <span className="text-xs font-black text-[#E85D04] mt-0.5 inline-block">
-                          ₹{item.price}{' '}
-                          <span className="text-[10px] text-slate-400 font-normal">
-                            {item.unit}
-                          </span>
-                        </span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
+                          <span className="font-black text-[#E85D04]">INR {item.price} {item.unit}</span>
+                          <span className="text-[10px] font-bold text-slate-500">Qty {qty} · Line total INR {item.price * qty}</span>
+                        </div>
                       </div>
                     </div>
 
@@ -199,7 +207,7 @@ export default function ServiceDrawer({ isOpen, onClose, onCartCountChange }) {
           <div className="p-4 sm:p-5 border-t border-[#E7DDC8] bg-white space-y-3">
             <div className="flex items-center justify-between text-sm">
               <span className="text-slate-600 font-bold">Estimated Subtotal</span>
-              <span className="text-xl font-black text-[#0B2545]">₹{totalAmount}</span>
+              <span className="text-xl font-black text-[#0B2545]">INR {totalAmount}</span>
             </div>
             <button
               type="button"

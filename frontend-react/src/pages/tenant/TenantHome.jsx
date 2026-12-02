@@ -20,6 +20,7 @@ import { preloadPropertyDetails } from '../../utils/routePreloaders';
 import { getUserScopedStorageKey, readUserScopedStorage } from '../../utils/userScopedLocalStorage';
 import { getOwnerBedroomCoverUrl } from '../../utils/mediaStorage';
 import { cacheProperty, cacheProperties } from '../../utils/propertyCache';
+import { ArrowUp, BadgeCheck, Facebook, Home, Instagram, Percent, UserRound, Youtube } from 'lucide-react';
 
 function generateDynamicCityProperties() {
   return [];
@@ -131,32 +132,65 @@ const CITY_EDUCATION_SUGGESTIONS = {
   ],
 };
 
-const FAQS = [
-  {
-    q: 'How much security deposit is usually required when renting a Flat, Room, or PG?',
-    a: "Security deposits depend on the property type and city. Managed PGs and shared rooms typically require 1 month's rent, while independent flats usually range from 1 to 3 months' rent. You can track your deposit milestone directly inside BudgetKart.",
-  },
-  {
-    q: 'Are the rental listings on PointKey verified and free of hidden brokerage?',
-    a: 'Yes. Listings marked with the Verified badge go through property & owner checks, and eligible zero-brokerage homes clearly display their terms upfront so you never face surprise middleman fees.',
-  },
-  {
-    q: 'What is a lock-in period and notice period in a standard rental agreement?',
-    a: 'A lock-in period is the initial minimum stay during which neither party can terminate early without terms applying, while the notice period (commonly 30 days) is the advance window required before moving out. Always confirm both before signing.',
-  },
-  {
-    q: 'Which bills are typically extra over the monthly base rent?',
-    a: 'In unfurnished or semi-furnished flats, electricity, water/society maintenance, broadband/Wi-Fi, and gas are often billed separately or split among flatmates. All-inclusive PGs bundle meals, Wi-Fi, and housekeeping into a single monthly plan.',
-  },
-  {
-    q: 'How can I get HRA rent receipts and split flatmate expenses easily?',
-    a: 'Switch to BudgetKart anytime to log monthly rent and utilities, view roommate split balances, and download monthly rent receipts for your House Rent Allowance (HRA) records.',
-  },
-  {
-    q: 'What should I check before moving in or shifting my belongings?',
-    a: 'Record initial electricity and water meter readings, click timestamped photos of walls, appliances, and fixtures, and book HouseKeeping or HomeService via FacilityKart if anything needs a quick fix before move-in.',
-  },
+const FAQ_CATEGORIES = [
+  { name: 'Getting Started', questions: [
+    { q: 'What is PointKey?', a: 'PointKey is a rental search platform where you can find direct Rooms, Flats, PGs and Messes, and manage things after moving in — rental facilities and accounting — all in one place.' },
+    { q: 'Do I need to create an account to search?', a: 'You can browse available homes without an account. Sign in to save listings, contact owners, book visits and manage your rental activity.' },
+    { q: 'Which cities does PointKey cover?', a: 'PointKey listings are available across supported cities and localities in India. Choose a city or area in search to see homes listed there.' },
+    { q: 'Is PointKey free for tenants?', a: 'Yes. Searching, saving and contacting listers is free for tenants.' },
+    { q: 'How do I filter by budget and facilities?', a: 'Use the budget filter in search and the category or facility controls available on the listings page to narrow down homes that fit your needs.' },
+  ] },
+  { name: 'Listings & Brokerage', questions: [
+    { q: 'Are the listings on PointKey verified?', a: 'Listings go through checks before they are shown, and you can report any listing that looks wrong. Still, always visit the property and meet the owner before paying anything.' },
+    { q: 'Is it really zero brokerage?', a: 'PointKey is built around direct owner-to-tenant listings, so you deal with the owner without a broker in between. Always confirm in writing that no extra commission is being charged.' },
+    { q: 'How do I contact an owner?', a: 'Open the listing and use the contact / enquiry button. You will need to be logged in.' },
+    { q: "What if the photos don't match the actual property?", a: 'Do not pay until you have seen the home. Report the listing from its details page and share what did not match so the team can review it.' },
+    { q: 'Can I save listings and compare them?', a: 'Sign in and tap the heart on a listing to save it. You can review your saved homes from My Activity and compare their rent, location and features.' },
+  ] },
+  { name: 'Rent & Deposit', questions: [
+    { q: 'How much security deposit is usually required?', a: "The amount depends on the city, home and owner. PGs and shared rooms may ask for around one month's rent, while independent flats can require more. Confirm the amount and refund terms in writing before paying." },
+    { q: 'Is the security deposit refundable?', a: 'The refundable amount and any permitted deductions should be written into your agreement. Keep your payment proof and move-in photos, and ask the owner to document any deductions when you leave.' },
+    { q: 'Can I negotiate the rent?', a: 'Yes, rent is usually negotiable with the owner, especially for a longer stay or advance payment. Agree on the final amount and included charges before signing.' },
+    { q: 'How often can the owner increase the rent?', a: 'Rent increases should follow the terms in your rental agreement. Check the amount, timing and notice required, and discuss any change with the owner before it takes effect.' },
+    { q: 'What is the best way to pay rent?', a: 'Pay by bank transfer or UPI so you have a digital record, and always keep the payment proof or receipt.' },
+  ] },
+  { name: 'Agreement & Legal', questions: [
+    { q: 'What is a lock-in period and a notice period?', a: 'A lock-in period is the minimum stay agreed by both sides. A notice period is how far in advance you must tell the owner before moving out. Check the exact durations and any early-exit terms in your agreement.' },
+    { q: 'Do I need a written rent agreement?', a: 'A written agreement records the rent, deposit, duration, notice period and responsibilities for both sides. Read it carefully and keep a signed copy.' },
+    { q: 'What documents does an owner usually ask for?', a: 'Commonly a government photo ID, address proof, a passport-size photo and, for working professionals, an office ID or employment proof. Students may need a college ID and guardian details.' },
+    { q: 'What documents should I ask from the owner?', a: 'Ask for proof that the person is authorized to rent the home, a written agreement, a rent receipt and a clear record of the deposit and payment terms.' },
+    { q: 'What is police verification and is it needed?', a: 'Tenant verification records who is staying at the property. Requirements vary by locality, so ask the owner or local police station what documents and steps apply.' },
+  ] },
+  { name: 'Bills & Payments', questions: [
+    { q: 'Which bills are typically extra over the base rent?', a: 'Commonly electricity, water, gas, internet, and sometimes maintenance, parking or society charges. Confirm in advance what is included in the rent.' },
+    { q: 'How is electricity charged — by meter or fixed?', a: 'It depends on the property. Ask whether you will pay by your own meter reading, a shared meter or a fixed monthly charge, and record the opening reading when you move in.' },
+    { q: 'How do I get HRA rent receipts?', a: 'Ask the owner for a receipt each time you pay rent, with the property address, payment period and owner details. Keep receipts and payment records for your tax documentation.' },
+    { q: 'How can I split expenses with flatmates?', a: 'Agree how shared bills will be divided, record each bill and payment, and track balances with BudgetKart so everyone can see what they owe.' },
+    { q: 'Are there any hidden charges I should watch for?', a: 'Ask for a written list of rent, deposit, maintenance, utilities, parking and any service fees before you commit. Do not pay charges that were not agreed in advance.' },
+  ] },
+  { name: 'Moving In', questions: [
+    { q: 'What should I check before moving in?', a: 'Test the water supply, electricity, fans, lights, locks, plumbing and Wi-Fi. Take dated photos or videos of any existing damage and share them with the owner.' },
+    { q: 'What should I check in a PG or mess?', a: 'Check the room, bed, storage, bathroom, water, meal schedule, kitchen rules, cleaning arrangements and what is included in the monthly charge. Confirm sharing and guest rules too.' },
+    { q: 'Can I shift my belongings before the agreement is signed?', a: 'Wait until the agreement and move-in date are confirmed in writing, and clarify the deposit and key handover before moving your belongings.' },
+    { q: 'How do I handle a handover of keys?', a: 'Agree on a handover time with the owner, count the keys, test each lock and note the handover date in your move-in checklist.' },
+    { q: 'What if something breaks right after I move in?', a: 'Inform the owner immediately with photos and keep the messages. Pre-existing issues should not be charged to you if you noted them at move-in.' },
+  ] },
+  { name: 'For Owners', questions: [
+    { q: 'How do I post my property?', a: 'Create an account, choose Post Property and add the home type, rent, location, terms and clear owner photos. Submit the listing for verification before it appears to tenants.' },
+    { q: 'Do I have to pay a commission to PointKey?', a: 'PointKey listings are designed for direct owner-to-tenant contact with zero brokerage. Review the current owner terms when posting your property.' },
+    { q: 'How can I get genuine tenants?', a: 'Provide accurate details, current photos, clear rent and deposit terms, and respond to enquiries through your account. Verify prospective tenants and meet them before finalizing.' },
+    { q: 'Can I edit or remove my listing later?', a: 'Yes. Go to your account, open your listings and edit, pause or delete any listing at any time.' },
+    { q: 'How do I mark a property as rented?', a: 'Open your listings from your account and update the booking or availability status so tenants know the property is no longer available.' },
+  ] },
+  { name: 'Safety & Support', questions: [
+    { q: 'How can I avoid rental scams?', a: 'Never pay a deposit before seeing the property. Be careful of rates far below the market, owners who refuse to meet, and requests for advance payment to unknown accounts.' },
+    { q: 'What should I do if I face a problem with a listing or user?', a: 'Use the report option on the listing or contact our support. Share screenshots and details so we can look into it quickly.' },
+    { q: 'How do I contact PointKey support?', a: 'Open Help and Support from your profile menu or use the Ask NestAI / Contact us option on this page.' },
+    { q: 'Is my personal information safe?', a: 'We only use your details to help you rent and manage your tenancy. Avoid sharing sensitive documents until you are sure about the property and the owner.' },
+  ] },
 ];
+
+const FAQS = FAQ_CATEGORIES.flatMap((category) => category.questions.map((faq) => ({ ...faq, category: category.name, id: `${category.name}:${faq.q}` })));
 
 export default function TenantHome() {
   const navigate = useNavigate();
@@ -270,8 +304,11 @@ export default function TenantHome() {
   const [quickLabel, setQuickLabel] = useState('');
   const [quickAmount, setQuickAmount] = useState('');
 
-  // FAQ state: set of open FAQ indices
-  const [openFaqs, setOpenFaqs] = useState(new Set([0]));
+  // FAQ state
+  const [openFaqs, setOpenFaqs] = useState(new Set());
+  const [faqCategory, setFaqCategory] = useState(FAQ_CATEGORIES[0].name);
+  const [faqSearch, setFaqSearch] = useState('');
+  const [faqDisplayMode, setFaqDisplayMode] = useState('buttons');
 
   // Properties from DB
   const [properties, setProperties] = useState([]);
@@ -1047,18 +1084,18 @@ export default function TenantHome() {
   };
 
   // Toggle single FAQ
-  const toggleFaq = (idx) => {
+  const toggleFaq = (id) => {
     const next = new Set(openFaqs);
-    if (next.has(idx)) next.delete(idx);
-    else next.add(idx);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
     setOpenFaqs(next);
   };
 
-  // Expand or collapse all FAQs
-  const setAllFaqs = (expand) => {
-    if (expand) setOpenFaqs(new Set(FAQS.map((_, i) => i)));
-    else setOpenFaqs(new Set());
-  };
+  const visibleFaqs = FAQS.filter((faq) => {
+    const query = faqSearch.trim().toLowerCase();
+    if (query) return `${faq.q} ${faq.a} ${faq.category}`.toLowerCase().includes(query);
+    return faq.category === faqCategory;
+  });
 
   const isFilterActive = searchQuery.trim() !== '' || selectedCategory !== 'All';
 
@@ -2202,75 +2239,103 @@ export default function TenantHome() {
         .pk-faq-shell {
           margin-top: 56px;
           background: #ffffff;
-          border: 1px solid #e5e7eb;
-          border-radius: 28px;
-          padding: 32px;
-          box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+          border: 1px solid #e1e7eb;
+          border-radius: 30px;
+          padding: 34px 36px 28px;
+          box-shadow: 0 10px 28px rgba(15, 23, 42, 0.055);
         }
-
-        .pk-faq-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          align-items: start;
-          gap: 16px;
-          margin-top: 24px;
-        }
-
-        @media(max-width: 860px) {
-          .pk-faq-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-
+        .pk-faq-heading-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+        .pk-faq-label { display: inline-block; padding: 5px 11px; border-radius: 8px; background: #bdf56f; color: #17333b; font-size: 11px; font-weight: 900; }
+        .pk-faq-heading { margin: 9px 0 0; color: #13232b; font-size: clamp(27px, 3vw, 38px); line-height: 1.15; font-weight: 600; letter-spacing: -.035em; }
+        .pk-faq-total { padding-bottom: 5px; color: #74818a; font-size: 14px; white-space: nowrap; }
         .pk-faq-card {
-          background: #FAF8F4;
-          border: 1px solid #EBE3D3;
-          border-radius: 18px;
+          position: relative;
+          background: #f4f8fa;
+          border: 1px solid #d9e3e8;
+          border-radius: 14px;
           overflow: hidden;
-          transition: all 0.2s ease;
+          transition: border-color 220ms ease, background 220ms ease, box-shadow 220ms ease, transform 220ms ease;
         }
-
+        .pk-faq-card::before { content: ''; position: absolute; inset: 12px auto 12px 0; width: 4px; border-radius: 0 4px 4px 0; background: #1c5960; transform: scaleY(0); transform-origin: center; transition: transform 240ms ease; }
+        .pk-faq-card:hover, .pk-faq-card.is-open { background: #fff; border-color: #9bbec2; box-shadow: 0 8px 22px rgba(23, 68, 75, .09); }
+        .pk-faq-card:hover { transform: translateY(-1px); }
+        .pk-faq-card:hover::before, .pk-faq-card.is-open::before { transform: scaleY(1); }
         .pk-faq-btn {
           width: 100%;
           border: 0;
           background: transparent;
           text-align: left;
-          padding: 16px 20px;
+          padding: 15px 16px 15px 20px;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 12px;
+          gap: 16px;
           cursor: pointer;
-          font-size: 14px;
-          font-weight: 800;
-          color: #111827;
+          font-size: 15px;
+          font-weight: 700;
+          line-height: 1.45;
+          color: #17212b;
+          transition: color 200ms ease;
         }
-
+        .pk-faq-card:hover .pk-faq-btn, .pk-faq-card.is-open .pk-faq-btn { color: #1c5960; }
         .pk-faq-chevron {
-          width: 26px;
-          height: 26px;
-          border-radius: 50%;
-          background: #ffffff;
-          border: 1px solid #e5e7eb;
+          width: 44px;
+          height: 44px;
+          border-radius: 12px;
+          background: #17474e;
+          border: 1px solid #17474e;
           display: grid;
           place-items: center;
-          font-size: 11px;
-          color: #1E3A8A;
+          font-size: 22px;
+          line-height: 1;
+          color: #c5ff71;
           flex-shrink: 0;
-          transition: transform 0.2s ease;
+          transition: transform 280ms cubic-bezier(.2,.8,.2,1), background 220ms ease, box-shadow 220ms ease;
         }
-
-        .pk-faq-chevron.open {
-          transform: rotate(180deg);
-        }
-
+        .pk-faq-card:hover .pk-faq-chevron { transform: rotate(8deg) scale(1.04); box-shadow: 0 6px 14px rgba(23,71,78,.22); }
+        .pk-faq-chevron.open { transform: rotate(135deg); background: #205e63; }
         .pk-faq-answer {
-          padding: 0 20px 16px;
-          font-size: 13px;
-          line-height: 1.6;
-          color: #4b5563;
-          border-top: 1px solid rgba(235, 227, 211, 0.8);
-          padding-top: 12px;
+          padding: 0 66px 18px 20px;
+          font-size: 15px;
+          line-height: 1.65;
+          color: #374550;
+        }
+        .pk-faq-answer-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 360ms cubic-bezier(.2,.8,.2,1), opacity 260ms ease; }
+        .pk-faq-answer-wrap > div { min-height: 0; overflow: hidden; }
+        .pk-faq-answer-wrap.is-open { grid-template-rows: 1fr; opacity: 1; }
+        .pk-faq-toolbar { display: flex; gap: 12px; align-items: center; margin: 18px 0 14px; }
+        .pk-faq-search { position: relative; flex: 1; min-width: 160px; }
+        .pk-faq-search input { width: 100%; height: 48px; padding: 0 16px 0 46px; border: 1px solid #d8e0e4; border-radius: 12px; outline: none; color: #152b31; background: #fff; font-size: 14px; transition: border-color 180ms ease, box-shadow 180ms ease; }
+        .pk-faq-search input:focus { border-color: #1c5960; box-shadow: 0 0 0 3px rgba(28,89,96,.12); }
+        .pk-faq-search-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #475b63; font-size: 18px; pointer-events: none; }
+        .pk-faq-view-toggle { display: flex; flex-shrink: 0; padding: 4px; border: 1px solid #d8e0e4; border-radius: 12px; background: #fff; }
+        .pk-faq-view-toggle button { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 9px; background: transparent; padding: 9px 13px; color: #52616b; font-size: 13px; font-weight: 700; cursor: pointer; transition: color 180ms ease, background 180ms ease, transform 180ms ease; }
+        .pk-faq-view-toggle button:hover { transform: translateY(-1px); }
+        .pk-faq-view-toggle button.active { color: #fff; background: #17474e; }
+        .pk-faq-category-tabs { display: flex; gap: 9px; overflow-x: auto; padding: 2px 0 10px; border-bottom: 1px solid #dce5e8; scrollbar-width: thin; scrollbar-color: #91a0a5 transparent; }
+        .pk-faq-category-tab { display: inline-flex; align-items: center; gap: 9px; flex: 0 0 auto; border: 1px solid #d8e0e4; border-radius: 999px; background: #fff; padding: 10px 15px; color: #27343a; font-size: 14px; white-space: nowrap; cursor: pointer; transition: color 200ms ease, background 200ms ease, border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease; }
+        .pk-faq-category-tab:hover { transform: translateY(-1px); border-color: #17474e; box-shadow: 0 4px 12px rgba(23,71,78,.12); }
+        .pk-faq-category-tab.active { color: #fff; background: #17474e; border-color: #17474e; box-shadow: 0 5px 14px rgba(23,71,78,.2); }
+        .pk-faq-count { padding: 2px 7px; border-radius: 999px; background: #edf1f2; color: #52616b; font-size: 11px; }
+        .pk-faq-category-tab.active .pk-faq-count { color: #fff; background: rgba(255,255,255,.2); }
+        .pk-faq-category-select { width: 100%; height: 48px; margin: 0 0 14px; padding: 0 16px; border: 1px solid #b9c8cd; border-radius: 12px; background: #fff; color: #23353d; font-size: 14px; outline: none; }
+        .pk-faq-questions { display: grid; gap: 11px; margin-top: 17px; }
+        .pk-faq-empty { margin: 0; padding: 26px 18px; border: 1px dashed #cad6da; border-radius: 14px; color: #61707a; text-align: center; font-size: 14px; }
+        .pk-faq-end { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 27px; padding-top: 14px; border-top: 1px solid #dce5e8; color: #61707a; font-size: 14px; }
+        .pk-faq-contact { border: 0; border-radius: 999px; padding: 10px 18px; background: #f99b22; color: #1b2630; font-size: 14px; font-weight: 800; cursor: pointer; transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease; }
+        .pk-faq-contact:hover { transform: translateY(-2px); background: #ffad3c; box-shadow: 0 8px 18px rgba(249,155,34,.25); }
+        @media(max-width: 760px) {
+          .pk-faq-shell { padding: 24px 18px; border-radius: 22px; }
+          .pk-faq-heading-row { align-items: flex-start; flex-direction: column; gap: 6px; }
+          .pk-faq-total { padding-bottom: 0; }
+          .pk-faq-toolbar { align-items: stretch; flex-direction: column; }
+          .pk-faq-view-toggle { align-self: flex-end; }
+          .pk-faq-end { align-items: flex-start; flex-direction: column; }
+        }
+        @media(max-width: 480px) {
+          .pk-faq-btn { padding: 13px 12px 13px 16px; font-size: 14px; }
+          .pk-faq-chevron { width: 38px; height: 38px; }
+          .pk-faq-answer { padding: 0 16px 16px; font-size: 14px; }
         }
 
         /* PILLAR 2: FACILITYKART VIEW */
@@ -2380,80 +2445,92 @@ export default function TenantHome() {
 
         /* FOOTER */
         .pk-footer-root {
-          background: #0F172A;
-          color: #cbd5e1;
-          border-top: 1px solid #1e293b;
-          padding: 56px 24px 32px;
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+          background-color: #071d33;
+          background-image: repeating-linear-gradient(45deg, transparent 0 38px, rgba(148, 163, 184, .07) 39px 40px, transparent 41px 76px), repeating-linear-gradient(-45deg, transparent 0 38px, rgba(148, 163, 184, .07) 39px 40px, transparent 41px 76px);
+          color: #d5dfeb;
+          border-top: 1px solid rgba(148, 163, 184, .22);
+          padding: 58px 24px 32px;
           margin-top: 60px;
         }
 
+        .pk-footer-inner { max-width: 1400px; margin: 0 auto; }
+        .pk-footer-brand { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0 auto 42px; }
+        .pk-footer-logo { display: flex; align-items: center; gap: 14px; }
+        .pk-footer-logo-mark { width: 72px; height: 72px; border-radius: 18px; background: #fff; padding: 7px; object-fit: contain; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+        .pk-footer-brand-name { font-size: 36px; line-height: 1; font-weight: 800; letter-spacing: -.04em; color: #f8fafc; }
+        .pk-footer-brand-name span { color: #f99b22; }
+        .pk-footer-tag { margin-top: 16px; color: #f99b22; font-size: 12px; font-weight: 900; letter-spacing: .28em; }
+        .pk-footer-intro { max-width: 690px; margin: 14px auto 0; color: #cbd5e1; font-size: 14px; line-height: 1.8; }
+        .pk-footer-feature-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0 auto 42px; }
+        .pk-footer-feature { min-height: 106px; padding: 20px; display: flex; align-items: center; gap: 16px; border: 1px solid rgba(148,163,184,.25); border-radius: 20px; background: rgba(30,58,81,.72); transition: transform 240ms cubic-bezier(.2,.8,.2,1), background 240ms ease, border-color 240ms ease, box-shadow 240ms ease; }
+        .pk-footer-feature:hover { transform: translateY(-5px); background: rgba(38,76,102,.92); border-color: rgba(249,155,34,.7); box-shadow: 0 16px 32px rgba(0,0,0,.22); }
+        .pk-footer-feature-icon { width: 54px; height: 54px; flex: 0 0 54px; display: grid; place-items: center; border-radius: 15px; background: #f99b22; color: #071d33; transition: transform 240ms ease, background 240ms ease; }
+        .pk-footer-feature:hover .pk-footer-feature-icon { transform: rotate(-5deg) scale(1.06); background: #ffad3d; }
+        .pk-footer-feature-title { color: #fff; font-size: 15px; line-height: 1.3; font-weight: 800; }
+        .pk-footer-feature-title, .pk-footer-feature-copy { display: block; }
+        .pk-footer-feature-copy { margin-top: 4px; color: #cbd5e1; font-size: 13px; line-height: 1.45; }
+        .pk-footer-section { border-top: 1px solid rgba(148,163,184,.24); padding: 30px 0; }
+        .pk-footer-eyebrow { margin: 0 0 24px; color: #f99b22; font-size: 12px; font-weight: 900; letter-spacing: .22em; text-transform: uppercase; }
+        .pk-footer-services { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; }
+        .pk-footer-title { width: fit-content; font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .09em; color: #f8fafc; margin: 0 0 18px; padding-bottom: 8px; border-bottom: 2px solid #f99b22; }
+        .pk-footer-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 11px; }
+        .pk-footer-list a, .pk-footer-list button { color: #b8c7d8; text-decoration: none; font-size: 13px; background: transparent; border: 0; padding: 0; text-align: left; cursor: pointer; transition: color 180ms ease, transform 180ms ease; }
+        .pk-footer-list a:hover, .pk-footer-list button:hover { color: #ffab38; transform: translateX(3px); }
+        .pk-footer-locations { display: flex; flex-wrap: wrap; gap: 9px; }
+        .pk-footer-location { padding: 9px 17px; border: 1px solid rgba(148,163,184,.25); border-radius: 999px; background: rgba(30,58,81,.35); color: #cbd5e1; font-size: 13px; transition: color 200ms ease, background 200ms ease, border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease; }
+        .pk-footer-location:hover { color: #fff; background: rgba(249,155,34,.28); border-color: rgba(249,155,34,.7); transform: translateY(-2px); box-shadow: 0 7px 16px rgba(0,0,0,.18); }
         .pk-footer-grid {
-          max-width: 1400px;
-          margin: 0 auto;
           display: grid;
-          grid-template-columns: 2fr 1fr 1fr 1.2fr;
-          gap: 40px;
-          padding-bottom: 40px;
-          border-bottom: 1px solid #1e293b;
+          grid-template-columns: .85fr .9fr 1fr .95fr 1.55fr;
+          gap: 30px;
+          padding: 36px 0;
+          border-top: 1px solid rgba(148,163,184,.24);
+          border-bottom: 1px solid rgba(148,163,184,.24);
         }
+        .pk-footer-column-title { margin: 0 0 18px; color: #f8fafc; font-size: 17px; font-weight: 700; }
+        .pk-footer-contact { margin: 0 0 12px; color: #b8c7d8; font-size: 13px; line-height: 1.55; }
 
         @media(max-width: 900px) {
+          .pk-footer-feature-grid, .pk-footer-services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .pk-footer-grid {
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
           }
         }
 
         @media(max-width: 600px) {
+          .pk-footer-brand-name { font-size: 30px; }
+          .pk-footer-logo-mark { width: 60px; height: 60px; }
+          .pk-footer-feature-grid, .pk-footer-services { grid-template-columns: 1fr; }
+          .pk-footer-feature { min-height: 88px; padding: 16px; }
           .pk-footer-grid {
             grid-template-columns: 1fr;
+            gap: 26px;
           }
         }
 
-        .pk-footer-title {
-          font-size: 13px;
-          font-weight: 800;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-          color: #ffffff;
-          margin-bottom: 16px;
-        }
-
-        .pk-footer-list {
-          list-style: none;
-          padding: 0;
-          margin: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-        }
-
-        .pk-footer-list a, .pk-footer-list button {
-          color: #94a3b8;
-          text-decoration: none;
-          font-size: 13px;
-          background: transparent;
-          border: 0;
-          padding: 0;
-          text-align: left;
-          cursor: pointer;
-          transition: color 0.15s;
-        }
-
-        .pk-footer-list a:hover, .pk-footer-list button:hover {
-          color: #ffffff;
-        }
-
         .pk-footer-bottom {
-          max-width: 1400px;
           margin: 24px auto 0;
           display: flex;
+          flex-direction: column;
           align-items: center;
-          justify-content: space-between;
+          justify-content: center;
           font-size: 12px;
           color: #64748b;
           flex-wrap: wrap;
           gap: 12px;
         }
+        .pk-footer-back-top { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border: 1px solid rgba(148,163,184,.3); border-radius: 999px; background: rgba(30,58,81,.42); color: #dbe5ef; font-size: 13px; cursor: pointer; transition: background 180ms ease, color 180ms ease, transform 180ms ease; }
+        .pk-footer-back-top:hover { color: #fff; background: rgba(249,155,34,.25); transform: translateY(-2px); }
+        .pk-footer-socials { display: flex; gap: 10px; margin-top: 16px; }
+        .pk-footer-social { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: #f8fafc; color: #0b2545; transition: transform 200ms ease, color 200ms ease, background 200ms ease; }
+        .pk-footer-social:hover { color: #071d33; background: #f99b22; transform: translateY(-3px); }
+        .pk-footer-newsletter { display: flex; width: 100%; margin-top: 14px; overflow: hidden; border-radius: 8px; background: #fff; }
+        .pk-footer-newsletter input { min-width: 0; flex: 1; border: 0; outline: none; padding: 12px 14px; color: #0b2545; font-size: 13px; }
+        .pk-footer-newsletter button { border: 0; background: #f99b22; color: #0b2545; padding: 0 16px; font-size: 13px; font-weight: 800; cursor: pointer; transition: background 180ms ease; }
+        .pk-footer-newsletter button:hover { background: #ffb44d; }
       `}</style>
 
       {/* TOP NAVIGATION BAR (TRANSPARENT FLOATING OVER HERO SLIDESHOW) */}
@@ -2497,16 +2574,6 @@ export default function TenantHome() {
               </select>
             </div>
 
-            <div className="flex min-w-0 items-center gap-2 border-l border-slate-200 px-3 py-2 sm:min-w-[150px] sm:border-l-0 sm:border-r sm:px-4">
-              <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Property Type">
-                <option value="All">All Types</option>
-                <option value="Rooms">Rooms</option>
-                <option value="Flats">Flats</option>
-                <option value="PG">PGs</option>
-                <option value="Mess">Messes</option>
-              </select>
-            </div>
-
             <div className="flex min-w-0 items-center gap-1.5 border-t border-slate-200 px-3 py-2 sm:min-w-[155px] sm:border-t-0 sm:border-r sm:px-4">
               <span className="shrink-0 text-xs font-black text-slate-500">&#8377;</span>
               <select value={budgetFilter} onChange={(e) => setBudgetFilter(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Budget">
@@ -2515,18 +2582,6 @@ export default function TenantHome() {
                 <option value="5k_10k">&#8377;5,000 &ndash; &#8377;10,000</option>
                 <option value="10k_20k">&#8377;10,000 &ndash; &#8377;20,000</option>
                 <option value="20k_plus">&#8377;20,000+</option>
-              </select>
-            </div>
-
-            <div className="flex min-w-0 items-center gap-1.5 border-l border-t border-slate-200 px-3 py-2 sm:min-w-[165px] sm:border-l-0 sm:border-t-0 sm:px-4">
-              <span className="shrink-0 text-xs text-[#0b2545]">&#9733;</span>
-              <select value={facilityFilter} onChange={(e) => setFacilityFilter(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Facilities">
-                <option value="ALL">Facilities</option>
-                <option value="furnished">Furnished</option>
-                <option value="attached_bath">Attached Bath</option>
-                <option value="food">Food Included</option>
-                <option value="wifi">Wi-Fi</option>
-                <option value="ac">AC</option>
               </select>
             </div>
 
@@ -2639,22 +2694,6 @@ export default function TenantHome() {
                 )}
               </div>
 
-              {/* 2. Property Type (All / Rooms / Flats / PGs / Messes) */}
-              <div className="flex items-center gap-2 px-4 py-2 sm:border-r border-slate-200 min-w-[130px]">
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer"
-                  aria-label="Property Type"
-                >
-                  <option value="All">All Types</option>
-                  <option value="Rooms">Rooms</option>
-                  <option value="Flats">Flats</option>
-                  <option value="PG">PGs</option>
-                  <option value="Mess">Messes</option>
-                </select>
-              </div>
-
               {/* 3. Budget */}
               <div className="flex items-center gap-1.5 px-4 py-2 sm:border-r border-slate-200 min-w-[135px]">
                 <span className="text-xs font-black text-slate-500">₹</span>
@@ -2669,24 +2708,6 @@ export default function TenantHome() {
                 <option value="5k_10k">&#8377;5,000 &ndash; &#8377;10,000</option>
                 <option value="10k_20k">&#8377;10,000 &ndash; &#8377;20,000</option>
                 <option value="20k_plus">&#8377;20,000+</option>
-                </select>
-              </div>
-
-              {/* 4. Facilities */}
-              <div className="flex items-center gap-1.5 px-4 py-2 min-w-[140px]">
-                <span className="text-xs text-[#0b2545]">★</span>
-                <select
-                  value={facilityFilter}
-                  onChange={(e) => setFacilityFilter(e.target.value)}
-                  className="w-full bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer"
-                  aria-label="Facilities"
-                >
-                  <option value="ALL">Facilities</option>
-                  <option value="furnished">Furnished</option>
-                  <option value="attached_bath">Attached Bath</option>
-                  <option value="food">Food Included</option>
-                  <option value="wifi">Wi-Fi</option>
-                  <option value="ac">AC</option>
                 </select>
               </div>
 
@@ -3158,82 +3179,58 @@ export default function TenantHome() {
 
             {/* RENT RELATED QUESTIONS & ANSWERS (FAQ ACCORDION) */}
             <section className="pk-faq-shell" id="rentFaqSection" aria-label="Rent Related Questions">
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  justifyContent: 'space-between',
-                  borderBottom: '1px solid #EBE3D3',
-                  paddingBottom: '20px',
-                  gap: '16px',
-                  flexWrap: 'wrap',
-                }}
-              >
+              <div className="pk-faq-heading-row">
                 <div>
-                  <div className="pk-tag-row">
-                    <span className="pk-tag-orange">Rental Help Center</span>
-                  </div>
-                  <h3 style={{ fontSize: '26px', fontWeight: 900, color: '#111827', margin: '4px 0 0' }}>
-                    Rent Related <span style={{ color: '#1E3A8A' }}>Questions &amp; Answers</span>
-                  </h3>
-                  <p style={{ fontSize: '13px', color: '#6b7280', margin: '4px 0 0' }}>
-                    Clear answers on security deposits, zero-brokerage listings, rental agreements,
-                    lock-in periods, move-in inspections, and HRA receipts.
-                  </p>
+                  <span className="pk-faq-label">// FAQs</span>
+                  <h3 className="pk-faq-heading">Frequently asked questions</h3>
                 </div>
+                <span className="pk-faq-total">{visibleFaqs.length} questions</span>
+              </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="button"
-                    style={{
-                      background: '#F5F0E6',
-                      border: '1px solid #EBE3D3',
-                      borderRadius: '10px',
-                      padding: '8px 14px',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => setAllFaqs(true)}
-                  >
-                    Expand All
-                  </button>
-                  <button
-                    type="button"
-                    style={{
-                      background: '#ffffff',
-                      border: '1px solid #e5e7eb',
-                      borderRadius: '10px',
-                      padding: '8px 14px',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      color: '#6b7280',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => setAllFaqs(false)}
-                  >
-                    Collapse
-                  </button>
+              <div className="pk-faq-toolbar">
+                <label className="pk-faq-search">
+                  <span className="pk-faq-search-icon">⌕</span>
+                  <input type="search" value={faqSearch} onChange={(event) => setFaqSearch(event.target.value)} placeholder="Search a question..." aria-label="Search frequently asked questions" />
+                </label>
+                <div className="pk-faq-view-toggle" aria-label="FAQ category view">
+                  <button type="button" className={faqDisplayMode === 'buttons' ? 'active' : ''} onClick={() => setFaqDisplayMode('buttons')}><span>▦</span> Buttons</button>
+                  <button type="button" className={faqDisplayMode === 'dropdown' ? 'active' : ''} onClick={() => setFaqDisplayMode('dropdown')}><span>☷</span> Dropdown</button>
                 </div>
               </div>
 
-              <div className="pk-faq-grid">
-                {FAQS.map((faq, idx) => {
-                  const isOpen = openFaqs.has(idx);
+              {faqDisplayMode === 'buttons' ? (
+                <div className="pk-faq-category-tabs" aria-label="Question categories">
+                  {FAQ_CATEGORIES.map((category) => (
+                    <button key={category.name} type="button" className={`pk-faq-category-tab ${faqCategory === category.name && !faqSearch.trim() ? 'active' : ''}`} onClick={() => { setFaqCategory(category.name); setFaqSearch(''); }}>
+                      {category.name}<span className="pk-faq-count">{category.questions.length}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <select className="pk-faq-category-select" value={faqCategory} onChange={(event) => { setFaqCategory(event.target.value); setFaqSearch(''); }} aria-label="Choose a question category">
+                  {FAQ_CATEGORIES.map((category) => <option key={category.name} value={category.name}>{category.name} ({category.questions.length})</option>)}
+                </select>
+              )}
+
+              <div className="pk-faq-questions">
+                {visibleFaqs.length ? visibleFaqs.map((faq) => {
+                  const isOpen = openFaqs.has(faq.id);
                   return (
-                    <div key={idx} className="pk-faq-card">
-                      <button
-                        type="button"
-                        className="pk-faq-btn"
-                        onClick={() => toggleFaq(idx)}
-                      >
+                    <article key={faq.id} className={`pk-faq-card ${isOpen ? 'is-open' : ''}`}>
+                      <button type="button" className="pk-faq-btn" onClick={() => toggleFaq(faq.id)} aria-expanded={isOpen}>
                         <span>{faq.q}</span>
-                        <span className={`pk-faq-chevron ${isOpen ? 'open' : ''}`}>▼</span>
+                        <span className={`pk-faq-chevron ${isOpen ? 'open' : ''}`} aria-hidden="true">↗</span>
                       </button>
-                      {isOpen && <div className="pk-faq-answer">{faq.a}</div>}
-                    </div>
+                      <div className={`pk-faq-answer-wrap ${isOpen ? 'is-open' : ''}`} aria-hidden={!isOpen}>
+                        <div><div className="pk-faq-answer">{faq.a}</div></div>
+                      </div>
+                    </article>
                   );
-                })}
+                }) : <p className="pk-faq-empty">No matching questions. Try another search.</p>}
+              </div>
+
+              <div className="pk-faq-end">
+                <span>Still have a question?</span>
               </div>
             </section>
           </div>
@@ -3871,177 +3868,118 @@ export default function TenantHome() {
 
       {/* FOOTER */}
       <footer className="pk-footer-root">
-        <div className="pk-footer-grid">
-          {/* Col 1: Brand & Badges */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #1f4d3f 0%, #2d6a55 100%)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  color: '#ffffff',
-                  fontWeight: 900,
-                  fontSize: '18px',
-                }}
-              >
-                ⌂
+        <div className="pk-footer-inner">
+          <div className="pk-footer-brand">
+            <div className="pk-footer-logo">
+              <img className="pk-footer-logo-mark" src="/assets/images/pointkey-brand-logo.png" alt="PointKey" />
+              <div className="pk-footer-brand-name">Point<span>Key</span></div>
+            </div>
+            <div className="pk-footer-tag">FIND DIRECT · LIVE EASY</div>
+            <p className="pk-footer-intro">Rooms, Flats, PGs &amp; Messes with zero brokerage — plus everything you need after moving in, rental facilities and accounting, all in one place.</p>
+          </div>
+
+          <div className="pk-footer-feature-grid">
+            {[
+              { Icon: Percent, title: 'Zero Brokerage', copy: 'No broker commission to pay' },
+              { Icon: UserRound, title: 'Direct from Owners', copy: 'Talk to owners, no middleman' },
+              { Icon: Home, title: 'Rooms, Flats, PGs & Messes', copy: 'Everything in one search' },
+              { Icon: BadgeCheck, title: 'After Move-in Support', copy: 'Services & accounting in one place' },
+            ].map(({ Icon, title, copy }) => (
+              <div className="pk-footer-feature" key={title}>
+                <span className="pk-footer-feature-icon"><Icon size={26} strokeWidth={2.2} /></span>
+                <span><span className="pk-footer-feature-title">{title}</span><span className="pk-footer-feature-copy">{copy}</span></span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
-                <span style={{ fontSize: '17px', fontWeight: 900, color: '#34d399' }}>POINT</span>
-                <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.22em', color: '#93c5fd' }}>
-                  KEY
-                </span>
+            ))}
+          </div>
+
+          <section className="pk-footer-section">
+            <h3 className="pk-footer-eyebrow">Our Services</h3>
+            <div className="pk-footer-services">
+              {[
+                { title: 'Delivery Essentials', links: ['Water Jar & Milk Delivery', 'Food & Tiffin Home Delivery', 'Newspaper Home Delivery', 'Laundry & Ironing'] },
+                { title: 'Your House Our Services', links: ['Cleaning & Domestic Help', 'Repair & Maintenance', 'Installation & Home Improvement', 'Safety & Security (Emergency)'] },
+                { title: 'Moving & Relocation', links: ['Packers & Movers', 'Local Shifting', 'Loading & Unloading', 'Mini Truck Booking'] },
+                { title: 'Lifestyle', links: ['Flatmate Search', 'Fitness & Wellness'] },
+              ].map((group) => (
+                <div key={group.title}>
+                  <h4 className="pk-footer-title">{group.title}</h4>
+                  <ul className="pk-footer-list">
+                    {group.links.map((label) => <li key={label}><button type="button" onClick={() => setActivePillar('FacilityKart')}>{label}</button></li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="pk-footer-section">
+            <h3 className="pk-footer-eyebrow">Popular Locations in {selectedCity || 'Kolkata'}</h3>
+            <div className="pk-footer-locations">
+              {['Salt Lake', 'New Town', 'Rajarhat', 'Dum Dum', 'Baguiati', 'Lake Town', 'Shyambazar', 'Baranagar', 'Behala', 'Jadavpur', 'Garia', 'Tollygunge', 'Ballygunge', 'Park Street', 'Kasba', 'Santoshpur', 'Sonarpur', 'Howrah', 'Barasat', 'Barrackpore'].map((area) => (
+                <button key={area} type="button" className="pk-footer-location" onClick={() => { setSelectedCity(area); setSelectedSearchAreas([]); scrollToListings(); }}>{area}</button>
+              ))}
+              <button type="button" className="pk-footer-location" style={{ color: '#f99b22' }} onClick={() => showToast('Choose a city from the location selector to explore more areas.')}>View all locations →</button>
+            </div>
+          </section>
+
+          <div className="pk-footer-grid">
+            <div>
+              <h4 className="pk-footer-column-title">Explore</h4>
+              <ul className="pk-footer-list">
+                <li><button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Home</button></li>
+                <li><button type="button" onClick={() => { setSelectedCategory('Rooms'); scrollToListings(); }}>Find Rooms</button></li>
+                <li><button type="button" onClick={() => { setSelectedCategory('Flats'); scrollToListings(); }}>Find Flats</button></li>
+                <li><button type="button" onClick={() => { setSelectedCategory('PG'); scrollToListings(); }}>Find PGs</button></li>
+                <li><button type="button" onClick={() => { setSelectedCategory('Mess'); scrollToListings(); }}>Find Messes</button></li>
+                <li><button type="button" onClick={() => showToast('Use Post Property in the top navigation to list your home.')}>Post Property (Free)</button></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="pk-footer-column-title">For You</h4>
+              <ul className="pk-footer-list">
+                <li><button type="button" onClick={() => navigate('/tenant/profile')}>For Tenants</button></li>
+                <li><button type="button" onClick={() => navigate('/owner/profile')}>For Owners</button></li>
+                <li><button type="button" onClick={() => showToast('Builder tools are available from your account dashboard.')}>For Builders</button></li>
+                <li><button type="button" onClick={() => setActivePillar('FacilityKart')}>For Facilities</button></li>
+                <li><button type="button" onClick={() => setActivePillar('BudgetKart')}>For Locker</button></li>
+                <li><button type="button" onClick={() => showToast('NestAI Assistant is ready at bottom right!')}>Ask NestAI</button></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="pk-footer-column-title">Help &amp; Support</h4>
+              <ul className="pk-footer-list">
+                <li><button type="button" onClick={() => document.getElementById('rentFaqSection')?.scrollIntoView({ behavior: 'smooth' })}>Rental FAQs</button></li>
+                <li><button type="button" onClick={() => showToast('Help Center is ready to assist you.')}>Help Center</button></li>
+                <li><button type="button" onClick={() => showToast('Use Report scam / incorrect details on a property page to report a listing.')}>Report a Listing</button></li>
+                <li><button type="button" onClick={() => showToast('Privacy Policy opened')}>Privacy Policy</button></li>
+                <li><button type="button" onClick={() => showToast('Rental Terms opened')}>Terms &amp; Conditions</button></li>
+                <li><button type="button" onClick={() => showToast('Support desk online. Reach us at your-email@example.com.')}>Contact Us</button></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="pk-footer-column-title">Connect With Us</h4>
+              <p className="pk-footer-contact">Email: your-email@example.com</p>
+              <p className="pk-footer-contact">Phone: +91 00000 00000</p>
+              <p className="pk-footer-contact">Kolkata, West Bengal</p>
+              <div className="pk-footer-socials">
+                <button type="button" className="pk-footer-social" aria-label="Facebook" onClick={() => showToast('Follow PointKey on Facebook.')}><Facebook size={17} fill="currentColor" /></button>
+                <button type="button" className="pk-footer-social" aria-label="Instagram" onClick={() => showToast('Follow PointKey on Instagram.')}><Instagram size={17} /></button>
+                <button type="button" className="pk-footer-social" aria-label="YouTube" onClick={() => showToast('Watch PointKey on YouTube.')}><Youtube size={17} /></button>
               </div>
             </div>
-
-            <p style={{ fontSize: '12.5px', color: '#94a3b8', lineHeight: 1.6, margin: '14px 0 16px', maxWidth: '340px' }}>
-              Verified rental homes, trusted everyday services, and smart monthly expense tracking
-              designed for modern living.
-            </p>
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ background: '#1e293b', padding: '4px 8px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 700 }}>
-                ✓ Verified Rentals
-              </span>
-              <span style={{ background: '#1e293b', padding: '4px 8px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 700 }}>
-                ✓ HRA Ready
-              </span>
-              <span style={{ background: '#1e293b', padding: '4px 8px', borderRadius: '6px', fontSize: '10.5px', fontWeight: 700 }}>
-                ✓ 24/7 LifeLine
-              </span>
+            <div>
+              <h4 className="pk-footer-column-title">Newsletter Signup</h4>
+              <p className="pk-footer-contact">Get new Rooms, Flats and PG listings in your area, plus useful renting tips.</p>
+              <p className="pk-footer-contact" style={{ marginTop: '10px' }}>No spam — only updates you will actually use.</p>
+              <form className="pk-footer-newsletter" onSubmit={(event) => { event.preventDefault(); showToast('Thanks for subscribing to PointKey updates!'); event.currentTarget.reset(); }}>
+                <input type="email" name="email" placeholder="Enter your email" aria-label="Email address for newsletter" required />
+                <button type="submit">Subscribe</button>
+              </form>
             </div>
           </div>
 
-          {/* Col 2: Platform */}
-          <div>
-            <h4 className="pk-footer-title">Platform</h4>
-            <ul className="pk-footer-list">
-              <li>
-                <button type="button" onClick={() => setActivePillar('SearchKart')}>
-                  SearchKart
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => setActivePillar('FacilityKart')}>
-                  FacilityKart
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => setActivePillar('BudgetKart')}>
-                  BudgetKart
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivePillar('SearchKart');
-                    setTimeout(() => {
-                      document.getElementById('rentFaqSection')?.scrollIntoView({ behavior: 'smooth' });
-                    }, 100);
-                  }}
-                >
-                  Rent Q&amp;A
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          {/* Col 3: Homes */}
-          <div>
-            <h4 className="pk-footer-title">Homes</h4>
-            <ul className="pk-footer-list">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory('Flats');
-                    scrollToListings();
-                  }}
-                >
-                  Flats &amp; Apartments
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory('Rooms');
-                    scrollToListings();
-                  }}
-                >
-                  Private &amp; Studio Rooms
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory('PG');
-                    scrollToListings();
-                  }}
-                >
-                  Co-Living &amp; PG
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={resetFilters}>
-                  All Verified Homes
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          {/* Col 4: Services & Support */}
-          <div>
-            <h4 className="pk-footer-title">Services &amp; Support</h4>
-            <ul className="pk-footer-list">
-              <li>
-                <button type="button" onClick={() => setActivePillar('FacilityKart')}>
-                  HomeService &amp; HouseKeeping
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => setActivePillar('FacilityKart')}>
-                  DoorDrop &amp; GharSafar Shifting
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => setActivePillar('FacilityKart')}>
-                  LifeLine 24/7 Emergency
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => showToast('NestAI Assistant is ready at bottom right!')}
-                >
-                  Ask NestAI Assistant
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="pk-footer-bottom">
-          <p>© 2026 PointKey. All rights reserved.</p>
-          <div style={{ display: 'flex', gap: '16px' }}>
-            <span style={{ cursor: 'pointer' }} onClick={() => showToast('Rental Terms opened')}>
-              Rental Terms
-            </span>
-            <span style={{ cursor: 'pointer' }} onClick={() => showToast('Privacy Policy opened')}>
-              Privacy
-            </span>
-            <span style={{ cursor: 'pointer' }} onClick={() => showToast('Support desk online')}>
-              Support
-            </span>
-            <a href="/admin/login" style={{ color: '#94a3b8', textDecoration: 'none', cursor: 'pointer', transition: 'color 0.15s' }}>
-              Admin Portal
-            </a>
+          <div className="pk-footer-bottom">
+            <button type="button" className="pk-footer-back-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><ArrowUp size={16} /> Back to top</button>
+            <p>© 2026 PointKey. All rights reserved.</p>
           </div>
         </div>
       </footer>

@@ -86,8 +86,8 @@ export default function FacilitiesCarousel({ onAddToCart }) {
         <span className="inline-flex items-center gap-2 rounded-full border border-[#f0d7c4] bg-white px-4 py-2 text-xs font-black text-[#db681d] shadow-sm">
           Your home &amp; daily life, sorted
         </span>
-        <h2 className="mt-3 text-4xl font-black tracking-tight text-[#0B2545] sm:text-6xl">
-          PointKey <span className="rounded-xl bg-[#f7b17d] px-2 text-[#0B2545]">Facilities</span>
+        <h2 className="mt-3 text-3xl font-black tracking-tight text-[#0B2545] sm:text-4xl">
+          <span className="rounded-xl bg-[#f7b17d] px-2 text-[#0B2545]">Facilities</span>
         </h2>
         <p className="mx-auto mt-3 max-w-4xl text-sm font-extrabold leading-relaxed text-[#0B2545] sm:text-lg">
           Everything for your home and daily life, from verified local providers.

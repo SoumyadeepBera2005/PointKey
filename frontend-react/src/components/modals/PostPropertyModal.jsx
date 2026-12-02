@@ -21,8 +21,7 @@ import {
   Zap,
   Eye,
   ShieldCheck,
-  FileCheck,
-  User
+  FileCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -1067,9 +1066,15 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     const isActive = currentStep === s.step;
                     const isDone = currentStep > s.step;
                     return (
-                      <div key={s.step} className="flex items-start gap-2.5">
+                      <div key={s.step} className="relative flex items-start gap-2.5">
+                        {s.step < 4 && (
+                          <span
+                            aria-hidden="true"
+                            className={`absolute left-[11px] top-7 z-0 h-6 w-px ${currentStep > s.step ? 'bg-[#2563eb]' : 'bg-slate-200'}`}
+                          />
+                        )}
                         <div
-                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5 border ${
+                          className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5 border ${
                             isDone
                               ? 'bg-[#2563eb] border-[#2563eb] text-white'
                               : isActive
@@ -1615,25 +1620,42 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   ============================================================== */}
               {currentStep === 1 && (
                 <div className="space-y-4">
-                  <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between">
-                    <div>
-                      <h3 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
-                        <User size={15} className="text-[#1f4d3f]" />
-                        <span>Owner / Builder &amp; Contact Details</span>
-                      </h3>
-                      <p className="text-[11px] text-emerald-800 mt-0.5">
-                        Prospective tenants &amp; PointKey will contact you via these verified details.
-                      </p>
+                  {/* 1. Lister Role Selection (Owner & Builder only) */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black text-[#17324D]">
+                      1. Your Role with Respect to this Property *
+                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {[
+                        { label: 'Owner', desc: 'Property Owner' },
+                        { label: 'Builder', desc: 'Builder / Developer' },
+                      ].map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => {
+                            setOwnerRole(item.label);
+                            setListerType(item.label === 'Builder' ? 'Builder' : 'Owner');
+                          }}
+                          className={`rounded-2xl border p-3 text-left transition-all duration-200 cursor-pointer ${
+                            ownerRole === item.label
+                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-md shadow-[#1f4d3f]/15 ring-1 ring-[#1f4d3f]/10'
+                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:-translate-y-0.5 hover:border-[#1f4d3f]/50 hover:shadow-sm'
+                          }`}
+                        >
+                          <span className="block text-xs font-extrabold">{item.label}</span>
+                          <span className={`mt-0.5 block text-[10px] font-normal ${ownerRole === item.label ? 'text-emerald-100' : 'text-slate-500'}`}>
+                            {item.desc}
+                          </span>
+                        </button>
+                      ))}
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-white text-[#1f4d3f] border border-emerald-300 text-[10px] font-black uppercase">
-                      {ownerRole || listerType} Profile
-                    </span>
                   </div>
 
                   {/* 1. Full Name */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
-                      <span>1. Owner / Builder Full Name *</span>
+                      <span>2. Owner / Builder Full Name *</span>
                       <span className="text-[10px] text-slate-500 font-medium">As on Govt ID</span>
                     </label>
                     <input
@@ -1651,38 +1673,6 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     {stepErrors.ownerFullName && (
                       <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownerFullName}</p>
                     )}
-                  </div>
-
-                  {/* 2. Lister Role Selection (Owner & Builder only) */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-black text-[#17324D]">
-                      2. Your Role with Respect to this Property *
-                    </label>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {[
-                        { label: 'Owner', desc: 'Property Owner' },
-                        { label: 'Builder', desc: 'Builder / Developer' },
-                      ].map((item) => (
-                        <button
-                          key={item.label}
-                          type="button"
-                          onClick={() => {
-                            setOwnerRole(item.label);
-                            setListerType(item.label === 'Builder' ? 'Builder' : 'Owner');
-                          }}
-                          className={`p-2.5 rounded-xl border text-xs font-black transition cursor-pointer text-left ${
-                            ownerRole === item.label
-                              ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
-                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
-                          }`}
-                        >
-                          <span className="block text-xs font-extrabold">{item.label}</span>
-                          <span className={`block text-[10px] font-normal ${ownerRole === item.label ? 'text-emerald-100' : 'text-slate-500'}`}>
-                            {item.desc}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
                   {/* 3. Primary Mobile & WhatsApp */}

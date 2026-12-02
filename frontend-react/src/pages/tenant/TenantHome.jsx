@@ -263,6 +263,7 @@ export default function TenantHome() {
       return 'Kolkata';
     }
   });
+  const [isFetchingCurrentLocation, setIsFetchingCurrentLocation] = useState(false);
   const [sortOption, setSortOption] = useState('featured');
   const [isSearchSticky, setIsSearchSticky] = useState(false);
   const heroSearchRef = useRef(null);
@@ -322,6 +323,60 @@ export default function TenantHome() {
     toastTimeoutRef.current = setTimeout(() => {
       setToastVisible(false);
     }, 3200);
+  };
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      showToast('Location is not available in this browser. Search for a city or locality manually.');
+      return;
+    }
+    if (!window.isSecureContext) {
+      showToast('Location works only on HTTPS or localhost. Open the secure site or search manually.');
+      return;
+    }
+
+    setIsFetchingCurrentLocation(true);
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      try {
+        let city = '';
+        try {
+          const params = new URLSearchParams({ lat: String(coords.latitude), lon: String(coords.longitude), lang: 'en' });
+          const response = await fetch(`https://photon.komoot.io/reverse?${params.toString()}`);
+          if (response.ok) {
+            const place = (await response.json()).features?.[0]?.properties || {};
+            city = place.city || place.district || place.county || place.locality || '';
+          }
+        } catch {}
+        if (!city) {
+          const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${coords.latitude}&longitude=${coords.longitude}&localityLanguage=en`);
+          if (response.ok) {
+            const place = await response.json();
+            city = place.city || place.locality || place.localityInfo?.administrative?.[2]?.name || '';
+          }
+        }
+        if (!city) throw new Error('Could not find your area');
+        setSelectedCity(city);
+        setSelectedSearchAreas([]);
+        setSelectedAreaPoints({});
+        setSelectedAreaKinds({});
+        setNearbyPlacesArea('');
+        setLocationInput('');
+        try { localStorage.setItem('prent_selected_location', city); } catch {}
+        showToast(`Showing listings near ${city}`);
+      } catch {
+        showToast('Could not find your area. Please search for a city or locality manually.');
+      } finally {
+        setIsFetchingCurrentLocation(false);
+      }
+    }, (error) => {
+      setIsFetchingCurrentLocation(false);
+      const message = error.code === error.PERMISSION_DENIED
+        ? 'Location permission is blocked. Allow it in browser site settings, then try again. You can also search manually.'
+        : error.code === error.POSITION_UNAVAILABLE
+          ? 'Your device could not find a location. Turn on device location or check your network, then try again. You can also search manually.'
+          : 'Location took too long. Check device location and network, then try again. You can also search manually.';
+      showToast(message);
+    }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 120000 });
   };
 
   // Handle blocked / suspended user attempt on services and features
@@ -2564,10 +2619,12 @@ export default function TenantHome() {
         <div className="pk-sticky-card">
           <div className="grid w-full grid-cols-2 items-center sm:flex">
             <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-1.5 px-3 py-2 sm:border-r sm:border-slate-200 sm:px-4">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E11D48" strokeWidth="2.4" className="shrink-0">
-                <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
-                <circle cx="12" cy="10" r="2.5" />
-              </svg>
+              <button type="button" onClick={useCurrentLocation} disabled={isFetchingCurrentLocation} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50" aria-label="Use my current location" title={isFetchingCurrentLocation ? 'Getting your location…' : 'Use my current location'}>
+                {isFetchingCurrentLocation ? <i className="fa-solid fa-spinner fa-spin text-xs"></i> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                  <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
+                  <circle cx="12" cy="10" r="2.5" />
+                </svg>}
+              </button>
               <select value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setSelectedSearchAreas([]); setSelectedAreaPoints({}); setSelectedAreaKinds({}); setNearbyPlacesArea(''); setLocationInput(''); }} className="max-w-[118px] bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer truncate sm:text-sm" aria-label="Select Location">
                 <option value="All Cities">Select Location</option>
                 <option value="All Locations">All Locations</option>
@@ -2665,10 +2722,12 @@ export default function TenantHome() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0">
               {/* 1. Select Location */}
               <div className="relative flex flex-1 min-w-0 flex-wrap items-center gap-1.5 px-3 py-2 sm:border-r border-slate-200">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E11D48" strokeWidth="2.4" className="shrink-0">
-                  <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
-                  <circle cx="12" cy="10" r="2.5" />
-                </svg>
+                <button type="button" onClick={useCurrentLocation} disabled={isFetchingCurrentLocation} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50" aria-label="Use my current location" title={isFetchingCurrentLocation ? 'Getting your location…' : 'Use my current location'}>
+                  {isFetchingCurrentLocation ? <i className="fa-solid fa-spinner fa-spin text-xs"></i> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                    <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                  </svg>}
+                </button>
                 <select
                   value={selectedCity}
                   onChange={(e) => {

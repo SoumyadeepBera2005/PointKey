@@ -7,6 +7,7 @@
  * =============================================================================
  */
 
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
 const { signToken } = require('../middlewares/authMiddleware');
@@ -14,6 +15,68 @@ const { cacheGet, cacheSet, cacheDel } = require('../config/redis');
 
 // ওটিপি ভেরিফিকেশনের মেয়াদ (TTL) = ৬০ সেকেন্ড (১ মিনিট)
 const OTP_TTL = 60; // 1 minute
+const MAX_OTP_ATTEMPTS = 5;
+
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a || ''));
+  const bufB = Buffer.from(String(b || ''));
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function hasConfiguredEmailProvider() {
+  return Boolean(
+    process.env.BREVO_API_KEY ||
+    process.env.RESEND_API_KEY ||
+    (process.env.EMAIL_SMTP_USER && process.env.EMAIL_SMTP_APP_PASSWORD) ||
+    (process.env.EMAIL_PROVIDER_URL && process.env.EMAIL_PROVIDER_KEY)
+  );
+}
+
+function shouldExposeDevOtp(emailSent) {
+  if (emailSent) return false;
+  if (process.env.NODE_ENV === 'production') return false;
+  return !hasConfiguredEmailProvider();
+}
+
+async function verifyAndConsumeOtp(cacheKey, submittedCode, parseJson = false) {
+  const cached = await cacheGet(cacheKey);
+  if (!cached) return { ok: false, reason: 'expired' };
+
+  const attemptKey = `otp_attempts:${cacheKey}`;
+  const attempts = Number((await cacheGet(attemptKey)) || 0);
+  if (attempts >= MAX_OTP_ATTEMPTS) {
+    await cacheDel(cacheKey);
+    await cacheDel(attemptKey);
+    return { ok: false, reason: 'locked' };
+  }
+
+  let expectedCode = cached;
+  let parsedValue = cached;
+  if (parseJson) {
+    try {
+      parsedValue = JSON.parse(cached);
+      expectedCode = parsedValue?.code;
+    } catch {
+      parsedValue = null;
+      expectedCode = null;
+    }
+  }
+
+  if (!expectedCode || !safeEqual(expectedCode, String(submittedCode || '').trim())) {
+    const nextAttempts = attempts + 1;
+    if (nextAttempts >= MAX_OTP_ATTEMPTS) {
+      await cacheDel(cacheKey);
+      await cacheDel(attemptKey);
+    } else {
+      await cacheSet(attemptKey, String(nextAttempts), OTP_TTL);
+    }
+    return { ok: false, reason: 'mismatch' };
+  }
+
+  await cacheDel(attemptKey);
+  return { ok: true, value: parsedValue };
+}
 
 /**
  * ভারতীয় ১০-সংখ্যার মোবাইল নম্বর নরমালাইজেশন ফাংশন:
@@ -42,7 +105,7 @@ function maskEmail(email) {
  * ৬-সংখ্যার র‍্যান্ডম ওটিপি (One-Time Password) জেনারেটর
  */
 function generateOtp() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 /**
@@ -339,13 +402,16 @@ async function login(req, res, next) {
       console.warn(`[AUTH] Email sending failed: ${e.message}`);
     }
 
+    const exposeDev = shouldExposeDevOtp(emailSent);
     return res.json({
       otp_required: true,
       message: emailSent
         ? `OTP sent to ${maskEmail(normalizedEmail)}`
-        : `Email delivery failed. Verification code: ${code}`,
+        : exposeDev
+          ? `Email delivery not configured (dev mode). Code: ${code}`
+          : `Could not deliver OTP email right now. Please try again shortly.`,
       email: maskEmail(normalizedEmail),
-      ...(emailSent ? {} : { dev_otp: code }),
+      ...(exposeDev ? { dev_otp: code } : {}),
     });
   } catch (e) { next(e); }
 }
@@ -365,9 +431,13 @@ async function verifyLoginOtp(req, res, next) {
     if (!email || !code) return res.status(400).json({ message: 'email and code are required' });
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    const cached = await cacheGet(`otp:email:${normalizedEmail}`);
-    if (!cached || cached !== String(code)) {
-      return res.status(401).json({ message: 'Invalid or expired OTP' });
+    const otpCheck = await verifyAndConsumeOtp(`otp:email:${normalizedEmail}`, code);
+    if (!otpCheck.ok) {
+      return res.status(401).json({
+        message: otpCheck.reason === 'locked'
+          ? 'Too many incorrect OTP attempts. Please request a new OTP.'
+          : 'Invalid or expired OTP',
+      });
     }
     await cacheDel(`otp:email:${normalizedEmail}`);
 
@@ -436,9 +506,12 @@ async function forgotPassword(req, res, next) {
       }
       return res.json({
         message: 'If an account exists for this email, an OTP has been sent to it',
-        ...(emailSent ? {} : { dev_otp: code }),
+        ...(shouldExposeDevOtp(emailSent) ? { dev_otp: code } : {}),
       });
     }
+    return res.json({
+      message: 'If an account exists for this email, an OTP has been sent to it',
+    });
   } catch (e) { next(e); }
 }
 
@@ -456,9 +529,13 @@ async function resetPassword(req, res, next) {
     }
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    const cached = await cacheGet(`otp:reset:${normalizedEmail}`);
-    if (!cached || cached !== String(code)) {
-      return res.status(401).json({ message: 'Invalid or expired OTP' });
+    const otpCheck = await verifyAndConsumeOtp(`otp:reset:${normalizedEmail}`, code);
+    if (!otpCheck.ok) {
+      return res.status(401).json({
+        message: otpCheck.reason === 'locked'
+          ? 'Too many incorrect OTP attempts. Please request a new OTP.'
+          : 'Invalid or expired OTP',
+      });
     }
     await cacheDel(`otp:reset:${normalizedEmail}`);
 
@@ -479,8 +556,8 @@ async function adminLogin(req, res, next) {
     const ok = await bcrypt.compare(String(password || ''), user.password_hash);
     if (!ok) return res.status(401).json({ message: 'Invalid credentials' });
 
-    const expected = process.env.ADMIN_MFA_CODE || '123456';
-    if (String(mfa_code || '') !== expected) {
+    const expected = process.env.ADMIN_MFA_CODE || (process.env.NODE_ENV === 'production' ? '' : '123456');
+    if (!expected || !safeEqual(String(mfa_code || '').trim(), expected)) {
       return res.status(401).json({ message: 'Invalid MFA code' });
     }
     return res.json({ token: signToken(user), user: publicUser(user) });
@@ -519,9 +596,13 @@ async function verifyOtp(req, res, next) {
     if (!phone || !code) return res.status(400).json({ message: 'phone and code are required' });
     const normalizedPhone = normalizePhone(phone);
 
-    const cached = await cacheGet(`otp:${normalizedPhone}`);
-    if (!cached || cached !== String(code)) {
-      return res.status(401).json({ message: 'Invalid or expired OTP' });
+    const otpCheck = await verifyAndConsumeOtp(`otp:${normalizedPhone}`, code);
+    if (!otpCheck.ok) {
+      return res.status(401).json({
+        message: otpCheck.reason === 'locked'
+          ? 'Too many incorrect OTP attempts. Please request a new OTP.'
+          : 'Invalid or expired OTP',
+      });
     }
     await cacheDel(`otp:${normalizedPhone}`);
     const [rows] = await db.query('SELECT * FROM users WHERE phone = ? LIMIT 1', [normalizedPhone]);
@@ -580,7 +661,13 @@ async function requestPhoneChangeOtp(req, res, next) {
       return res.json({ message: `Verification code sent to ${maskEmail(user.email)}` });
     } catch (error) {
       console.warn(`[PROFILE OTP] Phone change email delivery failed: ${error.message}`);
-      return res.json({ message: `Verification code sent to ${maskEmail(user.email)}`, dev_otp: code });
+      const exposeDev = shouldExposeDevOtp(false);
+      return res.json({
+        message: exposeDev
+          ? `Verification code sent to ${maskEmail(user.email)}`
+          : 'Could not deliver verification email. Please try again shortly.',
+        ...(exposeDev ? { dev_otp: code } : {}),
+      });
     }
   } catch (error) { next(error); }
 }
@@ -588,10 +675,15 @@ async function requestPhoneChangeOtp(req, res, next) {
 async function verifyPhoneChangeOtp(req, res, next) {
   try {
     const key = `profile:phone:${req.user.id}`;
-    const pending = await cacheGet(key);
-    let change;
-    try { change = JSON.parse(pending || 'null'); } catch { change = null; }
-    if (!change || change.code !== String(req.body.code || '').trim()) return res.status(401).json({ message: 'Invalid or expired verification code' });
+    const otpCheck = await verifyAndConsumeOtp(key, req.body.code, true);
+    if (!otpCheck.ok || !otpCheck.value?.phone) {
+      return res.status(401).json({
+        message: otpCheck.reason === 'locked'
+          ? 'Too many incorrect verification attempts. Please request a new code.'
+          : 'Invalid or expired verification code',
+      });
+    }
+    const change = otpCheck.value;
     const [[user]] = await db.query('SELECT role FROM users WHERE id = ?', [req.user.id]);
     const [matches] = await db.query('SELECT id FROM users WHERE phone = ? AND id <> ? AND role = ? LIMIT 1', [change.phone, req.user.id, user.role]);
     if (matches.length) return res.status(409).json({ message: 'This phone number is already linked to an account with your role' });
@@ -618,7 +710,14 @@ async function requestEmailChangeOtp(req, res, next) {
       return res.json({ stage: 'current', message: `Verification code sent to your current email ${maskEmail(user.email)}` });
     } catch (error) {
       console.warn(`[PROFILE OTP] Current email verification delivery failed: ${error.message}`);
-      return res.json({ stage: 'current', message: `Verification code sent to your current email ${maskEmail(user.email)}`, dev_otp: code });
+      const exposeDev = shouldExposeDevOtp(false);
+      return res.json({
+        stage: 'current',
+        message: exposeDev
+          ? `Verification code sent to your current email ${maskEmail(user.email)}`
+          : 'Could not deliver verification email. Please try again shortly.',
+        ...(exposeDev ? { dev_otp: code } : {}),
+      });
     }
   } catch (error) { next(error); }
 }
@@ -626,10 +725,15 @@ async function requestEmailChangeOtp(req, res, next) {
 async function verifyEmailChangeOtp(req, res, next) {
   try {
     const key = `profile:email:${req.user.id}`;
-    const pending = await cacheGet(key);
-    let change;
-    try { change = JSON.parse(pending || 'null'); } catch { change = null; }
-    if (!change || change.code !== String(req.body.code || '').trim()) return res.status(401).json({ message: 'Invalid or expired verification code' });
+    const otpCheck = await verifyAndConsumeOtp(key, req.body.code, true);
+    if (!otpCheck.ok || !otpCheck.value?.email) {
+      return res.status(401).json({
+        message: otpCheck.reason === 'locked'
+          ? 'Too many incorrect verification attempts. Please request a new code.'
+          : 'Invalid or expired verification code',
+      });
+    }
+    const change = otpCheck.value;
 
     if (change.stage === 'current') {
       const code = generateOtp();
@@ -639,7 +743,14 @@ async function verifyEmailChangeOtp(req, res, next) {
         return res.json({ stage: 'new', message: `Current email verified. A second code was sent to ${maskEmail(change.email)}` });
       } catch (error) {
         console.warn(`[PROFILE OTP] New email verification delivery failed: ${error.message}`);
-        return res.json({ stage: 'new', message: `Current email verified. A second code was sent to ${maskEmail(change.email)}`, dev_otp: code });
+        const exposeDev = shouldExposeDevOtp(false);
+        return res.json({
+          stage: 'new',
+          message: exposeDev
+            ? `Current email verified. A second code was sent to ${maskEmail(change.email)}`
+            : 'Could not deliver verification email to new address. Please try again.',
+          ...(exposeDev ? { dev_otp: code } : {}),
+        });
       }
     }
 

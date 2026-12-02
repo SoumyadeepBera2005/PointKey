@@ -488,7 +488,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
                   <Mail className="absolute left-3.5 top-3 text-slate-400" size={16} />
                   <input
                     type="email"
-                    placeholder="admin@prent.in"
+                    placeholder="admin@example.com"
                     value={adminEmail}
                     onChange={(e) => {
                       setAdminEmail(e.target.value);

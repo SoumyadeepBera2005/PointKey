@@ -1,9 +1,25 @@
 const jwt = require('jsonwebtoken');
 
+let warnedWeakJwtSecret = false;
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret === 'change_me_super_secret') {
+    if (!warnedWeakJwtSecret) {
+      warnedWeakJwtSecret = true;
+      console.warn('[SECURITY WARNING] JWT_SECRET is missing or using the default placeholder. Set a strong random JWT_SECRET in .env!');
+    }
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Server misconfiguration: JWT_SECRET must be set in production');
+    }
+    return 'change_me_super_secret';
+  }
+  return secret;
+}
+
 function signToken(user) {
   return jwt.sign(
     { id: user.id, role: user.role, email: user.email },
-    process.env.JWT_SECRET || 'change_me_super_secret',
+    getJwtSecret(),
     { expiresIn: '7d' }
   );
 }
@@ -20,22 +36,23 @@ async function authMiddleware(req, res, next) {
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return res.status(401).json({ message: 'Authentication required' });
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET || 'change_me_super_secret');
+    req.user = jwt.verify(token, getJwtSecret());
     try {
       const db = require('../config/db');
       const [[u]] = await db.query(
         'SELECT role, email, phone, account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
         [req.user.id]
       );
-      if (u) {
-        req.user.role = u.role;
-        req.user.email = u.email;
-        req.user.phone = u.phone;
-        req.user.account_status = u.account_status;
-        req.user.strike_count = Number(u.strike_count || 0);
-        req.user.unblock_appeal_status = u.unblock_appeal_status;
-        req.user.block_reason = u.block_reason;
+      if (!u || u.account_status === 'DELETED') {
+        return res.status(401).json({ message: 'Account no longer exists' });
       }
+      req.user.role = u.role;
+      req.user.email = u.email;
+      req.user.phone = u.phone;
+      req.user.account_status = u.account_status;
+      req.user.strike_count = Number(u.strike_count || 0);
+      req.user.unblock_appeal_status = u.unblock_appeal_status;
+      req.user.block_reason = u.block_reason;
     } catch {
       // ডাটাবেস এরর হলে টোকেন ডেটা দিয়ে এগিয়ে যাবে
     }
@@ -51,14 +68,16 @@ async function optionalAuth(req, _res, next) {
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (token) {
     try {
-      req.user = jwt.verify(token, process.env.JWT_SECRET || 'change_me_super_secret');
+      req.user = jwt.verify(token, getJwtSecret());
       try {
         const db = require('../config/db');
         const [[u]] = await db.query(
           'SELECT role, email, phone, account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
           [req.user.id]
         );
-        if (u) {
+        if (!u || u.account_status === 'DELETED') {
+          req.user = null;
+        } else {
           req.user.role = u.role;
           req.user.email = u.email;
           req.user.phone = u.phone;
@@ -117,4 +136,4 @@ function requireActiveAccount(req, res, next) {
   next();
 }
 
-module.exports = { signToken, authMiddleware, optionalAuth, requireRole, requireActiveAccount };
+module.exports = { getJwtSecret, signToken, authMiddleware, optionalAuth, requireRole, requireActiveAccount };

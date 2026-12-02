@@ -1,5 +1,5 @@
 const express = require('express');
-const { authMiddleware, optionalAuth, requireRole } = require('../middlewares/authMiddleware');
+const { authMiddleware, requireRole } = require('../middlewares/authMiddleware');
 const { uploadMiddleware } = require('../middlewares/uploadMiddleware');
 const { createReport, reportQueue, resolveReport, reviewOwnerVerification,
   revenue, listUsers, getUserActivity, setUserStatus, permanentDeleteUser, verificationQueue, verifyProperty, pendingProperties,
@@ -21,28 +21,28 @@ router.post(
 router.post('/ratings', authMiddleware, rate);
 router.get('/ratings/received', authMiddleware, myReceivedRatings);
 
-// Reports (any signed-in user) / admin queue
+// Reports (any signed-in user) / admin queue (strictly ADMIN only)
 router.post('/reports', authMiddleware, createReport);
-router.get('/admin/reports', optionalAuth, reportQueue);
-router.patch('/admin/reports/:id', optionalAuth, resolveReport);
+router.get('/admin/reports', authMiddleware, requireRole('ADMIN'), reportQueue);
+router.patch('/admin/reports/:id', authMiddleware, requireRole('ADMIN'), resolveReport);
 
 // Admin: verification + property verification queues
-router.get('/admin/verification-queue', optionalAuth, verificationQueue);
-router.post('/admin/owner-verifications/:id/review', optionalAuth, reviewOwnerVerification);
-router.get('/admin/properties/pending', optionalAuth, pendingProperties);
-router.post('/admin/properties/:id/verify', optionalAuth, verifyProperty);
+router.get('/admin/verification-queue', authMiddleware, requireRole('ADMIN'), verificationQueue);
+router.post('/admin/owner-verifications/:id/review', authMiddleware, requireRole('ADMIN'), reviewOwnerVerification);
+router.get('/admin/properties/pending', authMiddleware, requireRole('ADMIN'), pendingProperties);
+router.post('/admin/properties/:id/verify', authMiddleware, requireRole('ADMIN'), verifyProperty);
 
 // Admin: all properties management (booked, unbooked, modify, delete)
-router.get('/admin/properties', optionalAuth, listAllProperties);
-router.patch('/admin/properties/:id/booking', optionalAuth, adminUpdateBookingStatus);
-router.put('/admin/properties/:id', optionalAuth, adminUpdateProperty);
-router.delete('/admin/properties/:id', optionalAuth, adminDeleteProperty);
+router.get('/admin/properties', authMiddleware, requireRole('ADMIN'), listAllProperties);
+router.patch('/admin/properties/:id/booking', authMiddleware, requireRole('ADMIN'), adminUpdateBookingStatus);
+router.put('/admin/properties/:id', authMiddleware, requireRole('ADMIN'), adminUpdateProperty);
+router.delete('/admin/properties/:id', authMiddleware, requireRole('ADMIN'), adminDeleteProperty);
 
 // Admin: users + revenue
-router.get('/admin/users', optionalAuth, listUsers);
-router.get('/admin/users/:id/activity', optionalAuth, getUserActivity);
-router.patch('/admin/users/:id/status', optionalAuth, setUserStatus);
-router.delete('/admin/users/:id/permanent', optionalAuth, permanentDeleteUser);
-router.get('/admin/revenue', optionalAuth, revenue);
+router.get('/admin/users', authMiddleware, requireRole('ADMIN'), listUsers);
+router.get('/admin/users/:id/activity', authMiddleware, requireRole('ADMIN'), getUserActivity);
+router.patch('/admin/users/:id/status', authMiddleware, requireRole('ADMIN'), setUserStatus);
+router.delete('/admin/users/:id/permanent', authMiddleware, requireRole('ADMIN'), permanentDeleteUser);
+router.get('/admin/revenue', authMiddleware, requireRole('ADMIN'), revenue);
 
 module.exports = router;

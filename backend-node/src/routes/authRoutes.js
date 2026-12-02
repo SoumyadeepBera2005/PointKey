@@ -19,16 +19,30 @@ const {
   markNotificationsRead,
 } = require('../controllers/authController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
+const { createRateLimiter } = require('../middlewares/securityMiddleware');
+
+const authStrictLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 25,
+  keyPrefix: 'auth-strict',
+  message: 'Too many authentication attempts. Please wait a few minutes and try again.',
+});
+const adminLoginLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyPrefix: 'admin-login',
+  message: 'Too many admin login attempts. Please wait 15 minutes.',
+});
 
 const router = express.Router();
-router.post('/signup', signup);
-router.post('/login', login);
-router.post('/verify-login-otp', verifyLoginOtp);
-router.post('/forgot-password', forgotPassword);
-router.post('/reset-password', resetPassword);
-router.post('/admin/login', adminLogin);
-router.post('/send-otp', sendOtp);
-router.post('/verify-otp', verifyOtp);
+router.post('/signup', authStrictLimiter, signup);
+router.post('/login', authStrictLimiter, login);
+router.post('/verify-login-otp', authStrictLimiter, verifyLoginOtp);
+router.post('/forgot-password', authStrictLimiter, forgotPassword);
+router.post('/reset-password', authStrictLimiter, resetPassword);
+router.post('/admin/login', adminLoginLimiter, adminLogin);
+router.post('/send-otp', authStrictLimiter, sendOtp);
+router.post('/verify-otp', authStrictLimiter, verifyOtp);
 router.get('/me', authMiddleware, me);
 router.patch('/profile', authMiddleware, updateProfile);
 router.post('/profile/phone/request-otp', authMiddleware, requestPhoneChangeOtp);

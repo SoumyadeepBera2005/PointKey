@@ -38,12 +38,19 @@ async function checkout(req, res, next) {
       });
     }
 
-    // Fallback: support sample/demo/local properties so checkout works smoothly across all listings
-    if (!property) {
-      property = { rent_amount: 8000, advance_amount: Number(req.body.amount) || 1000 };
+    // Server-authoritative advance amount when property exists in DB (prevents client price tampering)
+    let amount;
+    if (property) {
+      amount = Number(property.advance_amount) > 0 ? Number(property.advance_amount) : 1000;
+    } else {
+      const requested = Number(req.body.amount);
+      if (Number.isFinite(requested) && requested >= 100 && requested <= 500000) {
+        amount = requested;
+      } else {
+        amount = 1000;
+      }
+      property = { rent_amount: 8000, advance_amount: amount };
     }
-
-    const amount = Number(req.body.amount) || Number(property.advance_amount) || 1000;
     let orderId;
     let sandbox = false;
 
@@ -91,6 +98,9 @@ async function verify(req, res, next) {
   try {
     const { order_id, razorpay_payment_id, razorpay_signature } = req.body;
     const isSandbox = String(order_id).startsWith('order_sandbox_');
+    if (isSandbox && razorpay.isConfigured) {
+      return res.status(400).json({ message: 'Sandbox orders are not accepted when live payment gateway is configured' });
+    }
     let payment = null;
     try {
       const [[foundPayment]] = await conn.query(

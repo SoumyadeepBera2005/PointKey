@@ -52,7 +52,7 @@ function getSafeRouteProperty(property, id) {
   if (!property || String(property.id) !== String(id)) return null;
   if (!isVerifiedProperty(property)) return null;
   // Route state improves perceived speed, but the server remains authoritative
-  // for the address and owner contact privacy gate.
+  // for the address, verification docs, and owner contact privacy gate.
   return {
     ...property,
     media: getPropertyMedia(property),
@@ -61,6 +61,14 @@ function getSafeRouteProperty(property, id) {
     owner_phone: null,
     owner_whatsapp: null,
     owner_email: null,
+    owner_alt_phone: null,
+    alternate_phone: null,
+    owner_address: null,
+    ownership_doc_url: null,
+    id_proof_url: null,
+    tax_receipt_url: null,
+    electricity_bill_url: null,
+    nearby_landmarks: null,
     privacy_locked: true,
   };
 }

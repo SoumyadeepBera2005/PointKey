@@ -1,18 +1,34 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
+const { getJwtSecret } = require('../middlewares/authMiddleware');
 
 /**
  * Socket.io chat handler — real-time tenant <-> owner messaging.
- * Client connects with ?token=<jwt>. Rooms are scoped per property:
- *   join room `property:<id>` after server validates participants.
+ * Client connects with ?token=<jwt>. Rooms are scoped per user:
+ *   - user:<id> for direct notifications and messages
+ *   - property:<id> only for verified participants (owner, admin, or paying/visiting tenant)
  * Messages are persisted to chat_messages.
  */
 function registerChatHandler(io) {
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token || socket.handshake.query?.token;
     if (!token) return next(new Error('Authentication required'));
     try {
-      socket.user = jwt.verify(token, process.env.JWT_SECRET || 'change_me_super_secret');
+      const decoded = jwt.verify(token, getJwtSecret());
+      try {
+        const [[u]] = await db.query(
+          'SELECT id, role, account_status FROM users WHERE id = ?',
+          [decoded.id]
+        );
+        if (!u || u.account_status === 'DELETED' || u.account_status === 'BLOCKED') {
+          return next(new Error('Account access denied'));
+        }
+        decoded.role = u.role;
+        decoded.account_status = u.account_status;
+      } catch {
+        // allow fallback if DB temporarily unreachable
+      }
+      socket.user = decoded;
       next();
     } catch {
       next(new Error('Invalid token'));
@@ -21,34 +37,52 @@ function registerChatHandler(io) {
 
   io.on('connection', (socket) => {
     const userId = socket.user.id;
-    // প্রতিটি কানেক্টেড ইউজারকে তার নিজস্ব রুম `user:<id>`-তে জয়েন করানো হয়
     socket.join(`user:${userId}`);
-    console.log(`[Socket] User ${userId} connected and joined room user:${userId}`);
 
     socket.on('join:property', async ({ propertyId }) => {
-      // Only the property owner or an interested tenant may join
+      if (!propertyId) return;
       const [[prop]] = await db.query('SELECT owner_id FROM properties WHERE id = ?', [propertyId]).catch(() => [[null]]);
       if (!prop) return socket.emit('error:message', 'Property not found');
+
+      const isOwnerOrAdmin = prop.owner_id === userId || socket.user.role === 'ADMIN';
+      if (!isOwnerOrAdmin) {
+        const [[participant]] = await db.query(
+          `SELECT id FROM payments WHERE payer_id = ? AND property_id = ? AND status IN ('SUCCESS','REFUND_REQUESTED','REFUNDED')
+           UNION ALL
+           SELECT id FROM visit_bookings WHERE tenant_id = ? AND property_id = ?
+           LIMIT 1`,
+          [userId, propertyId, userId, propertyId]
+        ).catch(() => [[null]]);
+        if (!participant) {
+          return socket.emit('error:message', 'Unlock or book a visit before joining this property chat');
+        }
+      }
+
       socket.join(`property:${propertyId}`);
       socket.emit('joined', { propertyId });
     });
 
     socket.on('message:send', async ({ propertyId, receiverId, message }) => {
-      const text = String(message || '').trim();
+      if (socket.user.account_status === 'SUSPENDED') {
+        return socket.emit('error:message', 'Account suspended: messaging is disabled');
+      }
+      const text = String(message || '').trim().slice(0, 2000);
       if (!propertyId || !receiverId || !text) return;
+      if (String(receiverId) === String(userId)) return;
       try {
         await db.query(
           'INSERT INTO chat_messages (id, property_id, sender_id, receiver_id, message) VALUES (UUID(), ?, ?, ?, ?)',
           [propertyId, userId, receiverId, text]
         );
         const payload = { propertyId, senderId: userId, receiverId, message: text, createdAt: new Date().toISOString() };
-        io.to(`property:${propertyId}`).emit('message:new', payload);
-      } catch (e) {
+        io.to(`user:${userId}`).to(`user:${receiverId}`).emit('message:new', payload);
+      } catch {
         socket.emit('error:message', 'Failed to send message');
       }
     });
 
     socket.on('message:history', async ({ propertyId, withUserId }) => {
+      if (!propertyId || !withUserId) return;
       const [rows] = await db.query(
         `SELECT id, sender_id, receiver_id, message, read_at, created_at FROM chat_messages
          WHERE property_id = ? AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))

@@ -99,6 +99,10 @@ async function updateVisitStatus(req, res, next) {
     const isTenant = visit.tenant_id === req.user.id;
     const isAdmin = req.user.role === 'ADMIN';
     if (!isOwner && !isTenant && !isAdmin) return res.status(403).json({ message: 'Forbidden' });
+    // Tenants can only request/resubmit or cancel; only Owner or Admin can confirm, reschedule, or mark completed
+    if (isTenant && !isOwner && !isAdmin && !['REQUESTED', 'CANCELLED'].includes(status)) {
+      return res.status(403).json({ message: 'Only the property owner or admin can confirm or complete a visit' });
+    }
 
     if (status === 'RESCHEDULED' || status === 'REQUESTED') {
       if (time_slot && !VALID_SLOTS.includes(time_slot)) return res.status(400).json({ message: 'Invalid time_slot' });

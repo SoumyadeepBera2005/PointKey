@@ -16,9 +16,19 @@ async function applyPropertyPrivacy(req, res, next) {
 
     if (userRole === 'ADMIN') {
       isUnlocked = true;
-    } else if (userRole === 'OWNER' && userId) {
+    } else if (userId && (userRole.includes('OWNER') || userRole.includes('BUILDER'))) {
       const [[prop]] = await db.query('SELECT owner_id FROM properties WHERE id = ?', [propertyId]);
-      isUnlocked = Boolean(prop && prop.owner_id === userId);
+      if (prop && prop.owner_id === userId) {
+        isUnlocked = true;
+      } else {
+        const [payments] = await db.query(
+          `SELECT id FROM payments
+           WHERE payer_id = ? AND property_id = ? AND status IN ('SUCCESS','REFUND_REQUESTED','REFUNDED')
+           LIMIT 1`,
+          [userId, propertyId]
+        );
+        isUnlocked = payments.length > 0;
+      }
     } else if (userId) {
       const [payments] = await db.query(
         `SELECT id FROM payments
@@ -44,11 +54,14 @@ function maskProperty(property, isUnlocked, user = null) {
   const isAdmin = user && user.role === 'ADMIN';
   const isOwner = user && (user.id === property.owner_id || user.id === property.ownerId);
 
-  // Electricity bill and raw verification video are ALWAYS hidden from public tenants
+  // Electricity bill, identity/ownership docs and raw verification video are ALWAYS hidden from public tenants
   if (!isAdmin && !isOwner) {
     masked.electricity_bill_url = null;
     masked.electricity_bill_name = null;
     masked.electricity_bill_uploaded = false;
+    masked.ownership_doc_url = null;
+    masked.id_proof_url = null;
+    masked.tax_receipt_url = null;
     masked.video_url = null; // hide raw owner video from public tenants
   }
 
@@ -58,6 +71,9 @@ function maskProperty(property, isUnlocked, user = null) {
   masked.owner_phone = null;
   masked.owner_whatsapp = null;
   masked.owner_email = null;
+  masked.owner_alt_phone = null;
+  masked.alternate_phone = null;
+  masked.owner_address = null;
   masked.privacy_locked = true;
   return masked;
 }

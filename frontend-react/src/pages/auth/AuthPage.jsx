@@ -1053,7 +1053,7 @@ export default function AuthPage() {
                       type="text"
                       inputMode="numeric"
                       maxLength={6}
-                      placeholder="123456"
+                      placeholder="Enter 6-digit OTP"
                       autoFocus
                       value={otpCode}
                       onChange={(e) => {
@@ -1405,7 +1405,7 @@ export default function AuthPage() {
                       type="text"
                       inputMode="numeric"
                       maxLength={6}
-                      placeholder="123456"
+                      placeholder="Enter 6-digit OTP"
                       value={resetCode}
                       onChange={(e) => {
                         setResetCode(e.target.value.replace(/\D/g, ''));

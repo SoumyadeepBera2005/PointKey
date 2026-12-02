@@ -149,7 +149,7 @@ async function searchProperties(req, res, next) {
       FROM properties p
       WHERE ${where.join(' AND ')}
       ORDER BY ${distanceSelect ? 'distance_km ASC' : 'p.average_rating DESC'}
-      LIMIT ${Math.min(Number(q.limit) || 30, 100)}`;
+      LIMIT ${Math.max(1, Math.min(parseInt(q.limit, 10) || 30, 100))}`;
 
     const sqlParams = [...selectParams, ...params, ...spatialParams];
     const [rows] = await db.query(sql, sqlParams);

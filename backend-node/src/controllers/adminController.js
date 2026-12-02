@@ -583,7 +583,7 @@ async function permanentDeleteUser(req, res, next) {
 // GET /api/v1/admin/revenue?months=6
 async function revenue(req, res, next) {
   try {
-    const months = Math.min(Number(req.query.months) || 6, 24);
+    const months = Math.max(1, Math.min(parseInt(req.query.months, 10) || 6, 24));
     const [rows] = await db.query(
       `SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, SUM(amount) AS revenue, COUNT(*) AS transactions
        FROM payments WHERE status IN ('SUCCESS','REFUNDED') AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)

@@ -14,12 +14,14 @@ async function checkout(req, res, next) {
     if (!property_id) return res.status(400).json({ message: 'property_id is required' });
 
     let property = null;
+    let existingSuccess = null;
     try {
-      const [[dbProp]] = await db.query(
-        'SELECT id, rent_amount, advance_amount, booking_status FROM properties WHERE id = ?',
-        [property_id]
-      );
-      property = dbProp;
+      const [propRes, payRes] = await Promise.all([
+        db.query('SELECT id, rent_amount, advance_amount, booking_status FROM properties WHERE id = ?', [property_id]),
+        db.query("SELECT id, payer_id FROM payments WHERE property_id = ? AND status = 'SUCCESS' AND payer_id != ? LIMIT 1", [property_id, req.user.id]),
+      ]);
+      property = propRes?.[0]?.[0] || null;
+      existingSuccess = payRes?.[0]?.[0] || null;
     } catch {}
 
     if (property && String(property.booking_status || '').toUpperCase() === 'BOOKED') {
@@ -29,18 +31,12 @@ async function checkout(req, res, next) {
       });
     }
 
-    try {
-      const [[existingSuccess]] = await db.query(
-        "SELECT id, payer_id FROM payments WHERE property_id = ? AND status = 'SUCCESS' AND payer_id != ? LIMIT 1",
-        [property_id, req.user.id]
-      );
-      if (existingSuccess) {
-        return res.status(409).json({
-          message: 'Already Booked — another tenant has already paid and booked this property.',
-          already_booked: true,
-        });
-      }
-    } catch {}
+    if (existingSuccess) {
+      return res.status(409).json({
+        message: 'Already Booked — another tenant has already paid and booked this property.',
+        already_booked: true,
+      });
+    }
 
     // Fallback: support sample/demo/local properties so checkout works smoothly across all listings
     if (!property) {
@@ -162,6 +158,7 @@ async function verify(req, res, next) {
     await conn.commit();
 
     await cacheFlushPrefix('search:');
+    await cacheFlushPrefix('prop:');
     try {
       const io = req.app.get('io');
       if (io) io.emit('property_status_changed', { id: payment.property_id, booking_status: 'BOOKED' });
@@ -204,6 +201,7 @@ async function webhook(req, res) {
           );
           await db.query("UPDATE properties SET booking_status = 'BOOKED' WHERE id = ?", [payRow.property_id]);
           await cacheFlushPrefix('search:');
+    await cacheFlushPrefix('prop:');
         }
       }
     } else if (event === 'payment.failed' && entity) {

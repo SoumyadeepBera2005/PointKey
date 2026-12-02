@@ -26,6 +26,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { formatINR } from '../../utils/currencyFormatter';
 import { formatDate } from '../../utils/dateTimestampHelper';
+import { getOwnerBedroomCoverUrl } from '../../utils/mediaStorage';
 import api from '../../services/api';
 
 const TIME_SLOT_OPTIONS = [
@@ -843,13 +844,10 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-200 shrink-0 border border-slate-300 shadow-xs">
                         <img
-                          src={
-                            property.cover_url ||
-                            property.image ||
-                            (property.photos && property.photos[0]?.url) ||
-                            (property.images && property.images[0]) ||
+                          src={getOwnerBedroomCoverUrl(
+                            property,
                             'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=400&q=80'
-                          }
+                          )}
                           alt={property.title}
                           className="w-full h-full object-cover"
                           onError={(e) => {

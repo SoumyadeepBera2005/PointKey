@@ -2,6 +2,72 @@
 @tailwind components;
 @tailwind utilities;
 
+.property-hover-card {
+  transition: background-color 260ms ease, border-color 260ms ease, box-shadow 260ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.property-hover-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(224, 122, 43, 0.58);
+  background-color: #fff3e7;
+  background-image: linear-gradient(135deg, #eaf5ef 0%, #fff3e7 100%);
+  box-shadow: 0 14px 28px -14px rgba(31, 77, 63, 0.42);
+}
+
+@keyframes propertyPhotoTour {
+  from { transform: scale(1); filter: saturate(1); }
+  to { transform: scale(1.1) translateX(var(--tour-shift, 12px)); filter: saturate(1.12); }
+}
+
+.property-info-row {
+  --property-row-accent: #2f8f67;
+  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.property-info-row .property-info-label {
+  color: #276f51;
+  background: #eaf5ef;
+  transition: color 220ms ease, background-color 220ms ease;
+}
+
+.property-info-row .property-info-value {
+  background: #fff;
+  transition: background-color 220ms ease;
+}
+
+.property-info-row:nth-child(even) .property-info-value {
+  background: #fff9f1;
+}
+
+.property-info-row:hover {
+  transform: translateX(3px);
+  border-color: color-mix(in srgb, var(--property-row-accent) 52%, #e5e7eb);
+  box-shadow: 0 8px 20px -14px color-mix(in srgb, var(--property-row-accent) 68%, transparent);
+}
+
+.property-info-row:hover .property-info-label {
+  color: #fff;
+  background: var(--property-row-accent);
+}
+
+.property-info-row:hover .property-info-value,
+.property-info-row:nth-child(even):hover .property-info-value {
+  background: #fff0df;
+}
+
+.property-info-row-warm {
+  --property-row-accent: #e07a2b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .property-hover-card,
+  .property-info-row,
+  .property-info-row .property-info-label,
+  .property-info-row .property-info-value {
+    transition-duration: 0.01ms;
+  }
+}
+
 /* ========================================================
    GLOBAL SCROLLBAR HIDING
    Hides the browser scrollbar completely across the entire website

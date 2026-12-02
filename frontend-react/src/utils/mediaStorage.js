@@ -207,4 +207,98 @@ export function resolveMediaUrl(url) {
   return trimmed;
 }
 
+export function isStockFallbackImageUrl(url) {
+  if (!url || typeof url !== 'string') return true;
+  const lower = url.toLowerCase();
+  return (
+    !lower.trim() ||
+    lower.includes('unsplash.com') ||
+    lower.includes('housing-images.n7net.in') ||
+    lower.includes('/assets/images/hero-slide')
+  );
+}
+
+function extractPhotoItemUrl(item) {
+  if (!item) return '';
+  if (typeof item === 'string') {
+    const trimmed = item.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return String(parsed?.url || parsed?.preview || parsed?.dataUrl || parsed?.media_url || '').trim();
+      } catch {}
+    }
+    return trimmed;
+  }
+  if (typeof item === 'object') {
+    return String(item.url || item.preview || item.dataUrl || item.media_url || '').trim();
+  }
+  return '';
+}
+
+/**
+ * Picks the owner's uploaded Bedroom photo first (skipping generic stock images),
+ * falling back to the first uploaded photo, then cover_url/image, then fallbackUrl.
+ */
+export function getOwnerBedroomCoverUrl(prop, fallbackUrl = '') {
+  if (!prop) return fallbackUrl;
+
+  let photos = prop.photos;
+  if (typeof photos === 'string') {
+    try { photos = JSON.parse(photos); } catch { photos = []; }
+  }
+
+  const candidateLists = [
+    Array.isArray(photos) ? photos : [],
+    Array.isArray(prop.media) ? prop.media : [],
+  ];
+
+  for (const list of candidateLists) {
+    const bedroomItem = list.find((item) => {
+      if (!item || typeof item !== 'object') return false;
+      const tag = String(item.label || item.room_tag || item.category || '').toLowerCase();
+      const url = extractPhotoItemUrl(item);
+      return tag.includes('bedroom') && !isStockFallbackImageUrl(url);
+    });
+    if (bedroomItem) {
+      const resolved = resolveMediaUrl(extractPhotoItemUrl(bedroomItem));
+      if (resolved) return resolved;
+    }
+  }
+
+  for (const list of candidateLists) {
+    for (const item of list) {
+      const url = extractPhotoItemUrl(item);
+      if (url && !isStockFallbackImageUrl(url)) {
+        const resolved = resolveMediaUrl(url);
+        if (resolved) return resolved;
+      }
+    }
+  }
+
+  if (Array.isArray(prop.images)) {
+    for (const imgUrl of prop.images) {
+      const url = extractPhotoItemUrl(imgUrl);
+      if (url && !isStockFallbackImageUrl(url)) {
+        const resolved = resolveMediaUrl(url);
+        if (resolved) return resolved;
+      }
+    }
+  }
+
+  const directCandidates = [prop.cover_url, prop.image];
+  for (const cand of directCandidates) {
+    if (cand && !isStockFallbackImageUrl(cand)) {
+      const resolved = resolveMediaUrl(cand);
+      if (resolved) return resolved;
+    }
+  }
+
+  const anyAvailable = prop.cover_url || prop.image;
+  if (anyAvailable) return resolveMediaUrl(anyAvailable) || fallbackUrl;
+
+  return fallbackUrl;
+}
+
+
 

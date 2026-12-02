@@ -5,6 +5,8 @@ import RatingStars from '../ui/RatingStars';
 import Badge from '../ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 import { preloadPropertyDetails } from '../../utils/routePreloaders';
+import { cacheProperty } from '../../utils/propertyCache';
+import OwnerPhotoTour from './OwnerPhotoTour';
 
 const COVER_FALLBACK = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800';
 
@@ -24,30 +26,28 @@ export default function PropertyCard({ property }) {
       alert('⛔ Your account is permanently blocked (Strike 2) due to repeated rule violations.');
       return;
     }
+    cacheProperty(p);
+  };
+
+  const warmProperty = () => {
+    cacheProperty(p);
+    preloadPropertyDetails();
   };
 
   return (
     <Link
       to={`/tenant/property/${p.id}`}
       state={{ property: p }}
-      onMouseEnter={preloadPropertyDetails}
-      onFocus={preloadPropertyDetails}
-      onTouchStart={preloadPropertyDetails}
+      onMouseEnter={warmProperty}
+      onFocus={warmProperty}
+      onTouchStart={warmProperty}
       onClick={handleClick}
       className={`group glass-card overflow-hidden transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-forest hover:shadow-xl bg-beige ${
         user?.account_status === 'SUSPENDED' || user?.account_status === 'BLOCKED' ? 'opacity-80' : ''
       }`}
     >
       <div className="relative h-44 overflow-hidden bg-slate-200">
-        <img
-          src={p.cover_url || p.image || (Array.isArray(p.photos) ? p.photos[0]?.url : null) || (Array.isArray(p.media) ? p.media[0]?.media_url : null) || COVER_FALLBACK}
-          alt={p.title}
-          onError={(e) => {
-            e.currentTarget.src = COVER_FALLBACK;
-          }}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
+        <OwnerPhotoTour property={p} fallback={COVER_FALLBACK} />
         <div className="absolute left-3 top-3 flex gap-2">
           {p.verification_status === 'VERIFIED' && (
             <Badge tone="green"><ShieldCheck size={12} /> Verified</Badge>

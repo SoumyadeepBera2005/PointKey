@@ -1,6 +1,7 @@
 require('dotenv').config();
 const http = require('http');
 const path = require('path');
+const zlib = require('zlib');
 const express = require('express');
 const cors = require('cors');
 const { Server } = require('socket.io');
@@ -24,6 +25,30 @@ app.set('io', io);
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || '*' }));
 app.use(express.json({ limit: '105mb' }));
 app.use(express.urlencoded({ limit: '105mb', extended: true }));
+
+// Lightweight gzip compression for JSON API responses (>1.5KB) to speed up mobile/cloud loads
+app.use('/api/v1', (req, res, next) => {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (!acceptEncoding.includes('gzip')) return next();
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    try {
+      const jsonStr = JSON.stringify(body);
+      if (!jsonStr || jsonStr.length < 1536 || res.headersSent) {
+        return origJson(body);
+      }
+      const compressed = zlib.gzipSync(jsonStr);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      return res.send(compressed);
+    } catch {
+      return origJson(body);
+    }
+  };
+  return next();
+});
+
 app.use('/uploads', express.static(uploadDir));
 
 app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok', service: 'prent-backend', time: new Date().toISOString() }));

@@ -38,9 +38,10 @@ import api from '../../services/api';
 import { formatINR } from '../../utils/currencyFormatter';
 import { useAuth } from '../../context/AuthContext';
 import { subscribeRealtime } from '../../services/realtimeSync';
-import { resolveMediaUrl } from '../../utils/mediaStorage';
+import { resolveMediaUrl, isStockFallbackImageUrl } from '../../utils/mediaStorage';
 import { formatDate } from '../../utils/dateTimestampHelper';
 import { preloadPaymentCheckout, preloadVisitBooking } from '../../utils/routePreloaders';
+import { cacheProperty, getCachedProperty as getMemoryCachedProperty } from '../../utils/propertyCache';
 
 function isVerifiedProperty(property) {
   const status = String(property?.verification_status || '').toUpperCase();
@@ -54,6 +55,7 @@ function getSafeRouteProperty(property, id) {
   // for the address and owner contact privacy gate.
   return {
     ...property,
+    media: getPropertyMedia(property),
     exact_address: null,
     location: null,
     owner_phone: null,
@@ -61,6 +63,66 @@ function getSafeRouteProperty(property, id) {
     owner_email: null,
     privacy_locked: true,
   };
+}
+
+function getPropertyMedia(property) {
+  let photos = property?.photos;
+  if (typeof photos === 'string') {
+    try { photos = JSON.parse(photos); } catch { photos = []; }
+  }
+  if (!Array.isArray(photos)) photos = [];
+
+  const source = [...photos, ...(Array.isArray(property?.media) ? property.media : [])];
+  const media = source.filter((photo) => String(photo?.media_type || photo?.type || '').toUpperCase() !== 'VIDEO').map((photo, index) => {
+    const candidates = typeof photo === 'string'
+      ? [photo]
+      : [photo?.media_url, photo?.url, photo?.preview, photo?.dataUrl];
+    const mediaUrl = candidates.map(resolveMediaUrl).find((candidateUrl) => candidateUrl && !isStockFallbackImageUrl(candidateUrl));
+    if (!mediaUrl) return null;
+    return {
+      ...(photo && typeof photo === 'object' ? photo : {}),
+      id: photo?.id || `owner-angle-${index + 1}`,
+      room_tag: photo?.room_tag || photo?.label || `Angle ${index + 1}`,
+      media_type: 'IMAGE',
+      media_url: mediaUrl,
+      preview: resolveMediaUrl(photo?.preview || photo?.dataUrl || mediaUrl),
+      category: photo?.category || 'ROOM',
+      captured_date: photo?.captured_date || property?.created_at || new Date().toISOString(),
+    };
+  }).filter(Boolean);
+
+  const uniqueMedia = [...new Map(media.map((item) => [item.media_url, item])).values()];
+  if (uniqueMedia.length > 0) return uniqueMedia;
+  const cover = [property?.cover_url, property?.image, ...(Array.isArray(property?.images) ? property.images : [])]
+    .map(resolveMediaUrl)
+    .find((candidateUrl) => candidateUrl && !candidateUrl.includes('hero-slide-1.jpg'));
+  if (!cover) return [];
+  return [{ id: 'property-cover', room_tag: 'Main View', media_type: 'IMAGE', media_url: cover, preview: cover }];
+}
+
+function getCachedProperty(id) {
+  const mem = getMemoryCachedProperty(id);
+  const candidates = mem && isVerifiedProperty(mem) ? [mem] : [];
+  try {
+    const cached = [
+      ...JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]'),
+      ...JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]'),
+      ...JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]'),
+    ];
+    candidates.push(...cached.filter((item) =>
+      (String(item?.id) === String(id) || String(item?.property_code) === String(id)) && isVerifiedProperty(item)
+    ));
+  } catch {}
+  return candidates
+    .filter((candidate) => String(candidate.id) === String(id) || String(candidate.property_code) === String(id))
+    .sort((a, b) => getPropertyMedia(b).length - getPropertyMedia(a).length)[0] || null;
+}
+
+function getRichestVerifiedProperty(id, ...properties) {
+  return properties
+    .filter((candidate) => candidate && isVerifiedProperty(candidate))
+    .filter((candidate) => String(candidate.id) === String(id))
+    .sort((a, b) => getPropertyMedia(b).length - getPropertyMedia(a).length)[0] || null;
 }
 
 function hasDisplayValue(value) {
@@ -88,7 +150,10 @@ export default function PropertyDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const routerLocation = useRouterLocation();
-  const initialProperty = getSafeRouteProperty(routerLocation.state?.property, id);
+  const initialProperty = getSafeRouteProperty(
+    getRichestVerifiedProperty(id, routerLocation.state?.property, getCachedProperty(id)),
+    id
+  );
   const hasInitialProperty = Boolean(initialProperty);
   const { user, openAuthModal } = useAuth();
   const isSuspended = user?.account_status === 'SUSPENDED';
@@ -111,10 +176,24 @@ export default function PropertyDetails() {
   const [submittingVisit, setSubmittingVisit] = useState(false);
 
   useEffect(() => {
-    const routeProperty = getSafeRouteProperty(routerLocation.state?.property, id);
-    const hasRouteProperty = Boolean(routeProperty);
+    const cachedProperty = getCachedProperty(id);
+    const routeProperty = getSafeRouteProperty(
+      getRichestVerifiedProperty(id, routerLocation.state?.property, cachedProperty),
+      id
+    );
+    const routeMedia = getPropertyMedia(routeProperty);
+    const cachedMedia = getPropertyMedia(cachedProperty);
+    const initialProp = routeProperty
+      ? {
+          ...routeProperty,
+          photos: routeMedia.length > 0 ? routeProperty.photos : cachedProperty?.photos || routeProperty.photos,
+          media: routeMedia.length > 0 ? routeMedia : cachedMedia,
+          cover_url: routeProperty.cover_url || cachedProperty?.cover_url,
+        }
+      : null;
+    const hasRouteProperty = Boolean(initialProp);
     if (hasRouteProperty) {
-      setProperty(routeProperty);
+      setProperty(initialProp);
       setLoading(false);
     } else {
       setProperty(null);
@@ -139,6 +218,7 @@ export default function PropertyDetails() {
           return;
         }
         if (prop) {
+          const cachedMediaForProperty = getPropertyMedia(cachedProperty);
           // Extract owner uploaded photos so tenant sees real images
           let photos = [];
           try {
@@ -168,18 +248,24 @@ export default function PropertyDetails() {
             }
           } catch { }
 
-          if (photos.length > 0) {
-            prop.media = photos.map((ph, idx) => ({
-              id: `angle-${idx + 1}`,
-              room_tag: ph.label || `Angle ${idx + 1}`,
-              media_type: 'IMAGE',
-              media_url: resolveMediaUrl(ph.url || ph.preview || (typeof ph === 'string' ? ph : '')),
-              category: 'ROOM',
-              captured_date: prop.created_at || new Date().toISOString(),
-            })).filter((m) => Boolean(m.media_url));
-          }
+          if (photos.length > 0) prop.photos = photos;
           prop.cover_url = resolveMediaUrl(prop.cover_url);
           prop.video_url = resolveMediaUrl(prop.video_url);
+          const serverMedia = getPropertyMedia(prop);
+          const mediaCandidates = [
+            { media: serverMedia, source: prop },
+            { media: cachedMediaForProperty, source: cachedProperty },
+            { media: routeMedia, source: routeProperty },
+          ].sort((a, b) => b.media.length - a.media.length);
+          const bestMedia = mediaCandidates[0];
+          prop.media = bestMedia.media;
+          if (bestMedia.source && bestMedia.source !== prop) {
+            if (bestMedia.source.photos) prop.photos = bestMedia.source.photos;
+            if (!prop.cover_url && bestMedia.source.cover_url) prop.cover_url = bestMedia.source.cover_url;
+          }
+        }
+        if (prop) {
+          cacheProperty(prop);
         }
         setProperty(prop);
         setUnlocked(Boolean(data.unlocked || isLocallyUnlocked));
@@ -208,14 +294,8 @@ export default function PropertyDetails() {
             try {
               photos = typeof matched.photos === 'string' ? JSON.parse(matched.photos) : (Array.isArray(matched.photos) ? matched.photos : []);
             } catch { }
-            const mediaList = photos.map((ph, idx) => ({
-              id: `angle-${idx + 1}`,
-              room_tag: ph.label || `Angle ${idx + 1}`,
-              media_type: 'IMAGE',
-              media_url: resolveMediaUrl(ph.url || ph.preview || (typeof ph === 'string' ? ph : '')),
-              category: 'ROOM',
-              captured_date: matched.created_at || new Date().toISOString(),
-            })).filter((m) => Boolean(m.media_url));
+            if (photos.length > 0) matched.photos = photos;
+            const mediaList = getPropertyMedia(matched);
 
             setProperty({
               ...matched,
@@ -225,7 +305,7 @@ export default function PropertyDetails() {
               advance_amount: matched.advance_amount || matched.deposit,
               locality: matched.locality,
               city: matched.city,
-              media: mediaList.length > 0 ? mediaList : (matched.cover_url ? [{ id: 'cov-1', room_tag: 'Main View', media_url: resolveMediaUrl(matched.cover_url), media_type: 'IMAGE' }] : []),
+              media: mediaList,
             });
             setUnlocked(isLocallyUnlocked);
             return;
@@ -242,7 +322,7 @@ export default function PropertyDetails() {
         setToast({ type: 'error', message: 'Could not load this property' });
       })
       .finally(() => setLoading(false));
-  }, [id, routerLocation.state]);
+  }, [id]);
 
   // Details are visible immediately; warm the next likely screens while the
   // visitor reads, instead of waiting for a click to download their code.
@@ -383,7 +463,7 @@ export default function PropertyDetails() {
     };
 
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && unlocked) {
         checkActiveVisit();
       }
     };
@@ -393,16 +473,20 @@ export default function PropertyDetails() {
     window.addEventListener('focus', checkActiveVisit);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
-    const pollInterval = setInterval(checkActiveVisit, 3000);
+    const pollInterval = unlocked
+      ? setInterval(() => {
+          if (!document.hidden) checkActiveVisit();
+        }, 15000)
+      : null;
 
     return () => {
       window.removeEventListener('prent_visit_updated', handleVisitUpdate);
       window.removeEventListener('storage', handleVisitUpdate);
       window.removeEventListener('focus', checkActiveVisit);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      clearInterval(pollInterval);
+      if (pollInterval) clearInterval(pollInterval);
     };
-  }, [id, property?.property_code, user?.id]);
+  }, [id, property?.property_code, user?.id, unlocked]);
 
   const handleOpenVisitModal = () => {
     if (!user) {
@@ -644,6 +728,12 @@ export default function PropertyDetails() {
     { label: 'Deposit', value: depositDisplay },
     { label: 'Contract', value: contractDisplay },
   ].filter((item) => hasDisplayValue(item.value));
+  const topFacts = [
+    { label: isFlat ? 'Flat size' : 'Room size', value: firstProvided(p.roomSize, p.size_sqft, p.area_sqft) ? `${firstProvided(p.roomSize, p.size_sqft, p.area_sqft)}${typeof firstProvided(p.roomSize, p.size_sqft, p.area_sqft) === 'number' ? ' sq ft' : ''}` : null },
+    { label: 'Floor', value: firstProvided(p.floor, p.roof_floor_type) },
+    { label: 'Monthly rent', value: rentAmount ? formatINR(rentAmount) : null },
+    { label: 'Deposit', value: depositDisplay },
+  ].filter((item) => hasDisplayValue(item.value));
   const ratingValue = hasDisplayValue(p.average_rating) ? Number(p.average_rating) : null;
   const propertyLocation = [p.locality, p.city, p.state].filter(hasDisplayValue).join(', ');
 
@@ -875,96 +965,30 @@ export default function PropertyDetails() {
           {hasDisplayValue(p.title) && <span className="font-extrabold text-[#1f4d3f] truncate">{p.title}</span>}
         </div>
 
-        {/* HERO SECTION matching video */}
-        <section className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-          {/* Gallery / Automated Video Tour (Left 3 cols) */}
-          <div className="lg:col-span-3">
-            <TimestampGallery 
-              media={p.media} 
-              videoUrl={p.video_url} 
-              propertyTitle={p.title} 
-              property={p} 
-            />
-          </div>
-
-          {/* Hero Card (Right 2 cols) */}
-          <aside className="lg:col-span-2 rounded-3xl bg-white/95 border border-[#1f4d3f]/30 p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black border border-emerald-300">
-                  <ShieldCheck size={13} /> VERIFIED PROPERTY
-                </span>
-                {propertyType && <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">{propertyType}</span>}
-              </div>
-
-              <h1 className="mt-3 text-2xl sm:text-3xl font-black text-slate-800 leading-tight">
-                {p.title}
-              </h1>
-
-              {propertyLocation && <div className="mt-1 flex items-center gap-1.5 text-sm text-[#5b5547]">
-                <MapPin size={15} className="text-[#1f4d3f] shrink-0" />
-                <span>{propertyLocation}</span>
-                {!unlocked && <span className="text-slate-400 text-xs"> — exact address locked</span>}
-              </div>}
-
-              {ratingValue !== null && Number.isFinite(ratingValue) && <div className="mt-3 flex items-center gap-2">
-                <RatingStars value={ratingValue} />
-                <span className="text-xs font-bold text-slate-600">({ratingValue.toFixed(2)} / 5.0)</span>
-              </div>}
-
-              {hasDisplayValue(rentAmount) && <div className="mt-4 text-3xl font-black text-[#1f4d3f]">
-                {formatINR(rentAmount)}<span className="text-xs font-semibold text-slate-500"> /month</span>
-              </div>}
-
-              {/* Mini Grid matching reference video */}
-              {heroFacts.length > 0 && <div className="mt-5 grid grid-cols-2 gap-2.5">
-                {heroFacts.map((fact) => <div key={fact.label} className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3 text-left transition hover:-translate-y-0.5">
-                  <small className="block text-[10px] font-semibold text-[#5b5547] uppercase tracking-wider">{fact.label}</small>
-                  <b className="mt-0.5 block text-xs font-black text-slate-800">{fact.value}</b>
-                </div>)}
-              </div>}
-            </div>
-
-            {/* Unlock & Visit Action Section */}
-            <div className="mt-6">
-              {bookedByOther ? (
-                <div className="w-full rounded-2xl p-4 bg-rose-50 border-2 border-rose-300 text-center space-y-1.5">
-                  <div className="flex items-center justify-center gap-2 text-rose-800 font-black text-sm">
-                    <Lock size={16} className="text-rose-600" />
-                    <span>Already Booked</span>
-                  </div>
-                  <p className="text-xs text-rose-700 font-medium">
-                    Another tenant has already completed payment and booked this property.
-                  </p>
-                </div>
-              ) : !unlocked ? (
-                <div className="space-y-2.5">
-                  <button
-                    type="button"
-                    onClick={handlePayClick}
-                    className="w-full rounded-2xl py-3.5 px-4 font-black text-sm text-white bg-gradient-to-r from-[#1f4d3f] via-[#e08a1e] to-[#1f2f6b] hover:opacity-95 shadow-lg shadow-emerald-950/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
-                  >
-                    <Lock size={16} />
-                    <span>Unlock exact location + owner contact</span>
-                  </button>
-                  <p className="text-center text-[10px] font-semibold text-slate-400">
-                    100% refundable if your room is not confirmed
-                  </p>
-                </div>
-              ) : (
-                <div>
-                  {renderVisitCard()}
-                  <p className="mt-2 text-center text-[10px] font-semibold text-slate-400">
-                    {activeVisit?.status === 'CONFIRMED' || activeVisit?.status === 'BOOKED'
-                      ? '100% verified appointment with landlord'
-                      : 'Choose your preferred date & time for physical visit'}
-                  </p>
-                </div>
-              )}
-            </div>
-          </aside>
+        {/* Video layout: full width gallery, details below */}
+        <section>
+          <TimestampGallery media={p.media} videoUrl={p.video_url} propertyTitle={p.title} property={p} />
         </section>
 
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl sm:text-3xl font-black text-slate-800">{p.title}</h1>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-black text-emerald-800"><ShieldCheck size={12} /> VERIFIED PROPERTY</span>
+              </div>
+              {propertyLocation && <div className="mt-1 flex items-center gap-1.5 text-sm text-[#5b5547]"><MapPin size={15} className="text-[#1f4d3f]" /><span>{propertyLocation}</span>{!unlocked && <span className="text-xs text-slate-400">— exact address locked</span>}</div>}
+              {ratingValue !== null && Number.isFinite(ratingValue) && <div className="mt-1 flex items-center gap-2"><RatingStars value={ratingValue} /><span className="text-xs font-bold text-slate-600">({ratingValue.toFixed(2)} / 5.0)</span></div>}
+            </div>
+            {propertyType && <span className="max-w-sm rounded-xl bg-[#fbf7f0] px-3 py-2 text-xs font-bold text-slate-700">{propertyType}</span>}
+          </div>
+          {topFacts.length > 0 && <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#ebe1c9] bg-white/95 p-3 shadow-sm sm:grid-cols-4">
+            {topFacts.map((fact) => <div key={fact.label} className="property-hover-card flex flex-col justify-center rounded-xl border-r last:border-0 border-[#ebe1c9] px-2 py-1"><span className="text-[10px] font-bold uppercase tracking-wide text-[#5b5547]">{fact.label}</span><b className="text-xs font-black text-slate-800">{fact.value}</b></div>)}
+          </div>}
+        </section>
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0 space-y-7">
         {/* SECTION 1: Property overview */}
         {facts.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
@@ -973,7 +997,7 @@ export default function PropertyDetails() {
           </h2>
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {facts.map((f, i) => (
-              <div key={i} className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-[#fbf7f0] to-[#f4ebe0] p-4 transition hover:-translate-y-1 hover:shadow-md">
+              <div key={i} className="property-hover-card rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-[#fbf7f0] to-[#f4ebe0] p-4">
                 <span className="block text-[11px] font-bold text-[#5b5547] uppercase tracking-wider">{f.label}</span>
                 <b className="mt-1 block text-sm sm:text-base font-black text-slate-800">{f.value}</b>
               </div>
@@ -987,11 +1011,11 @@ export default function PropertyDetails() {
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f2f6b] to-[#1f4d3f]" />
             <span>Rooms & facilities</span>
           </h2>
-          <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="mt-5 space-y-1.5">
             {details.map((d, i) => (
-              <div key={i} className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
-                <h3 className="text-xs font-bold text-[#5b5547] uppercase tracking-wider">{d.label}</h3>
-                <p className="mt-1 text-sm font-black text-slate-800">{d.value}</p>
+              <div key={i} className="property-info-row grid grid-cols-[minmax(120px,34%)_1fr] overflow-hidden rounded-xl border border-[#e5e7eb]">
+                <h3 className="property-info-label flex items-center gap-2 px-3 py-3 text-xs font-bold"><span className="h-2 w-2 rounded-full bg-current opacity-70" />{d.label}</h3>
+                <p className="property-info-value px-3 py-3 text-sm font-black text-slate-800">{d.value}</p>
               </div>
             ))}
           </div>
@@ -1003,11 +1027,11 @@ export default function PropertyDetails() {
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#e08a1e] to-[#1f4d3f]" />
             <span>💰 Rent & payment terms</span>
           </h2>
-          <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="mt-5 space-y-1.5">
             {terms.map((t, i) => (
-              <div key={i} className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
-                <h3 className="text-xs font-bold text-[#5b5547] uppercase tracking-wider">{t.label}</h3>
-                <p className="mt-1 text-sm font-black text-slate-800">{t.value}</p>
+              <div key={i} className="property-info-row property-info-row-warm grid grid-cols-[minmax(120px,34%)_1fr] overflow-hidden rounded-xl border border-[#e5e7eb]">
+                <h3 className="property-info-label flex items-center gap-2 px-3 py-3 text-xs font-bold"><span className="h-2 w-2 rounded-full bg-current opacity-70" />{t.label}</h3>
+                <p className="property-info-value px-3 py-3 text-sm font-black text-slate-800">{t.value}</p>
               </div>
             ))}
           </div>
@@ -1021,7 +1045,7 @@ export default function PropertyDetails() {
           </h2>
           <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3">
             {rules.map((rule, idx) => (
-              <div key={idx} className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3.5 text-xs font-bold text-slate-800 flex items-center gap-2.5 transition hover:translate-x-1">
+              <div key={idx} className="property-hover-card rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3.5 text-xs font-bold text-slate-800 flex items-center gap-2.5">
                 <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 text-xs">✓</span>
                 <span>{rule}</span>
               </div>
@@ -1042,7 +1066,7 @@ export default function PropertyDetails() {
           {/* 4 Places Grid matching reference video */}
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {nearbyPlaces.map((pl, idx) => (
-              <div key={idx} className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-4 flex flex-col justify-between transition hover:-translate-y-1 hover:shadow-md">
+              <div key={idx} className="property-hover-card rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-4 flex flex-col justify-between">
                 <div>
                   <div className="flex items-start gap-2.5">
                     <div className="w-10 h-10 rounded-xl bg-white border border-[#ebe1c9] flex items-center justify-center text-xl shrink-0 shadow-xs">
@@ -1076,7 +1100,7 @@ export default function PropertyDetails() {
             </h3>
             <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
               {transportModes.map((t, idx) => (
-                <div key={idx} className="rounded-xl border border-[#ebe1c9] bg-white p-3 text-center transition hover:-translate-y-1 hover:shadow-sm">
+                <div key={idx} className="property-hover-card rounded-xl border border-[#ebe1c9] bg-white p-3 text-center">
                   <div className="text-2xl">{t.icon}</div>
                   <b className="mt-1 block text-xs font-black text-slate-800">{t.name}</b>
                   <span className="mt-0.5 block text-[10px] text-[#5b5547]">{t.desc}</span>
@@ -1088,29 +1112,6 @@ export default function PropertyDetails() {
             Prototype distances and place names are sample data. Live PointKey listings can use Google Places/Maps to calculate current distance and route information.
           </p>}
         </section>}
-
-        {/* SECTION 6: Exact location & owner contact are protected Banner matching video */}
-        <section className="rounded-3xl bg-gradient-to-r from-[#17324D] via-[#1f4d3f] to-[#1f4d3f] text-white p-6 sm:p-7 shadow-xl flex flex-col md:flex-row items-center justify-between gap-5 relative overflow-hidden">
-          <div className="space-y-2">
-            <h2 className="text-xl sm:text-2xl font-black text-white">
-              Exact location & owner contact are protected
-            </h2>
-            <p className="text-xs sm:text-sm text-emerald-100/90 max-w-2xl leading-relaxed">
-              To reduce unwanted visits, spam and privacy risks, PointKey keeps these two sensitive details locked until the tenant completes the unlock payment.
-            </p>
-            <ul className="list-disc list-inside text-xs text-emerald-200/90 pt-1 space-y-1">
-              <li>Exact room/property location on Google Maps</li>
-              <li>Verified property owner contact details</li>
-            </ul>
-          </div>
-          <button
-            type="button"
-            onClick={handlePayClick}
-            className="shrink-0 rounded-2xl py-3.5 px-6 font-black text-sm text-[#1f4d3f] bg-white hover:bg-emerald-50 shadow-lg shadow-black/20 transition-all cursor-pointer whitespace-nowrap active:scale-98"
-          >
-            {unlocked ? '✓ Already Unlocked' : `Unlock for ${formatINR(p.advance_amount || 49)}`}
-          </button>
-        </section>
 
         {/* SECTION 7: 🔐 Exact location & owner details matching video */}
         <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md space-y-5">
@@ -1202,24 +1203,27 @@ export default function PropertyDetails() {
           </div>
         </section>
 
-        {/* SECTION 8: Rate & Report Scam */}
-        <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold text-[#5b5547] uppercase tracking-wider">Rate this property</p>
-            <div className="mt-1.5">
-              <RatingStars value={rating} interactive onChange={submitRating} />
-            </div>
           </div>
-          <button
-            type="button"
-            onClick={reportScam}
-            className="flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
-          >
-            <Flag size={13} />
-            <span>Report scam / incorrect details</span>
-          </button>
-        </section>
-      </main>
+          <aside className="sticky top-24 rounded-3xl border border-[#1f4d3f]/25 bg-white/95 p-5 shadow-xl">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-black text-emerald-800"><ShieldCheck size={12} /> VERIFIED PROPERTY</span>
+            {hasDisplayValue(rentAmount) && <div className="mt-3 text-3xl font-black text-[#e08a1e]">{formatINR(rentAmount)}<span className="text-xs font-semibold text-slate-500"> /month</span></div>}
+            {heroFacts.length > 0 && <div className="mt-4 grid grid-cols-2 gap-2">{heroFacts.map((fact) => <div key={fact.label} className="property-hover-card rounded-xl border border-[#ebe1c9] bg-[#fbf7f0] p-2.5"><small className="block text-[9px] font-semibold uppercase tracking-wider text-[#5b5547]">{fact.label}</small><b className="mt-0.5 block text-[11px] font-black text-slate-800">{fact.value}</b></div>)}</div>}
+            <div className="mt-4">
+              {bookedByOther ? <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-center text-xs font-bold text-rose-800">Already booked by another tenant.</div> : !unlocked ? <div className="space-y-2"><button type="button" onClick={handlePayClick} className="w-full rounded-xl bg-gradient-to-r from-[#1f4d3f] via-[#e08a1e] to-[#1f2f6b] px-3 py-3 text-xs font-black text-white shadow-lg transition hover:opacity-95"><Lock size={14} className="mr-1 inline" />Unlock exact location + owner contact</button><p className="text-center text-[10px] font-semibold text-slate-400">100% refundable if your room is not confirmed</p></div> : <div>{renderVisitCard()}<p className="mt-2 text-center text-[10px] font-semibold text-slate-400">Choose a time to visit this property</p></div>}
+            </div>
+            {/* Rate and report controls directly below the unlock action */}
+            <section className="mt-4 rounded-2xl bg-white border border-[#1f4d3f]/25 p-4 shadow-sm flex flex-col gap-3">
+              <div>
+                <p className="text-xs font-bold text-[#5b5547] uppercase tracking-wider">Rate this property</p>
+                <div className="mt-1.5"><RatingStars value={rating} interactive onChange={submitRating} /></div>
+              </div>
+              <button type="button" onClick={reportScam} className="flex items-center gap-1.5 self-start text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer">
+                <Flag size={13} />
+                <span>Report scam / incorrect details</span>
+              </button>
+            </section>
+          </aside>
+        </div>      </main>
 
       {/* Schedule Property Visit Modal */}
       {showVisitModal && (

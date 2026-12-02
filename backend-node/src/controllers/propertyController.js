@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const { maskProperty } = require('../middlewares/privacyGuard');
 const { signToken } = require('../middlewares/authMiddleware');
+const { cacheGet, cacheSet, cacheFlushPrefix } = require('../config/redis');
 
 const PROPERTY_SELECT = `
   SELECT p.id, p.property_code, p.owner_id, p.title, p.category, p.sub_type, p.allowed_gender,
@@ -32,31 +33,106 @@ function toAbsoluteMediaUrl(req, u) {
   return u;
 }
 
+function isStockFallbackUrl(u) {
+  if (!u || typeof u !== 'string') return true;
+  const lower = u.toLowerCase();
+  return (
+    !lower.trim() ||
+    lower.includes('unsplash.com') ||
+    lower.includes('housing-images.n7net.in') ||
+    lower.includes('/assets/images/hero-slide')
+  );
+}
+
+function mapMediaRoomTag(label, idx) {
+  const s = String(label || '').toLowerCase();
+  if (s.includes('bedroom')) return 'BEDROOM';
+  if (s.includes('bath')) return 'BATHROOM';
+  if (s.includes('kitchen')) return 'KITCHEN';
+  if (s.includes('balcony') || s.includes('living') || s.includes('dining')) return 'BALCONY';
+  if (s.includes('outside') || s.includes('exterior') || s.includes('front')) return 'EXTERIOR';
+  return idx === 0 ? 'BEDROOM' : 'EXTERIOR';
+}
+
+function pickBedroomCoverFromPhotos(photos, fallbackCover) {
+  if (Array.isArray(photos) && photos.length > 0) {
+    const bedroom = photos.find((ph) => {
+      if (!ph || typeof ph !== 'object') return false;
+      const tag = String(ph.label || ph.room_tag || '').toLowerCase();
+      const url = ph.url || ph.preview || ph.dataUrl || '';
+      return tag.includes('bedroom') && !isStockFallbackUrl(url);
+    });
+    if (bedroom) return bedroom.url || bedroom.preview || bedroom.dataUrl;
+    for (const ph of photos) {
+      const url = typeof ph === 'string' ? ph : (ph?.url || ph?.preview || ph?.dataUrl || '');
+      if (url && !isStockFallbackUrl(url)) return url;
+    }
+  }
+  return fallbackCover;
+}
+
+const PRIVATE_DOC_KEYS = [
+  'ownership_doc_url',
+  'id_proof_url',
+  'tax_receipt_url',
+  'electricity_bill_url',
+];
+const PRIVATE_OWNER_CONTACT_KEYS = [
+  'owner_phone',
+  'owner_whatsapp',
+  'owner_email',
+  'owner_alt_phone',
+  'owner_address',
+];
+
 // GET /api/v1/properties/:id  (optionalAuth + applyPropertyPrivacy applied in route)
 async function getProperty(req, res, next) {
   try {
-    const [[raw]] = await db.query(`${PROPERTY_SELECT} WHERE p.id = ?`, [req.params.id]);
+    const propId = req.params.id;
+    const isAdminOrOwnerCheck = req.user && req.user.role === 'ADMIN';
+    if (!req.isPropertyUnlocked && !isAdminOrOwnerCheck) {
+      const cached = await cacheGet(`prop:public:${propId}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.property && (!req.user || parsed.property.owner_id !== req.user.id)) {
+          return res.json(parsed);
+        }
+      }
+    }
+
+    const [[raw]] = await db.query(`${PROPERTY_SELECT} WHERE p.id = ?`, [propId]);
     if (!raw) return res.status(404).json({ message: 'Property not found' });
     if (String(raw.verification_status || '').toUpperCase() !== 'VERIFIED') {
       return res.status(404).json({ message: 'Property not found' });
     }
+    const isOwnerOrAdmin = Boolean(req.user && (raw.owner_id === req.user.id || req.user.role === 'ADMIN'));
     const property = maskProperty({ ...raw }, req.isPropertyUnlocked, req.user);
-    property.room_materials = parseJson(raw.room_materials);
     property.nearby_landmarks = parseJson(raw.nearby_landmarks);
     if (property.nearby_landmarks && typeof property.nearby_landmarks === 'object' && !Array.isArray(property.nearby_landmarks)) {
-      Object.assign(property, property.nearby_landmarks);
+      const safeLandmarks = { ...property.nearby_landmarks };
+      if (!isOwnerOrAdmin) {
+        for (const k of PRIVATE_DOC_KEYS) delete safeLandmarks[k];
+      }
+      if (!req.isPropertyUnlocked && !isOwnerOrAdmin) {
+        for (const k of PRIVATE_OWNER_CONTACT_KEYS) delete safeLandmarks[k];
+      }
+      property.nearby_landmarks = safeLandmarks;
+      Object.assign(property, safeLandmarks);
     }
+    property.room_materials = parseJson(raw.room_materials);
+
+    const [coordsRows, mediaRows] = await Promise.all([
+      req.isPropertyUnlocked
+        ? db.query('SELECT ST_Longitude(location) AS lng, ST_Latitude(location) AS lat FROM properties WHERE id = ?', [propId])
+        : Promise.resolve([[]]),
+      db.query('SELECT * FROM property_media WHERE property_id = ? ORDER BY (room_tag = \'BEDROOM\') DESC, is_cover DESC, captured_date DESC', [propId]),
+    ]);
+
     if (req.isPropertyUnlocked) {
-      const [[coords]] = await db.query(
-        'SELECT ST_Longitude(location) AS lng, ST_Latitude(location) AS lat FROM properties WHERE id = ?',
-        [req.params.id]
-      );
+      const coords = coordsRows?.[0]?.[0];
       property.location = coords ? { lat: Number(coords.lat), lng: Number(coords.lng) } : null;
     }
-    const [media] = await db.query(
-      'SELECT * FROM property_media WHERE property_id = ? ORDER BY is_cover DESC, captured_date DESC',
-      [req.params.id]
-    );
+    const media = mediaRows?.[0] || [];
     let parsedPhotos = parseJson(raw.photos) || [];
     if (!Array.isArray(parsedPhotos)) parsedPhotos = [];
     property.photos = parsedPhotos.map((ph, idx) => {
@@ -83,7 +159,8 @@ async function getProperty(req, res, next) {
         preview: toAbsoluteMediaUrl(req, item?.preview || item?.dataUrl || item?.url),
       };
     });
-    property.cover_url = toAbsoluteMediaUrl(req, property.cover_url);
+    const bestBedroomCover = pickBedroomCoverFromPhotos(property.photos, property.cover_url);
+    property.cover_url = toAbsoluteMediaUrl(req, bestBedroomCover);
     property.video_url = toAbsoluteMediaUrl(req, property.video_url);
     property.electricity_bill_url = toAbsoluteMediaUrl(req, property.electricity_bill_url);
 
@@ -115,13 +192,16 @@ async function getProperty(req, res, next) {
       }
     }
     property.automated_tour_available = true;
-    const isOwnerOrAdmin = Boolean(req.user && (raw.owner_id === req.user.id || req.user.role === 'ADMIN'));
     const bookedByOther = Boolean(
       String(raw.booking_status || '').toUpperCase() === 'BOOKED' &&
       !req.isPropertyUnlocked &&
       !isOwnerOrAdmin
     );
-    res.json({ property, unlocked: Boolean(req.isPropertyUnlocked), booked_by_other: bookedByOther });
+    const responsePayload = { property, unlocked: Boolean(req.isPropertyUnlocked), booked_by_other: bookedByOther };
+    if (!req.isPropertyUnlocked && !isOwnerOrAdmin) {
+      await cacheSet(`prop:public:${propId}`, JSON.stringify(responsePayload), 60);
+    }
+    res.json(responsePayload);
   } catch (e) { next(e); }
 }
 
@@ -194,7 +274,8 @@ async function createProperty(req, res, next) {
     const sub_type = b.sub_type || b.subtype || (category === 'PG' ? 'Single Sharing Bed' : category === 'ROOM' ? 'Single Room' : '2 BHK');
     const lister_type = b.lister_type || (b.is_builder ? 'Builder' : 'Owner');
     const furnishing_status = b.furnishing_status || b.furnishing || 'Semi-furnished';
-    const cover_url = b.cover_url || (Array.isArray(b.photos) && b.photos[0]?.url) || '/assets/images/hero-slide-1.jpg';
+    const rawPhotos = Array.isArray(b.photos) ? b.photos : (typeof b.photos === 'string' ? parseJson(b.photos) || [] : []);
+    const cover_url = pickBedroomCoverFromPhotos(rawPhotos, b.cover_url) || '/assets/images/hero-slide-1.jpg';
     const photosJson = b.photos ? (typeof b.photos === 'string' ? b.photos : JSON.stringify(b.photos)) : null;
 
     await db.query(
@@ -250,18 +331,19 @@ async function createProperty(req, res, next) {
       ]
     );
 
-    // Insert owner's 3 angle photos into property_media for instant tenant/admin viewing
+    // Insert owner's uploaded angle photos into property_media with Bedroom marked as cover
     try {
-      const parsedPhotos = Array.isArray(b.photos) ? b.photos : (typeof b.photos === 'string' ? JSON.parse(b.photos) : []);
-      if (Array.isArray(parsedPhotos)) {
-        for (let idx = 0; idx < parsedPhotos.length; idx++) {
-          const ph = parsedPhotos[idx];
+      if (Array.isArray(rawPhotos)) {
+        for (let idx = 0; idx < rawPhotos.length; idx++) {
+          const ph = rawPhotos[idx];
           const mediaUrl = ph?.url || ph?.preview || (typeof ph === 'string' ? ph : '');
           if (mediaUrl) {
+            const roomTag = mapMediaRoomTag(ph?.label || ph?.room_tag, idx);
+            const isCover = roomTag === 'BEDROOM' || idx === 0;
             await db.query(
-              `INSERT INTO property_media (id, property_id, media_url, media_type, category, room_tag, is_cover, captured_date)
-               VALUES (?, ?, ?, 'IMAGE', 'ROOM', ?, ?, NOW())`,
-              [require('crypto').randomUUID(), propId, mediaUrl, ph?.label || `Angle ${idx + 1}`, idx === 0]
+              `INSERT INTO property_media (id, property_id, room_tag, media_type, media_url, captured_date, is_cover)
+               VALUES (?, ?, ?, 'IMAGE', ?, NOW(), ?)`,
+              [require('crypto').randomUUID(), propId, roomTag, mediaUrl, isCover]
             );
           }
         }
@@ -345,6 +427,8 @@ async function setBookingStatus(req, res, next) {
     if (!prop) return res.status(404).json({ message: 'Not found' });
     if (prop.owner_id !== req.user.id && req.user.role !== 'ADMIN') return res.status(403).json({ message: 'Forbidden' });
     await db.query('UPDATE properties SET booking_status = ? WHERE id = ?', [booking_status, req.params.id]);
+    await cacheFlushPrefix('search:');
+    await cacheFlushPrefix('prop:');
     res.json({ message: 'Updated', booking_status });
   } catch (e) { next(e); }
 }
@@ -370,8 +454,8 @@ async function deleteProperty(req, res, next) {
     await db.query('DELETE FROM properties WHERE id = ?', [req.params.id]);
 
     try {
-      const { cacheFlushPrefix } = require('../config/redis');
-      if (cacheFlushPrefix) await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('prop:');
     } catch {}
 
     const io = req.app.get('io');

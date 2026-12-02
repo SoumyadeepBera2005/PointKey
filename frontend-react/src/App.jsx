@@ -3,14 +3,22 @@ import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 
 import TenantHome from './pages/tenant/TenantHome';
-import { preloadPropertyDetails, preloadPaymentCheckout, preloadVisitBooking } from './utils/routePreloaders';
+import {
+  preloadSearchResults,
+  preloadPropertyDetails,
+  preloadPaymentCheckout,
+  preloadVisitBooking,
+  preloadTenantProfile,
+  preloadTenantChats,
+  warmTenantRoutes,
+} from './utils/routePreloaders';
 
-const SearchResults = lazy(() => import('./pages/tenant/SearchResults'));
+const SearchResults = lazy(preloadSearchResults);
 const PropertyDetails = lazy(preloadPropertyDetails);
 const PaymentCheckout = lazy(preloadPaymentCheckout);
 const VisitBooking = lazy(preloadVisitBooking);
-const TenantProfile = lazy(() => import('./pages/tenant/TenantProfile'));
-const TenantChats = lazy(() => import('./pages/tenant/TenantChats'));
+const TenantProfile = lazy(preloadTenantProfile);
+const TenantChats = lazy(preloadTenantChats);
 
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const ManageTenants = lazy(() => import('./pages/admin/ManageTenants'));
@@ -73,6 +81,15 @@ function AdminLoginRedirect() {
 }
 
 export default function App() {
+  useEffect(() => {
+    if ('requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(warmTenantRoutes, { timeout: 2000 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timer = window.setTimeout(warmTenantRoutes, 800);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#f6f1e7] flex items-center justify-center text-xs font-bold text-[#0b2545]">Loading...</div>}>
       <Routes>

@@ -1,5 +1,6 @@
 const axios = require('axios');
 const db = require('../config/db');
+const { cacheFlushPrefix } = require('../config/redis');
 
 // POST /api/v1/owner/face-verify  (multipart: id_card_image, live_selfie; id_card_type)
 // Forwards to the Python AI microservice; records the verification request.
@@ -78,6 +79,10 @@ async function verifyProperty(req, res, next) {
       return res.status(400).json({ message: 'decision must be VERIFIED, REJECTED, or UNDER_REVIEW' });
     }
     await db.query('UPDATE properties SET verification_status = ? WHERE id = ?', [decision, req.params.id]);
+    try {
+      await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('prop:');
+    } catch {}
 
     // ওনার/লিস্টারকে স্ট্যাটাস আপডেট সম্পর্কে নোটিফিকেশন প্রদান
     const [[prop]] = await db.query('SELECT owner_id, title, property_code FROM properties WHERE id = ?', [req.params.id]);

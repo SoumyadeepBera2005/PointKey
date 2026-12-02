@@ -9,6 +9,7 @@ import { formatINR } from '../../utils/currencyFormatter';
 import { SAMPLE_PROPERTIES } from '../../data/sampleProperties';
 import { useAuth } from '../../context/AuthContext';
 import { publishRealtime } from '../../services/realtimeSync';
+import { cacheProperty, getCachedProperty } from '../../utils/propertyCache';
 
 const METHODS = [
   { id: 'UPI', label: 'UPI', icon: Smartphone },
@@ -36,11 +37,16 @@ export default function PaymentCheckout() {
   const isSuspended = user?.account_status === 'SUSPENDED';
   const isBlocked = user?.account_status === 'BLOCKED';
 
-  const [property, setProperty] = useState(() => routerLocation.state?.property || null);
+  const [property, setProperty] = useState(() => routerLocation.state?.property || getCachedProperty(id) || null);
   const [method, setMethod] = useState('UPI');
   const [busy, setBusy] = useState(false);
   const [alreadyBooked, setAlreadyBooked] = useState(false);
   const [toast, setToast] = useState(null);
+
+  // Preload Razorpay checkout script immediately so clicking Pay opens the gateway right away
+  useEffect(() => {
+    loadRazorpayScript();
+  }, []);
 
   const markPropertyBookedLocally = (bookedByMe = true) => {
     try {
@@ -110,7 +116,10 @@ export default function PaymentCheckout() {
     // 2. Fetch from backend API
     api.get(`/properties/${id}`)
       .then(({ data }) => {
-        if (data?.property) setProperty(data.property);
+        if (data?.property) {
+          cacheProperty(data.property);
+          setProperty(data.property);
+        }
         if (data?.booked_by_other || (String(data?.property?.booking_status || '').toUpperCase() === 'BOOKED' && !data?.unlocked)) {
           setAlreadyBooked(true);
         }
@@ -179,8 +188,14 @@ export default function PaymentCheckout() {
     publishRealtime('PROPERTY_UNLOCKED', { property_id: id });
     window.dispatchEvent(new CustomEvent('prent_property_unlocked', { detail: { id } }));
 
+    if (property) {
+      cacheProperty({ ...property, booking_status: 'BOOKED' });
+    }
     setToast({ type: 'success', message: 'Payment successful — property booked & unlocked!' });
-    setTimeout(() => navigate(`/tenant/property/${id}`), 300);
+    navigate(`/tenant/property/${id}`, {
+      replace: true,
+      state: property ? { property: { ...property, booking_status: 'BOOKED' } } : undefined,
+    });
   };
 
   const pay = async () => {
@@ -251,7 +266,11 @@ export default function PaymentCheckout() {
     <div className="min-h-screen bg-surface">
       <Navbar />
       <main className="mx-auto max-w-lg px-4 py-8">
-        <Link to={`/tenant/property/${id}`} className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
+        <Link
+          to={`/tenant/property/${id}`}
+          state={property ? { property } : undefined}
+          className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition"
+        >
           <ArrowLeft size={15} /> Back to Property Details
         </Link>
         <div className="glass-card p-6">

@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { formatINR } from '../../utils/currencyFormatter';
 import { formatDate } from '../../utils/dateTimestampHelper';
+import { getOwnerBedroomCoverUrl } from '../../utils/mediaStorage';
 import api from '../../services/api';
 
 const VISIT_SLOTS = [
@@ -77,7 +78,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
               locality: meta.locality || 'Kolkata',
               city: meta.city || 'Kolkata',
               rent_amount: meta.rent_amount || meta.price || 0,
-              cover_url: meta.cover_url || meta.image || (meta.photos && meta.photos[0]?.url) || '',
+              cover_url: getOwnerBedroomCoverUrl(meta, ''),
               owner_id: meta.owner_id || '',
               visit: null,
             });
@@ -100,7 +101,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
               locality: b.locality || existing.locality || 'Kolkata',
               city: b.city || existing.city || 'Kolkata',
               rent_amount: b.rent_amount || b.price || existing.rent_amount || 0,
-              cover_url: b.cover_url || b.image || existing.cover_url || '',
+              cover_url: getOwnerBedroomCoverUrl(b, existing.cover_url || ''),
               owner_id: b.owner_id || existing.owner_id || '',
               visit: existing.visit || null,
             });
@@ -139,7 +140,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
               locality: meta.locality || 'Kolkata',
               city: meta.city || 'Kolkata',
               rent_amount: meta.rent_amount || meta.price || 0,
-              cover_url: meta.cover_url || meta.image || '',
+              cover_url: getOwnerBedroomCoverUrl(meta, ''),
               owner_id: v.owner_id || meta.owner_id || '',
               visit: null,
             };

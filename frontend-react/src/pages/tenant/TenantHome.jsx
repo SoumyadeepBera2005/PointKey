@@ -15,10 +15,24 @@ import SmartPropertyMatching from '../../components/home/SmartPropertyMatching';
 import ContactOwnerModal from '../../components/modals/ContactOwnerModal';
 import VerificationModal from '../../components/modals/VerificationModal';
 import ServiceDrawer from '../../components/modals/ServiceDrawer';
+import OwnerPhotoTour from '../../components/property/OwnerPhotoTour';
 import { preloadPropertyDetails } from '../../utils/routePreloaders';
 import { getUserScopedStorageKey, readUserScopedStorage } from '../../utils/userScopedLocalStorage';
+import { getOwnerBedroomCoverUrl } from '../../utils/mediaStorage';
+import { cacheProperty, cacheProperties } from '../../utils/propertyCache';
 
 function generateDynamicCityProperties() {
+  return [];
+}
+
+function parsePropertyPhotos(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {}
+  }
   return [];
 }
 
@@ -407,35 +421,53 @@ export default function TenantHome() {
             // Admin approval requirement: ONLY verified properties can be shown to tenants
             return isApprovedAndVerified(p);
           })
-          .map((p) => ({
-            id: String(p.id),
-            property_code: p.property_code,
-            title: p.title,
-            location: p.locality || p.city || 'Kolkata',
-            city: p.city || 'Kolkata',
-            type: p.category === 'FLAT' || p.property_type === 'Flat' ? 'Flat' : (p.category === 'PG' || p.property_type === 'PG' ? 'PG' : 'Room'),
-            subtype: p.sub_type || p.category,
-            price: Number(p.rent_amount || p.monthly_rent || p.price) || 9500,
-            bathroom: 'Private',
-            kitchen: 'Need',
-            tenant: 'Any',
-            furnishing: p.furnishing || 'Furnished',
-            food: 'Not included',
-            image:
-              p.cover_url ||
-              (p.photos && p.photos[0]?.url) ||
-              (p.images && p.images[0]) ||
-              'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
-            verified: true,
-            verification_status: 'VERIFIED',
-            booking_status: p.booking_status || 'UNBOOKED',
-          }));
+          .map((p) => {
+            const bedroomCover = getOwnerBedroomCoverUrl(p, '');
+            return {
+              id: String(p.id),
+              property_code: p.property_code,
+              cover_url: bedroomCover || p.cover_url,
+              photos: p.photos,
+              title: p.title,
+              locality: p.locality || p.city || 'Kolkata',
+              location: p.locality || p.city || 'Kolkata',
+              city: p.city || 'Kolkata',
+              category: p.category,
+              sub_type: p.sub_type || p.category,
+              type: p.category === 'FLAT' || p.property_type === 'Flat' ? 'Flat' : (p.category === 'PG' || p.property_type === 'PG' ? 'PG' : 'Room'),
+              subtype: p.sub_type || p.category,
+              rent_amount: Number(p.rent_amount || p.monthly_rent || p.price) || 9500,
+              price: Number(p.rent_amount || p.monthly_rent || p.price) || 9500,
+              advance_amount: p.advance_amount || p.deposit,
+              deposit: p.advance_amount || p.deposit,
+              contract_months: p.contract_months,
+              bathroom_type: p.bathroom_type || 'PRIVATE',
+              bathroom: 'Private',
+              kitchen: 'Need',
+              tenant: 'Any',
+              furnishing_status: p.furnishing_status || p.furnishing || 'Furnished',
+              furnishing: p.furnishing_status || p.furnishing || 'Furnished',
+              food: 'Not included',
+              image: bedroomCover || 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
+              verified: true,
+              verification_status: 'VERIFIED',
+              booking_status: p.booking_status || 'UNBOOKED',
+            };
+          });
+        cacheProperties(userActive);
       }
     } catch {}
 
     api
       .get('/properties/search?limit=100&verified=true')
       .then(({ data }) => {
+        let cachedVerifiedProperties = [];
+        try {
+          cachedVerifiedProperties = [
+            ...JSON.parse(localStorage.getItem('prent_verified_admin_properties') || '[]'),
+            ...JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]'),
+          ].filter((property) => isApprovedAndVerified(property));
+        } catch {}
         let backendMapped = [];
         if (data?.results?.length > 0) {
           backendMapped = data.results
@@ -449,31 +481,64 @@ export default function TenantHome() {
               if (String(p.booking_status || '').toUpperCase() === 'BOOKED' || bookedIds.has(strId)) return false;
               return isApprovedAndVerified(p);
             })
-            .map((p) => ({
-              id: String(p.id),
-              property_code: p.property_code,
-              title: p.title,
-              location: p.locality || p.city || 'Kolkata',
-              city: p.city || 'Kolkata',
-              type: p.category === 'FLAT' ? 'Flat' : p.category === 'PG' ? 'PG' : 'Room',
-              subtype: p.sub_type || p.room_type || p.category,
-              price: Number(p.rent_amount || p.monthly_rent || p.price) || 9500,
-              bathroom: p.bathroom_type || 'Common',
-              kitchen: p.kitchen_available ? 'Need' : "Don't need",
-              tenant: p.allowed_tenant_type || p.allowed_tenants || 'Any',
-              furnishing: p.furnishing || 'Furnished',
-              food: p.food_included ? 'Included' : 'Not included',
-              image:
-                p.cover_url ||
-                p.photos?.[0] ||
-                p.image ||
-                'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
-              verified: true,
-              verification_status: 'VERIFIED',
-              booking_status: p.booking_status || 'UNBOOKED',
-            }));
+            .map((p) => {
+              const bedroomCover = getOwnerBedroomCoverUrl(p, '');
+              return {
+                id: String(p.id),
+                property_code: p.property_code,
+                cover_url: bedroomCover || p.cover_url,
+                photos: p.photos,
+                title: p.title,
+                locality: p.locality || p.city || 'Kolkata',
+                location: p.locality || p.city || 'Kolkata',
+                city: p.city || 'Kolkata',
+                category: p.category,
+                sub_type: p.sub_type || p.room_type || p.category,
+                type: p.category === 'FLAT' ? 'Flat' : p.category === 'PG' ? 'PG' : 'Room',
+                subtype: p.sub_type || p.room_type || p.category,
+                rent_amount: Number(p.rent_amount || p.monthly_rent || p.price) || 9500,
+                price: Number(p.rent_amount || p.monthly_rent || p.price) || 9500,
+                advance_amount: p.advance_amount || p.deposit,
+                deposit: p.advance_amount || p.deposit,
+                contract_months: p.contract_months,
+                bathroom_type: p.bathroom_type || 'COMMON',
+                bathroom: p.bathroom_type || 'Common',
+                kitchen_available: p.kitchen_available,
+                kitchen: p.kitchen_available ? 'Need' : "Don't need",
+                allowed_tenant_type: p.allowed_tenant_type,
+                tenant: p.allowed_tenant_type || p.allowed_tenants || 'Any',
+                furnishing_status: p.furnishing_status || p.furnishing || 'Furnished',
+                furnishing: p.furnishing_status || p.furnishing || 'Furnished',
+                food_included: p.food_included,
+                food: p.food_included ? 'Included' : 'Not included',
+                average_rating: p.average_rating,
+                image: bedroomCover || 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
+                verified: true,
+                verification_status: 'VERIFIED',
+                booking_status: p.booking_status || 'UNBOOKED',
+              };
+            });
+          backendMapped = backendMapped.map((property) => {
+            const cached = cachedVerifiedProperties.find((item) =>
+              String(item.id) === String(property.id) ||
+              (item.property_code && String(item.property_code) === String(property.property_code))
+            );
+            if (!cached) return property;
+            const serverPhotos = parsePropertyPhotos(property.photos);
+            const cachedPhotos = parsePropertyPhotos(cached.photos);
+            const merged = cachedPhotos.length > serverPhotos.length
+              ? { ...property, photos: cachedPhotos }
+              : property;
+            const bedroomCover = getOwnerBedroomCoverUrl(merged, '');
+            return {
+              ...merged,
+              cover_url: bedroomCover || merged.cover_url,
+              image: bedroomCover || merged.image,
+            };
+          });
         }
 
+        cacheProperties(backendMapped);
         // A successful server response is authoritative. Local properties are
         // only a fallback when the API is unavailable, so deleted listings in
         // an old browser cache cannot reappear in the tenant feed.
@@ -573,9 +638,10 @@ export default function TenantHome() {
         title: prop.title || 'Verified Property',
         location: prop.location || prop.locality || 'Kolkata',
         rent: prop.price || prop.monthly_rent || 0,
-        image:
-          prop.image ||
-          'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90',
+        image: getOwnerBedroomCoverUrl(
+          prop,
+          'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90'
+        ),
       };
       updated = [...favorites, favObj];
       showToast(`Saved "${prop.title || 'Property'}" to Favourites!`);
@@ -788,8 +854,8 @@ export default function TenantHome() {
     }
   };
 
-  // Filter properties
-  const filteredListings = allProperties.filter((prop) => {
+  // Filter properties (memoized so hero slideshow ticks / scroll / toast don't re-filter)
+  const filteredListings = useMemo(() => allProperties.filter((prop) => {
     // City filter
     if (selectedCity && selectedCity !== 'All Cities' && selectedCity !== 'All Locations' && selectedCity !== 'All') {
       const cityLower = selectedCity.toLowerCase().trim();
@@ -891,16 +957,16 @@ export default function TenantHome() {
     }
 
     return true;
-  });
+  }), [allProperties, selectedCity, selectedAreaFilters, selectedCategory, budgetFilter, facilityFilter, searchQuery]);
 
   // Sort properties
-  const sortedListings = [...filteredListings].sort((a, b) => {
+  const sortedListings = useMemo(() => [...filteredListings].sort((a, b) => {
     const priceA = Number(a.price || a.monthly_rent || 0);
     const priceB = Number(b.price || b.monthly_rent || 0);
     if (sortOption === 'priceLow') return priceA - priceB;
     if (sortOption === 'priceHigh') return priceB - priceA;
     return 0; // featured default
-  });
+  }), [filteredListings, sortOption]);
 
   // Only show actual matching verified properties
   const displayListings = sortedListings;
@@ -909,6 +975,7 @@ export default function TenantHome() {
   // সাসপেন্ডেড (Strike 1) বা পার্মানেন্ট ব্লকড (Strike 2) হলে ডিটেইলস এক্সেস ব্লক করা হয়
   const handleCardClick = (prop) => {
     if (handleRestrictedAction('View Details')) return;
+    cacheProperty(prop);
     try {
       const recents = JSON.parse(readUserScopedStorage('prent_recent_homes', user?.id));
       const filtered = recents.filter((r) => r.id !== prop.id);
@@ -2485,7 +2552,7 @@ export default function TenantHome() {
             <h1 className="hero-text-shadow text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
               Find Direct <span className="hero-word">Rooms</span>, <span className="hero-word">Flats</span>, <span className="hero-word">PGs</span> &amp; <span className="hero-word">Messes</span> — Zero Brokerage, <span className="hero-word">Save Time &amp; Energy</span>
             </h1>
-            <p className="mt-3 text-sm sm:text-base font-semibold text-white/95 drop-shadow max-w-2xl mx-auto">
+            <p className="mt-3 text-sm sm:text-base font-bold text-white/95 drop-shadow max-w-2xl mx-auto">
               Easily find properties and manage everything after moving in — rental facilities and accounting, all in one place.
             </p>
           </div>
@@ -2902,26 +2969,23 @@ export default function TenantHome() {
                   <article
                     key={prop.id || idx}
                     className="marketplace-card rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs transition hover:shadow-lg cursor-pointer"
-                    onMouseEnter={preloadPropertyDetails}
-                    onTouchStart={preloadPropertyDetails}
+                    onMouseEnter={() => {
+                      cacheProperty(prop);
+                      preloadPropertyDetails();
+                    }}
+                    onTouchStart={() => {
+                      cacheProperty(prop);
+                      preloadPropertyDetails();
+                    }}
                     onClick={() => handleCardClick(prop)}
                   >
                     <div>
                       {/* Image container */}
                       <div className="relative h-48 bg-[#E6DEC9] overflow-hidden">
-                        <img
-                          src={
-                            prop.cover_url ||
-                            prop.image ||
-                            (Array.isArray(prop.photos) ? prop.photos[0]?.url : null) ||
-                            'https://housing-images.n7net.in/01c16c28/eeed79bf947f40eba111e6b8b2f6fc78/v0/medium/1_rk_apartment-for-rent-mohishgot-Kolkata-bedroom.jpg'
-                          }
-                          alt={prop.title}
-                          className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
-                          onError={(e) => {
-                            e.target.src =
-                              'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=90';
-                          }}
+                        <OwnerPhotoTour
+                          property={prop}
+                          fallback="https://housing-images.n7net.in/01c16c28/eeed79bf947f40eba111e6b8b2f6fc78/v0/medium/1_rk_apartment-for-rent-mohishgot-Kolkata-bedroom.jpg"
+                          className="absolute inset-0 h-full w-full"
                         />
 
                         {/* Top-left Badges */}

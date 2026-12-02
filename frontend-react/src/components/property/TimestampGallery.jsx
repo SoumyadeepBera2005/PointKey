@@ -207,8 +207,8 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
       </div>
 
       {/* Main Showcase Player and angle rail */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_96px]">
-      <div className="relative h-64 sm:h-[420px] w-full overflow-hidden rounded-2xl bg-black shadow-xl flex items-center justify-center">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_220px]">
+      <div className="relative h-64 sm:h-[480px] w-full overflow-hidden rounded-2xl bg-black shadow-xl flex items-center justify-center">
         {showRealVideo ? (
           // Real walkthrough video recorded by owner
           <video
@@ -407,7 +407,7 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
       </div>
 
       {/* Thumbnails strip */}
-      <div className="flex sm:flex-col items-center gap-2 overflow-x-auto sm:overflow-y-auto sm:overflow-x-hidden pb-1 sm:pb-0">
+      <div className="flex sm:h-[480px] sm:flex-col items-center gap-2 overflow-x-auto sm:overflow-y-auto sm:overflow-x-hidden pb-1 sm:pb-0">
         {items.map((m, i) => (
           <button
             key={m.id || i}
@@ -415,9 +415,9 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
               setShowRealVideo(false);
               jumpToAngle(i);
             }}
-            className={`relative h-16 w-24 sm:h-[76px] sm:w-full shrink-0 overflow-hidden rounded-xl border-2 transition cursor-pointer ${
+            className={`relative h-[92px] w-36 sm:h-auto sm:w-full sm:flex-1 sm:min-h-0 shrink-0 sm:shrink overflow-hidden rounded-xl border-2 transition cursor-pointer ${
               i === active && !showRealVideo
-                ? 'border-[#1f4d3f] ring-2 ring-[#1f4d3f]/30 scale-102'
+                ? 'border-[#1f4d3f] ring-2 ring-[#1f4d3f]/30'
                 : 'border-slate-200 opacity-65 hover:opacity-100 hover:border-slate-400'
             }`}
             aria-label={`View ${m.room_tag} media`}
@@ -444,7 +444,7 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
               setShowRealVideo(true);
               setIsTourMode(false);
             }}
-            className={`relative h-16 w-24 sm:h-[76px] sm:w-full shrink-0 overflow-hidden rounded-xl border-2 transition cursor-pointer flex flex-col items-center justify-center bg-slate-900 ${
+            className={`relative h-16 w-24 sm:h-auto sm:w-full sm:flex-1 sm:min-h-0 shrink-0 sm:shrink overflow-hidden rounded-xl border-2 transition cursor-pointer flex flex-col items-center justify-center bg-slate-900 ${
               showRealVideo
                 ? 'border-sky-500 ring-2 ring-sky-500/30 text-sky-400'
                 : 'border-slate-700 text-slate-300 hover:text-white'

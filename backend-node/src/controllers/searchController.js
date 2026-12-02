@@ -1,6 +1,60 @@
 const db = require('../config/db');
 const { cacheGet, cacheSet } = require('../config/redis');
 
+function parseJsonSafe(v) {
+  if (v == null) return null;
+  if (typeof v === 'object') return v;
+  try { return JSON.parse(v); } catch { return null; }
+}
+
+function isStockFallbackUrl(u) {
+  if (!u || typeof u !== 'string') return true;
+  const lower = u.toLowerCase();
+  return (
+    !lower.trim() ||
+    lower.includes('unsplash.com') ||
+    lower.includes('housing-images.n7net.in') ||
+    lower.includes('/assets/images/hero-slide')
+  );
+}
+
+function extractPhotoUrl(ph) {
+  if (!ph) return '';
+  let item = ph;
+  if (typeof item === 'string') {
+    const trimmed = item.trim();
+    if (trimmed.startsWith('{')) {
+      try { item = JSON.parse(trimmed); } catch {}
+    } else {
+      return trimmed;
+    }
+  }
+  if (item && typeof item === 'object') {
+    return String(item.url || item.preview || item.dataUrl || item.media_url || '').trim();
+  }
+  return '';
+}
+
+function pickBedroomCoverUrl(row, toAbs) {
+  const photos = parseJsonSafe(row.photos);
+  if (Array.isArray(photos) && photos.length > 0) {
+    const bedroomItem = photos.find((ph) => {
+      if (!ph || typeof ph !== 'object') return false;
+      const tag = String(ph.label || ph.room_tag || ph.category || '').toLowerCase();
+      return tag.includes('bedroom') && !isStockFallbackUrl(extractPhotoUrl(ph));
+    });
+    if (bedroomItem) return toAbs(extractPhotoUrl(bedroomItem));
+
+    for (const ph of photos) {
+      const url = extractPhotoUrl(ph);
+      if (url && !isStockFallbackUrl(url)) return toAbs(url);
+    }
+  }
+  if (row.cover_url && !isStockFallbackUrl(row.cover_url)) return toAbs(row.cover_url);
+  if (row.media_cover_url && !isStockFallbackUrl(row.media_cover_url)) return toAbs(row.media_cover_url);
+  return toAbs(row.cover_url || row.media_cover_url || null);
+}
+
 /**
  * GET /api/v1/properties/search
  * Conditional filter tree from the spec:
@@ -88,8 +142,9 @@ async function searchProperties(req, res, next) {
              p.allowed_tenant_type, p.room_sharing_capacity, p.bathroom_type, p.kitchen_available,
              p.food_included, p.rent_amount, p.advance_amount, p.contract_months,
              p.water_bill_included, p.electricity_bill_included, p.size_sqft, p.locality, p.city,
-             p.booking_status, p.verification_status, p.average_rating,
-             (SELECT media_url FROM property_media m WHERE m.property_id = p.id ORDER BY m.is_cover DESC LIMIT 1) AS cover_url
+             p.booking_status, p.verification_status, p.average_rating, p.furnishing_status,
+             p.cover_url, p.photos,
+             (SELECT media_url FROM property_media m WHERE m.property_id = p.id ORDER BY (m.room_tag = 'BEDROOM') DESC, m.is_cover DESC LIMIT 1) AS media_cover_url
              ${distanceSelect}
       FROM properties p
       WHERE ${where.join(' AND ')}
@@ -110,10 +165,14 @@ async function searchProperties(req, res, next) {
       return u;
     };
 
-    const parsedRows = rows.map((r) => ({
-      ...r,
-      cover_url: toAbs(r.cover_url),
-    }));
+    const parsedRows = rows.map((r) => {
+      const cover_url = pickBedroomCoverUrl(r, toAbs);
+      const { photos: _omitPhotos, media_cover_url: _omitMediaCover, ...rest } = r;
+      return {
+        ...rest,
+        cover_url,
+      };
+    });
 
     const payload = { results: parsedRows, count: parsedRows.length };
     await cacheSet(cacheKey, JSON.stringify(payload), 60);

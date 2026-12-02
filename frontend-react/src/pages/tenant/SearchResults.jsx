@@ -7,10 +7,14 @@ import Skeleton from '../../components/ui/Skeleton';
 import { useLocation } from '../../context/LocationContext';
 import api from '../../services/api';
 import { subscribeRealtime } from '../../services/realtimeSync';
+import { cacheProperties } from '../../utils/propertyCache';
+import { getOwnerBedroomCoverUrl } from '../../utils/mediaStorage';
 
 export default function SearchResults() {
   const [params] = useSearchParams();
   const { coords } = useLocation();
+  const lat = coords?.lat;
+  const lng = coords?.lng;
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -19,7 +23,7 @@ export default function SearchResults() {
     setLoading(true);
     setError('');
     const q = new URLSearchParams(params);
-    if (!q.get('lat') && coords?.lat) { q.set('lat', coords.lat); q.set('lng', coords.lng); }
+    if (!q.get('lat') && lat && lng) { q.set('lat', lat); q.set('lng', lng); }
     api.get(`/properties/search?${q.toString()}`)
       .then(({ data }) => {
         const deletedIds = new Set(
@@ -29,14 +33,20 @@ export default function SearchResults() {
           JSON.parse(localStorage.getItem('prent_booked_properties') || '[]').map((b) => String(b.id || b))
         );
         const raw = data.results || [];
-        const filtered = raw.filter((p) => {
-          if (!p || !p.id) return false;
-          if (deletedIds.has(String(p.id)) || (p.property_code && deletedIds.has(String(p.property_code)))) return false;
-          if (String(p.booking_status || '').toUpperCase() === 'BOOKED' || bookedIds.has(String(p.id))) return false;
-          const vStatus = String(p.verification_status || '').toUpperCase();
-          if (vStatus === 'PENDING' || vStatus === 'UNDER_REVIEW' || vStatus === 'REJECTED') return false;
-          return vStatus === 'VERIFIED' || p.verified === true || p.is_verified === true;
-        });
+        const filtered = raw
+          .filter((p) => {
+            if (!p || !p.id) return false;
+            if (deletedIds.has(String(p.id)) || (p.property_code && deletedIds.has(String(p.property_code)))) return false;
+            if (String(p.booking_status || '').toUpperCase() === 'BOOKED' || bookedIds.has(String(p.id))) return false;
+            const vStatus = String(p.verification_status || '').toUpperCase();
+            if (vStatus === 'PENDING' || vStatus === 'UNDER_REVIEW' || vStatus === 'REJECTED') return false;
+            return vStatus === 'VERIFIED' || p.verified === true || p.is_verified === true;
+          })
+          .map((p) => {
+            const cover = getOwnerBedroomCoverUrl(p, p.cover_url);
+            return cover ? { ...p, cover_url: cover } : p;
+          });
+        cacheProperties(filtered);
         setResults(filtered);
       })
       .catch((err) => setError(err.response?.data?.message || 'Search failed'))
@@ -57,7 +67,7 @@ export default function SearchResults() {
       }
     });
     return () => unsubscribe();
-  }, [params, coords]);
+  }, [params, lat, lng]);
 
   const activeFilters = [...params.entries()].filter(([k]) => !['lat', 'lng', 'radiusKm', 'limit'].includes(k));
 

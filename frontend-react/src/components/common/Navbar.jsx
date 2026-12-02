@@ -1,16 +1,16 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AlertTriangle, AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { subscribeRealtime } from '../../services/realtimeSync';
-import PostPropertyModal from '../modals/PostPropertyModal';
-import MyPropertiesModal from '../modals/MyPropertiesModal';
-import OwnerVisitRequestsModal from '../modals/OwnerVisitRequestsModal';
-import TenantBookedPropertiesModal from '../modals/TenantBookedPropertiesModal';
-import TenantActivityPropertiesModal from '../modals/TenantActivityPropertiesModal';
-import ServiceDrawer from '../modals/ServiceDrawer';
+const PostPropertyModal = lazy(() => import('../modals/PostPropertyModal'));
+const MyPropertiesModal = lazy(() => import('../modals/MyPropertiesModal'));
+const OwnerVisitRequestsModal = lazy(() => import('../modals/OwnerVisitRequestsModal'));
+const TenantBookedPropertiesModal = lazy(() => import('../modals/TenantBookedPropertiesModal'));
+const TenantActivityPropertiesModal = lazy(() => import('../modals/TenantActivityPropertiesModal'));
+const ServiceDrawer = lazy(() => import('../modals/ServiceDrawer'));
 
 function getRecentLocationsStorageKey(currentUser) {
   const uid = currentUser?.id || (currentUser?.email ? currentUser.email.toLowerCase().trim() : null);
@@ -104,7 +104,6 @@ export default function Navbar({
 
   // Location selector state
   const [locationOpen, setLocationOpen] = useState(false);
-  const [locationQuery, setLocationQuery] = useState('');
   const manualLocationSelection = useRef(false);
   const [selectedLocationName, setSelectedLocationName] = useState(() => {
     try {
@@ -113,7 +112,6 @@ export default function Navbar({
       return 'Kolkata';
     }
   });
-  const [isLocating, setIsLocating] = useState(false);
 
   // Modals & Drawers state
   const [showPostPropertyModal, setShowPostPropertyModal] = useState(false);
@@ -480,34 +478,6 @@ export default function Navbar({
     } catch {}
     if (onSelectLocation) onSelectLocation(loc);
     if (closeDropdown) setLocationOpen(false);
-  };
-
-  // Detect GPS Location
-  const handleUseCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      handleSelectLocation('Kolkata');
-      return;
-    }
-    setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setIsLocating(false);
-        fetch(
-          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${pos.coords.latitude}&longitude=${pos.coords.longitude}&localityLanguage=en`
-        )
-          .then((r) => r.json())
-          .then((data) => {
-            const loc = data.locality || data.city || 'Kolkata';
-            handleSelectLocation(loc);
-          })
-          .catch(() => handleSelectLocation('Kolkata'));
-      },
-      () => {
-        setIsLocating(false);
-        handleSelectLocation('Kolkata');
-      },
-      { timeout: 6000 }
-    );
   };
 
   useEffect(() => {
@@ -891,13 +861,6 @@ export default function Navbar({
           color: #ea580c;
         }
 
-        .pk-profile-menu .nav-mega-btn::before {
-          content: '➢';
-          display: inline-block;
-          width: 18px;
-          color: #0b2545;
-        }
-
         /* RIGHT ACTIONS */
         .pk-right-actions {
           display: flex;
@@ -1129,83 +1092,7 @@ export default function Navbar({
 
               {locationOpen && (
                 <div className="pk-nav-popover pk-location-popover">
-                  <div style={{ padding: '14px 16px', borderBottom: '1px solid #e8e0d3', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                    <div>
-                      <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 900, color: '#0b2545' }}>
-                        INDIA ? Choose City or Locality
-                      </p>
-                      <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: '#64748b' }}>
-                        Find rental homes around your preferred city or area.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleUseCurrentLocation}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        padding: '7px 11px',
-                        borderRadius: '10px',
-                        background: '#0b2545',
-                        color: '#ffffff',
-                        border: 'none',
-                        fontSize: '11.5px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <span style={{ color: '#FF9A1F' }}>🎯</span>
-                      <span>{isLocating ? 'Detecting...' : 'Use GPS'}</span>
-                    </button>
-                  </div>
                   <div style={{ padding: '14px 16px', display: 'grid', gap: '12px' }}>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <input
-                        type="search"
-                        value={locationQuery}
-                        onChange={(e) => setLocationQuery(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            if (locationQuery.trim()) {
-                              handleSelectLocation(locationQuery.trim());
-                            }
-                          }
-                        }}
-                        placeholder="Search area, city or locality"
-                        style={{
-                          flex: 1,
-                          padding: '9px 12px',
-                          borderRadius: '10px',
-                          border: '1px solid #d8cba9',
-                          background: '#ffffff',
-                          fontSize: '12.5px',
-                          color: '#0b2545',
-                          outline: 'none',
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (locationQuery.trim()) handleSelectLocation(locationQuery.trim());
-                        }}
-                        style={{
-                          padding: '9px 14px',
-                          borderRadius: '10px',
-                          background: '#FF9A1F',
-                          color: '#ffffff',
-                          border: 'none',
-                          fontSize: '12px',
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Apply
-                      </button>
-                    </div>
-
                     <div>
                       <p style={{ margin: '0 0 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                         Nearby Cities in {selectedLocationName}
@@ -1383,17 +1270,17 @@ export default function Navbar({
                     <ul className="nav-mega-list">
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={() => { window.dispatchEvent(new CustomEvent('pk_open_chatbot')); }}>
-                          🤖 Guidance using NestAI Chatbot
+                          Guidance using NestAI Chatbot
                         </button>
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>
-                          🛠️ After-rent Facilities Section
+                          After-rent Facilities Section
                         </button>
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={handleProtectedLocker}>
-                          🔐 Bills &amp; Finances in Locker Section
+                          Bills &amp; Finances in Locker Section
                         </button>
                       </li>
                     </ul>
@@ -1434,22 +1321,22 @@ export default function Navbar({
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'owner', 'Please log in to manage properties.'); return; } setShowMyPropertiesModal(true); }}>
-                          🏠 Manage My Properties &amp; Verification
+                          Manage My Properties &amp; Verification
                         </button>
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'owner', 'Please log in to view visit requests.'); return; } setShowVisitRequestsModal(true); }}>
-                          📅 Tenant Visit Requests
+                          Tenant Visit Requests
                         </button>
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={handleProtectedLocker}>
-                          💳 Rent &amp; Payment Tracker
+                          Rent &amp; Payment Tracker
                         </button>
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>
-                          🛠️ Home Care &amp; Maintenance
+                          Home Care &amp; Maintenance
                         </button>
                       </li>
                     </ul>
@@ -1500,12 +1387,12 @@ export default function Navbar({
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in to manage units.'); return; } setShowMyPropertiesModal(true); }}>
-                          🏢 Manage Multiple Units &amp; Inventory
+                          Manage Multiple Units &amp; Inventory
                         </button>
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in to view tenant enquiries.'); return; } setShowVisitRequestsModal(true); }}>
-                          📅 Tenant Visit Requests &amp; Enquiries
+                          Tenant Visit Requests &amp; Enquiries
                         </button>
                       </li>
                       <li>
@@ -1849,7 +1736,7 @@ export default function Navbar({
                             navigate('/admin/properties');
                           }}
                         >
-                          🏢 Manage Properties &amp; Bookings
+                          Manage Properties &amp; Bookings
                         </button>
                       </>
                     )}
@@ -1869,24 +1756,24 @@ export default function Navbar({
                       </button>
                       {profileActivityOpen && (
                         <div style={{ paddingBottom: '4px' }}>
-                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('recent'); }}>
+                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('recent'); }}>
                             Recent Searches
                           </button>
-                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('saved'); }}>
+                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('saved'); }}>
                             Saved Properties
                           </button>
-                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('contacted'); }}>
+                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('contacted'); }}>
                             Contacted Properties
                           </button>
                           {isOwnerOrHasPosted && (
                             <>
-                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('PENDING'); setShowMyPropertiesModal(true); }}>
+                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('PENDING'); setShowMyPropertiesModal(true); }}>
                                 Under Review (Pending)
                               </button>
-                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('UNBOOKED'); setShowMyPropertiesModal(true); }}>
+                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('UNBOOKED'); setShowMyPropertiesModal(true); }}>
                                 My Listings (Unbooked)
                               </button>
-                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('BOOKED'); setShowMyPropertiesModal(true); }}>
+                              <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('BOOKED'); setShowMyPropertiesModal(true); }}>
                                 My Bookings (Booked)
                               </button>
                             </>
@@ -1956,7 +1843,7 @@ export default function Navbar({
                 navigate('/');
               }}
             >
-              🏠 For Tenants
+              For Tenants
             </button>
             <button
               type="button"
@@ -1974,7 +1861,7 @@ export default function Navbar({
                 }
               }}
             >
-              🏢 For Owners / Builders
+              For Owners / Builders
             </button>
             <button
               type="button"
@@ -1984,7 +1871,7 @@ export default function Navbar({
                 handleProtectedServices();
               }}
             >
-              🛠️ For Facilities
+              For Facilities
             </button>
             <button
               type="button"
@@ -1994,7 +1881,7 @@ export default function Navbar({
                 handleProtectedLocker();
               }}
             >
-              💼 For Locker
+              For Locker
             </button>
             <div
               style={{
@@ -2065,50 +1952,62 @@ export default function Navbar({
         </div>
       )}
 
-      {/* POST PROPERTY MODAL */}
-      {showPostPropertyModal && (
-        <PostPropertyModal
-          isOpen
-          onClose={() => setShowPostPropertyModal(false)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {/* POST PROPERTY MODAL */}
+        {showPostPropertyModal && (
+          <PostPropertyModal
+            isOpen
+            onClose={() => setShowPostPropertyModal(false)}
+          />
+        )}
 
-      {/* MY PROPERTIES & REAL-TIME VERIFICATION TRACKER MODAL */}
-      <MyPropertiesModal
-        isOpen={showMyPropertiesModal}
-        initialView={myPropertiesView}
-        onClose={() => setShowMyPropertiesModal(false)}
-        onOpenPostProperty={() => setShowPostPropertyModal(true)}
-        onOpenVisitRequests={() => {
-          setShowMyPropertiesModal(false);
-          setShowVisitRequestsModal(true);
-        }}
-      />
+        {/* MY PROPERTIES & REAL-TIME VERIFICATION TRACKER MODAL */}
+        {showMyPropertiesModal && (
+          <MyPropertiesModal
+            isOpen
+            initialView={myPropertiesView}
+            onClose={() => setShowMyPropertiesModal(false)}
+            onOpenPostProperty={() => setShowPostPropertyModal(true)}
+            onOpenVisitRequests={() => {
+              setShowMyPropertiesModal(false);
+              setShowVisitRequestsModal(true);
+            }}
+          />
+        )}
 
-      {/* OWNER VISIT REQUESTS MODAL (PROPERTY-WISE, CONFIRM & RESCHEDULE) */}
-      <OwnerVisitRequestsModal
-        isOpen={showVisitRequestsModal}
-        onClose={() => setShowVisitRequestsModal(false)}
-      />
+        {/* OWNER VISIT REQUESTS MODAL (PROPERTY-WISE, CONFIRM & RESCHEDULE) */}
+        {showVisitRequestsModal && (
+          <OwnerVisitRequestsModal
+            isOpen
+            onClose={() => setShowVisitRequestsModal(false)}
+          />
+        )}
 
-      {/* TENANT BOOKED PROPERTIES & SCHEDULE TRACKER MODAL */}
-      <TenantBookedPropertiesModal
-        isOpen={showBookedPropertiesModal}
-        onClose={() => setShowBookedPropertiesModal(false)}
-      />
+        {/* TENANT BOOKED PROPERTIES & SCHEDULE TRACKER MODAL */}
+        {showBookedPropertiesModal && (
+          <TenantBookedPropertiesModal
+            isOpen
+            onClose={() => setShowBookedPropertiesModal(false)}
+          />
+        )}
 
-      <TenantActivityPropertiesModal
-        isOpen={Boolean(activityModalMode)}
-        mode={activityModalMode || 'saved'}
-        onClose={() => setActivityModalMode(null)}
-      />
+        {Boolean(activityModalMode) && (
+          <TenantActivityPropertiesModal
+            isOpen
+            mode={activityModalMode || 'saved'}
+            onClose={() => setActivityModalMode(null)}
+          />
+        )}
 
-      {/* SERVICE CART DRAWER */}
-      <ServiceDrawer
-        isOpen={showServiceDrawer}
-        onClose={() => setShowServiceDrawer(false)}
-        onCartCountChange={setServiceCartCount}
-      />
+        {/* SERVICE CART DRAWER */}
+        {showServiceDrawer && (
+          <ServiceDrawer
+            isOpen
+            onClose={() => setShowServiceDrawer(false)}
+            onCartCountChange={setServiceCartCount}
+          />
+        )}
+      </Suspense>
 
       {/* PROFILE DASHBOARD MODALS */}
       {activeModal && (

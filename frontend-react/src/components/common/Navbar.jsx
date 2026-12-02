@@ -1586,8 +1586,13 @@ export default function Navbar({
                       <style>{`
                         .pk-notification-card .pk-notification-message {
                           overflow: hidden;
+                          white-space: nowrap;
+                          text-overflow: ellipsis;
                           transition: max-height 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
                           max-height: 1.5em;
+                        }
+                        .pk-notification-card .pk-notification-status {
+                          display: none;
                         }
                         .pk-notification-card {
                           position: relative;
@@ -1601,6 +1606,12 @@ export default function Navbar({
                         .pk-notification-card:hover .pk-notification-message,
                         .pk-notification-card:focus-within .pk-notification-message {
                           max-height: 40em;
+                          white-space: normal;
+                          overflow-wrap: anywhere;
+                        }
+                        .pk-notification-card:hover .pk-notification-status,
+                        .pk-notification-card:focus-within .pk-notification-status {
+                          display: inline-block;
                         }
                         .pk-notification-card:hover,
                         .pk-notification-card:focus-within {
@@ -1658,7 +1669,7 @@ export default function Navbar({
                                 <p className="pk-notification-message" style={{ margin: '4px 0 0', fontSize: '11px', color: '#68778d', lineHeight: 1.45 }}>
                                   {n.message}
                                 </p>
-                                <span style={{ display: 'inline-block', marginTop: '6px', fontSize: '9px', fontWeight: 700, color: visual.color }}>{visual.label}</span>
+                                <span className="pk-notification-status" style={{ marginTop: '6px', fontSize: '9px', fontWeight: 700, color: visual.color }}>{visual.label}</span>
                               </div>
                               <button
                                 type="button"

@@ -2776,7 +2776,7 @@ export default function TenantHome() {
                 }`}
             >
               <span className="text-[#ea580c]">🥘</span>
-              <span>Mess</span>
+              <span>Messes</span>
             </button>
           </div>
         </div>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140" fill="none">
+  <g stroke="#91A8B8" stroke-opacity="0.15" stroke-width="1">
+    <path d="M70 0 140 70 70 140 0 70 70 0Z"/>
+    <path d="M70 22 118 70 70 118 22 70 70 22Z"/>
+    <path d="M70 44 96 70 70 96 44 70 70 44Z"/>
+    <path d="M70 0v22M140 70h-22M70 140v-22M0 70h22"/>
+    <path d="m22 70 22 0m52 0h22M70 22v22m0 52v22"/>
+  </g>
+</svg>

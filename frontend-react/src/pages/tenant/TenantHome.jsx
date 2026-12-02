@@ -2292,8 +2292,9 @@ export default function TenantHome() {
           flex-shrink: 0;
           transition: transform 280ms cubic-bezier(.2,.8,.2,1), background 220ms ease, box-shadow 220ms ease;
         }
-        .pk-faq-card:hover .pk-faq-chevron { transform: rotate(8deg) scale(1.04); box-shadow: 0 6px 14px rgba(23,71,78,.22); }
-        .pk-faq-chevron.open { transform: rotate(135deg); background: #205e63; }
+        .pk-faq-arrow { display: block; transition: transform 320ms cubic-bezier(.2,.8,.2,1); }
+        .pk-faq-card:hover:not(.is-open) .pk-faq-chevron { transform: rotate(8deg) scale(1.04); box-shadow: 0 6px 14px rgba(23,71,78,.22); }
+        .pk-faq-chevron.open { transform: rotate(180deg) scale(1.04); background: #205e63; box-shadow: 0 6px 14px rgba(23,71,78,.22); }
         .pk-faq-answer {
           padding: 0 66px 18px 20px;
           font-size: 15px;
@@ -2449,7 +2450,10 @@ export default function TenantHome() {
           isolation: isolate;
           overflow: hidden;
           background-color: #071d33;
-          background-image: repeating-linear-gradient(45deg, transparent 0 38px, rgba(148, 163, 184, .07) 39px 40px, transparent 41px 76px), repeating-linear-gradient(-45deg, transparent 0 38px, rgba(148, 163, 184, .07) 39px 40px, transparent 41px 76px);
+          background-image: radial-gradient(ellipse at 50% 32%, rgba(12, 43, 68, .42), rgba(5, 21, 38, .12) 78%), url('/assets/footer-geometric-pattern.svg');
+          background-size: 100% 100%, 140px 140px;
+          background-position: center, center;
+          background-repeat: no-repeat, repeat;
           color: #d5dfeb;
           border-top: 1px solid rgba(148, 163, 184, .22);
           padding: 58px 24px 32px;
@@ -2558,23 +2562,62 @@ export default function TenantHome() {
       >
         <div className="pk-sticky-card">
           <div className="grid w-full grid-cols-2 items-center sm:flex">
-            <div className="flex min-w-0 items-center gap-2 px-3 py-2 sm:flex-1 sm:border-r sm:border-slate-200 sm:px-4">
+            <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-1.5 px-3 py-2 sm:border-r sm:border-slate-200 sm:px-4">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E11D48" strokeWidth="2.4" className="shrink-0">
                 <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
                 <circle cx="12" cy="10" r="2.5" />
               </svg>
-              <select value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setSelectedSearchAreas([]); setSelectedAreaPoints({}); setSelectedAreaKinds({}); setNearbyPlacesArea(''); setSearchQuery(''); }} className="w-full min-w-0 truncate bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Select Location">
+              <select value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setSelectedSearchAreas([]); setSelectedAreaPoints({}); setSelectedAreaKinds({}); setNearbyPlacesArea(''); setLocationInput(''); }} className="max-w-[118px] bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer truncate sm:text-sm" aria-label="Select Location">
                 <option value="All Cities">Select Location</option>
-                <option value="Kolkata">Kolkata</option>
-                <option value="Rajpur Sonarpur">Rajpur Sonarpur</option>
-                <option value="Jadavpur">Jadavpur</option>
-                <option value="Garia">Garia</option>
-                <option value="Salt Lake">Salt Lake</option>
-                <option value="New Town">New Town</option>
+                <option value="All Locations">All Locations</option>
+                {!LOCATION_PICKER_OPTIONS.includes(selectedCity) && <option value={selectedCity}>{selectedCity}</option>}
+                {LOCATION_PICKER_OPTIONS.map((place) => <option key={place} value={place}>{place}</option>)}
               </select>
+              {selectedSearchAreas.map((area) => (
+                <span key={area} className="inline-flex max-w-[130px] items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-[10px] font-semibold text-[#0b2545]">
+                  <span className="truncate">{area}</span>
+                  <button type="button" onClick={() => {
+                    setSelectedSearchAreas((current) => current.filter((item) => item !== area));
+                    setSelectedAreaPoints((current) => { const next = { ...current }; delete next[area]; return next; });
+                    setSelectedAreaKinds((current) => { const next = { ...current }; delete next[area]; return next; });
+                  }} className="shrink-0 text-slate-500 hover:text-rose-600" aria-label={`Remove ${area}`}>&times;</button>
+                </span>
+              ))}
+              <input
+                type="search"
+                value={locationInput}
+                onFocus={() => setShowLocationSuggestions(true)}
+                onChange={(event) => { setLocationInput(event.target.value); setShowLocationSuggestions(true); }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && locationInput.trim()) {
+                    event.preventDefault();
+                    addSearchArea(locationSuggestionOptions[0] || locationInput.trim());
+                  }
+                  if (event.key === 'Escape') setShowLocationSuggestions(false);
+                }}
+                placeholder="Add more locations..."
+                className="min-w-[90px] flex-1 border-0 bg-transparent px-1 py-1 text-xs font-medium text-[#0b2545] outline-none placeholder:text-slate-400 sm:text-sm"
+                aria-label="Search city localities"
+              />
+              {showLocationSuggestions && locationInput.trim() && (
+                <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-[280px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl" onMouseDown={(event) => event.preventDefault()}>
+                  <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Matching locations</p>
+                  {locationSuggestionOptions.length ? locationSuggestionOptions.map((option) => (
+                    <button key={`${option.name}-${option.label}`} type="button" onClick={() => addSearchArea(option)} className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-slate-700 hover:bg-rose-50">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600"><i className="fa-solid fa-location-dot text-xs"></i></span>
+                      <span className="min-w-0"><span className="font-semibold">{option.name}</span><span className="ml-1 text-xs text-slate-500">{option.label.includes(',') ? `, ${option.label.split(',').slice(1).join(',').trim()}` : ''}</span>{option.isPointOfInterest && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase text-blue-700">{option.kind}</span>}</span>
+                    </button>
+                  )) : isSearchingLocations ? (
+                    <p className="px-4 py-3 text-xs text-slate-500">Searching places in {selectedCity}...</p>
+                  ) : (
+                    <p className="px-4 py-3 text-xs text-slate-500">No matching locations. Press Enter to add &quot;{locationInput}&quot;.</p>
+                  )}
+                  <div className="mt-1 border-t border-slate-100 px-4 pt-2 text-[10px] text-slate-400">Place data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a> &middot; Search by Photon</div>
+                </div>
+              )}
             </div>
 
-            <div className="flex min-w-0 items-center gap-1.5 border-t border-slate-200 px-3 py-2 sm:min-w-[155px] sm:border-t-0 sm:border-r sm:px-4">
+            <div className="flex min-w-0 items-center gap-1.5 border-t border-slate-200 px-3 py-2 sm:w-[125px] sm:flex-none sm:border-t-0 sm:border-r sm:px-3">
               <span className="shrink-0 text-xs font-black text-slate-500">&#8377;</span>
               <select value={budgetFilter} onChange={(e) => setBudgetFilter(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Budget">
                 <option value="ALL">Budget</option>
@@ -2585,7 +2628,7 @@ export default function TenantHome() {
               </select>
             </div>
 
-            <button type="button" onClick={scrollToListings} className="col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-[#FF9A1F] text-white shadow-md transition hover:bg-[#ea8408] sm:mt-0 sm:ml-2 sm:w-auto sm:px-6" aria-label="Search Properties">
+            <button type="button" onClick={() => { setShowLocationSuggestions(false); loadNearbyPlaces(); scrollToListings(); }} className="col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-[#FF9A1F] text-white shadow-md transition hover:bg-[#ea8408] sm:mt-0 sm:ml-2 sm:w-auto sm:px-6" aria-label="Search Properties">
               <i className="fa-solid fa-magnifying-glass text-sm"></i>
             </button>
           </div>
@@ -2695,7 +2738,7 @@ export default function TenantHome() {
               </div>
 
               {/* 3. Budget */}
-              <div className="flex items-center gap-1.5 px-4 py-2 sm:border-r border-slate-200 min-w-[135px]">
+              <div className="flex min-w-[100px] items-center gap-1.5 px-2 py-2 sm:w-[125px] sm:flex-none sm:border-r border-slate-200 sm:px-3">
                 <span className="text-xs font-black text-slate-500">₹</span>
                 <select
                   value={budgetFilter}
@@ -2880,40 +2923,7 @@ export default function TenantHome() {
         {/* PILLAR 1: SEARCHKART VIEW                                                 */}
         {/* ========================================================================= */}
         {activePillar === 'SearchKart' && (
-          <div>
-            {/* Header: SEARCHKART Badge + Title + Subtitle + Sort + View All */}
-            <div className="pk-section-head" id="searchkart-listings-section">
-              <div>
-                <div className="pk-tag-row">
-                  <span className="pk-tag-blue">SearchKart</span>
-                  {isFilterActive && <span className="pk-tag-orange">Filtered</span>}
-                </div>
-                <h2 className="pk-section-title">Homes you may love</h2>
-                <p className="pk-section-desc">
-                  {displayListings.length > 0
-                    ? `Showing ${displayListings.length} verified listing${displayListings.length > 1 ? 's' : ''} in ${selectedCity} — searchable by filters or NestAI`
-                    : `No verified listings currently found in ${selectedCity}`}
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                <select
-                  className="pk-sort-select"
-                  value={sortOption}
-                  onChange={(e) => setSortOption(e.target.value)}
-                >
-                  <option value="featured">Sort: Featured</option>
-                  <option value="priceLow">Price: Low to High</option>
-                  <option value="priceHigh">Price: High to Low</option>
-                </select>
-
-                <button type="button" className="pk-view-all-btn" onClick={resetFilters}>
-                  <span>View all homes</span>
-                  <span>→</span>
-                </button>
-              </div>
-            </div>
-
+          <div id="searchkart-listings-section">
             {nearbyPlacesArea && (
               <section className="mb-7 rounded-2xl border border-[#d8e3f0] bg-white p-4 shadow-sm sm:p-5">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -2954,7 +2964,7 @@ export default function TenantHome() {
             )}
 
             {/* Property Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="pk-property-card-grid">
               {displayListings.length === 0 ? (
                 <div className="col-span-full py-16 px-4 text-center bg-white rounded-2xl border border-[#d8cba9] shadow-xs">
                   <div className="text-4xl mb-3">🏡</div>
@@ -3219,7 +3229,7 @@ export default function TenantHome() {
                     <article key={faq.id} className={`pk-faq-card ${isOpen ? 'is-open' : ''}`}>
                       <button type="button" className="pk-faq-btn" onClick={() => toggleFaq(faq.id)} aria-expanded={isOpen}>
                         <span>{faq.q}</span>
-                        <span className={`pk-faq-chevron ${isOpen ? 'open' : ''}`} aria-hidden="true">↗</span>
+                        <span className={`pk-faq-chevron ${isOpen ? 'open' : ''}`} aria-hidden="true"><span className="pk-faq-arrow">↗</span></span>
                       </button>
                       <div className={`pk-faq-answer-wrap ${isOpen ? 'is-open' : ''}`} aria-hidden={!isOpen}>
                         <div><div className="pk-faq-answer">{faq.a}</div></div>

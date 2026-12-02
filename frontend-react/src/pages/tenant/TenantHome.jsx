@@ -917,11 +917,15 @@ export default function TenantHome() {
     // Category filter
     if (selectedCategory !== 'All') {
       const pType = (prop.type || '').toLowerCase();
+      const categoryText = [prop.category, prop.property_type, prop.sub_type, prop.subtype]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
       if (selectedCategory === 'Flats' && !pType.includes('flat')) return false;
       if (selectedCategory === 'Rooms' && !pType.includes('room')) return false;
       if (selectedCategory === 'PG' && !pType.includes('pg') && !pType.includes('co-living') && !pType.includes('shared'))
         return false;
-      if (selectedCategory === 'Mess' && !pType.includes('mess')) return false;
+      if (selectedCategory === 'Mess' && !pType.includes('mess') && !categoryText.includes('mess')) return false;
     }
 
     // Budget filter
@@ -2759,6 +2763,20 @@ export default function TenantHome() {
             >
               <span className="text-[#ea580c]">🚪</span>
               <span>Rooms</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory('Mess');
+                scrollToListings();
+              }}
+              className={`min-w-[96px] px-5 py-2.5 rounded-full font-extrabold text-sm border shadow-lg transition hover:-translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5 ${selectedCategory === 'Mess'
+                ? 'bg-[#FF9A1F] text-white border-[#FF9A1F]'
+                : 'bg-white/95 hover:bg-white text-[#0b2545] border-white'
+                }`}
+            >
+              <span className="text-[#ea580c]">🥘</span>
+              <span>Mess</span>
             </button>
           </div>
         </div>

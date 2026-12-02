@@ -1695,7 +1695,47 @@ export default function Navbar({
                         {notifications.length} updates
                       </span>
                     </div>
-                    <div style={{ maxHeight: 'min(68vh, 420px)', overflowY: 'auto', padding: '10px', background: '#f0f1f3', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div className="pk-notification-list" style={{ maxHeight: 'min(68vh, 420px)', overflowY: 'auto', padding: '10px', background: '#f0f1f3', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <style>{`
+                        .pk-notification-card .pk-notification-message {
+                          overflow: hidden;
+                          transition: max-height 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+                          max-height: 1.5em;
+                        }
+                        .pk-notification-card {
+                          position: relative;
+                          transition: transform 220ms ease, box-shadow 220ms ease, filter 220ms ease;
+                        }
+                        .pk-notification-card .pk-notification-dismiss {
+                          opacity: 0;
+                          pointer-events: none;
+                          transition: opacity 160ms ease;
+                        }
+                        .pk-notification-card:hover .pk-notification-message,
+                        .pk-notification-card:focus-within .pk-notification-message {
+                          max-height: 40em;
+                        }
+                        .pk-notification-card:hover,
+                        .pk-notification-card:focus-within {
+                          z-index: 2;
+                          transform: scale(1.025);
+                          box-shadow: 0 10px 24px rgba(15, 23, 42, .16);
+                        }
+                        .pk-notification-list:has(.pk-notification-card:hover) .pk-notification-card:not(:hover),
+                        .pk-notification-list:has(.pk-notification-card:focus-within) .pk-notification-card:not(:focus-within) {
+                          filter: blur(2px);
+                        }
+                        .pk-notification-card:hover .pk-notification-dismiss,
+                        .pk-notification-card:focus-within .pk-notification-dismiss {
+                          opacity: 1;
+                          pointer-events: auto;
+                        }
+                        @media (prefers-reduced-motion: reduce) {
+                          .pk-notification-card .pk-notification-message,
+                          .pk-notification-card,
+                          .pk-notification-card .pk-notification-dismiss { transition: none; }
+                        }
+                      `}</style>
                       {notifications.length === 0 ? (
                         <p style={{ textAlign: 'center', color: '#78869a', fontSize: '12px', padding: '18px 0' }}>
                           🔔 No new notifications
@@ -1708,6 +1748,7 @@ export default function Navbar({
                           return (
                             <div
                               key={n.id}
+                              className="pk-notification-card"
                               style={{
                                 display: 'flex',
                                 alignItems: 'flex-start',
@@ -1731,13 +1772,14 @@ export default function Navbar({
                                     </span>
                                   )}
                                 </div>
-                                <p style={{ margin: '4px 0 0', fontSize: '11px', color: '#68778d', lineHeight: 1.45 }}>
+                                <p className="pk-notification-message" style={{ margin: '4px 0 0', fontSize: '11px', color: '#68778d', lineHeight: 1.45 }}>
                                   {n.message}
                                 </p>
                                 <span style={{ display: 'inline-block', marginTop: '6px', fontSize: '9px', fontWeight: 700, color: visual.color }}>{visual.label}</span>
                               </div>
                               <button
                                 type="button"
+                                className="pk-notification-dismiss"
                                 onClick={() => dismissNotification(n)}
                                 aria-label="Dismiss notification"
                                 title="Dismiss notification"

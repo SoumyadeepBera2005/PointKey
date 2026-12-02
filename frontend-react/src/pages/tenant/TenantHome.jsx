@@ -2784,7 +2784,7 @@ export default function TenantHome() {
                 : 'bg-white/95 hover:bg-white text-[#0b2545] border-white'
                 }`}
             >
-              <span>✨ All</span>
+              <span>All</span>
             </button>
             <button
               type="button"
@@ -2797,7 +2797,6 @@ export default function TenantHome() {
                 : 'bg-white/95 hover:bg-white text-[#0b2545] border-white'
                 }`}
             >
-              <span className="text-[#ea580c]">🏢</span>
               <span>Flats</span>
             </button>
             <button
@@ -2811,7 +2810,6 @@ export default function TenantHome() {
                 : 'bg-white/95 hover:bg-white text-[#0b2545] border-white'
                 }`}
             >
-              <span className="text-[#ea580c]">🛏️</span>
               <span>PGs</span>
             </button>
             <button
@@ -2825,7 +2823,6 @@ export default function TenantHome() {
                 : 'bg-white/95 hover:bg-white text-[#0b2545] border-white'
                 }`}
             >
-              <span className="text-[#ea580c]">🚪</span>
               <span>Rooms</span>
             </button>
             <button
@@ -2839,7 +2836,6 @@ export default function TenantHome() {
                 : 'bg-white/95 hover:bg-white text-[#0b2545] border-white'
                 }`}
             >
-              <span className="text-[#ea580c]">🥘</span>
               <span>Messes</span>
             </button>
           </div>
@@ -3250,7 +3246,7 @@ export default function TenantHome() {
         {/* PILLAR 2: FACILITYKART VIEW                                               */}
         {/* ========================================================================= */}
         {activePillar === 'FacilityKart' && (
-          <div>
+          <div id="facilitykart-section" className="scroll-mt-24">
             <div className="pk-section-head">
               <div>
                 <div className="pk-tag-row">

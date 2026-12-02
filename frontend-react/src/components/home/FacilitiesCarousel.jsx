@@ -79,34 +79,23 @@ export default function FacilitiesCarousel({ onAddToCart }) {
   const activeCategory = categories.find((category) => category.key === selectedCategory);
 
   return (
-    <section id="services" className="relative left-1/2 w-screen max-w-none -translate-x-1/2 overflow-hidden bg-[#fbf4ee] py-12 sm:py-16">
+    <section id="services" className="relative left-1/2 w-screen max-w-none -translate-x-1/2 scroll-mt-24 overflow-hidden bg-[#fbf4ee] pt-12 sm:pt-16 pb-0">
       <span aria-hidden="true" className="pointer-events-none absolute -left-24 top-[42%] h-56 w-56 rounded-full bg-[#ead9b9]/55 blur-3xl"></span>
       <span aria-hidden="true" className="pointer-events-none absolute -right-24 top-[42%] h-56 w-56 rounded-full bg-[#ead9b9]/55 blur-3xl"></span>
       <div className="relative mb-7 px-4 text-center sm:px-6 lg:px-8">
-        <span className="inline-flex items-center gap-2 rounded-full border border-[#f0d7c4] bg-white px-4 py-2 text-xs font-black text-[#db681d] shadow-sm">
+        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-emerald-800">
           Your home &amp; daily life, sorted
         </span>
-        <h2 className="mt-3 text-3xl font-black tracking-tight text-[#0B2545] sm:text-4xl">
-          <span className="rounded-xl bg-[#f7b17d] px-2 text-[#0B2545]">Facilities</span>
+        <h2 className="mt-3 text-3xl font-black text-[#0B2545] sm:text-5xl">
+          Facilities
         </h2>
-        <p className="mx-auto mt-3 max-w-4xl text-sm font-extrabold leading-relaxed text-[#0B2545] sm:text-lg">
+        <p className="mx-auto mt-2 max-w-4xl text-sm leading-relaxed text-slate-600 sm:text-base">
           Everything for your home and daily life, from verified local providers.
         </p>
         <p className="mx-auto mt-2 max-w-5xl text-sm leading-relaxed text-slate-600">
           From daily water, milk, tiffin and laundry to cleaning, repairs, flatmate search and moving help, book every facility you need in one place. Trained, verified providers come to your door, and for emergencies free hotlines are always one call away.
         </p>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-          {[
-            ['fa-shield-halved', 'Verified local providers', '#198754'],
-            ['fa-clock-rotate-left', 'Pause or stop any time', '#3568aa'],
-            ['fa-phone-volume', 'Free emergency calls, 24 x 7', '#bd1744'],
-          ].map(([icon, label, color]) => (
-            <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-[#ece4d8] bg-white/80 px-3 py-1 text-[10px] font-bold text-[#42536b] shadow-sm">
-              <i className={`fa-solid ${icon}`} style={{ color }}></i>{label}
-            </span>
-          ))}
-        </div>
       </div>
 
       <div className="w-full overflow-hidden pb-3">

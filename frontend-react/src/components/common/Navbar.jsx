@@ -224,6 +224,20 @@ export default function Navbar({
     setShowServiceDrawer(true);
   };
 
+  const handleGoToFacilities = () => {
+    onSwitchPillar?.('SearchKart');
+    window.setTimeout(() => {
+      document.getElementById('services')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
+  const handleGoToLocker = () => {
+    onSwitchPillar?.('SearchKart');
+    window.setTimeout(() => {
+      document.getElementById('locker')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
   const handleProtectedLocker = () => {
     if (!user) {
       openAuthModal?.('input', 'tenant', 'Please log in or sign up to access PointKey Locker & Financial services.');
@@ -1421,7 +1435,7 @@ export default function Navbar({
               <button
                 type="button"
                 className="nav-trigger"
-                onClick={handleProtectedServices}
+                onClick={handleGoToFacilities}
               >
                 <span>For Facilities</span>
                 <span className="chevron">▼</span>
@@ -1471,7 +1485,7 @@ export default function Navbar({
               <button
                 type="button"
                 className="nav-trigger"
-                onClick={handleProtectedLocker}
+                onClick={handleGoToLocker}
               >
                 <span>For Locker</span>
                 <span className="chevron">▼</span>
@@ -1875,7 +1889,7 @@ export default function Navbar({
               className="pk-mobile-nav-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                handleProtectedServices();
+                handleGoToFacilities();
               }}
             >
               For Facilities
@@ -1885,7 +1899,7 @@ export default function Navbar({
               className="pk-mobile-nav-link"
               onClick={() => {
                 setMobileMenuOpen(false);
-                handleProtectedLocker();
+                handleGoToLocker();
               }}
             >
               For Locker

@@ -22,7 +22,7 @@
   --persona-house-pulse: 4s;
   position: relative;
   width: 100%;
-  height: 230px;
+  height: 142px;
   overflow: hidden;
   container-type: inline-size;
 }
@@ -53,7 +53,7 @@
   z-index: 1;
   left: 48px;
   top: 50%;
-  width: min(25cqw, 470px);
+  width: calc(25cqw - 20px);
   margin-top: -62px;
   transform-origin: left center;
   opacity: 0;
@@ -62,11 +62,18 @@
 }
 
 @keyframes personaTravel {
-  0% { transform: translateX(0) scale(.2); opacity: 0; }
-  6% { transform: translateX(4cqw) scale(.75); opacity: 1; }
-  10% { transform: translateX(9cqw) scale(1); opacity: 1; }
-  92% { transform: translateX(calc(100cqw - 100% - 48px)) scale(1); opacity: 1; }
-  100% { transform: translateX(calc(100cqw - 100% - 48px)) scale(1); opacity: 0; }
+  0% { transform: translateX(0); opacity: 0; }
+  1% { opacity: 1; }
+  98% { transform: translateX(calc(100cqw - 100% - 48px)); opacity: 1; }
+  100% { transform: translateX(calc(100cqw - 100% - 48px)); opacity: 0; }
+}
+
+.persona-travel-card { animation: personaCardEnter var(--persona-duration) cubic-bezier(.2,.8,.25,1) infinite both; animation-delay: var(--persona-delay); }
+
+@keyframes personaCardEnter {
+  0% { scale: .2; }
+  6% { scale: .75; }
+  10%, 100% { scale: 1; }
 }
 
 .persona-travel-card {
@@ -169,11 +176,11 @@
   padding-inline: 12px;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1400px) {
   .persona-travel-stage { height: auto; padding: 12px 0; display: grid; gap: 14px; overflow: visible; }
   .persona-home { display: none; }
   .persona-travel-slot { position: relative; left: auto; top: auto; width: auto; margin: 0; opacity: 1; animation: none; }
-  .persona-travel-card { gap: 12px; padding: 12px 14px; }
+  .persona-travel-card { gap: 12px; padding: 12px 14px; animation: none; scale: 1; }
   .persona-travel-badge { width: 48px; height: 48px; }
   .persona-travel-card h3 { font-size: 15px; }
   .persona-travel-card p { font-size: 12px; }
@@ -187,6 +194,7 @@
   .persona-travel-stage { height: auto; padding: 12px 0; display: grid; gap: 14px; }
   .persona-home { display: none; }
   .persona-travel-slot { position: static; width: auto; margin: 0; opacity: 1; animation: none; }
+  .persona-travel-card { animation: none; scale: 1; }
 }
 
 /* Service Carousel & Slides */

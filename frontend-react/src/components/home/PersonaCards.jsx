@@ -37,7 +37,7 @@ export default function PersonaCards({ onSelectPersona }) {
   ];
 
   return (
-    <section className="persona-cards-section relative left-1/2 w-screen max-w-none -translate-x-1/2 px-4 sm:px-6 lg:px-8 py-5">
+    <section className="persona-cards-section relative left-1/2 w-screen max-w-none -translate-x-1/2 px-4 sm:px-6 lg:px-8 py-0 mb-[10px]">
       <div className="persona-travel-stage" aria-label="Who PointKey is for">
         <div className="persona-home" aria-hidden="true">
           <img src="/assets/persona-home.webp" alt="" />
@@ -46,7 +46,7 @@ export default function PersonaCards({ onSelectPersona }) {
           <div
             className="persona-travel-slot"
             key={persona.id}
-            style={{ animationDelay: `${index * 4}s` }}
+            style={{ '--persona-delay': `${index * 4}s`, animationDelay: `${index * 4}s` }}
           >
             <article
               className={`persona-travel-card persona-${persona.id}`}

@@ -1,13 +1,23 @@
 ﻿import { useEffect, useRef, useState } from 'react';
+import { Ambulance, Boxes, Dumbbell, Flame, HandHelping, Newspaper, Package, PackageOpen, Plug, ShieldCheck, Shirt, Soup, Sparkles, Truck, UsersRound, Utensils, Wrench, Droplets } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { SERVICE_CATEGORIES, HOME_SERVICES_DATA } from '../../data/homeServicesData';
 
 const SRV_PHOTOS = {
-  essentials: '/images/facilities/delivery-essentials.jpg',
-  homecare: '/images/facilities/home-services.jpg',
-  lifestyle: '/images/facilities/lifestyle.jpg',
-  shifting: '/images/facilities/moving-relocation.jpg',
-  emergency: 'https://images.pexels.com/photos/8942494/pexels-photo-8942494.jpeg?auto=compress&cs=tinysrgb&w=1200',
+  essentials: 'https://images.unsplash.com/photo-1607082349566-187342175e2f?auto=format&fit=crop&w=1800&q=90',
+  homecare: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1800&q=90',
+  lifestyle: 'https://images.unsplash.com/photo-1699760813893-fe5b1e5695a9?auto=format&fit=crop&w=1800&q=90',
+  shifting: 'https://images.unsplash.com/photo-1758523671087-b256bbbca475?auto=format&fit=crop&w=1800&q=90',
+  emergency: 'https://images.pexels.com/photos/8942494/pexels-photo-8942494.jpeg?auto=compress&cs=tinysrgb&w=1800',
+};
+
+const CATEGORY_MARKS = { essentials: '🛍️', homecare: '🏠', lifestyle: '👥', shifting: '🚚', emergency: '🚨' };
+const SERVICE_ICONS = {
+  essentials: [Droplets, Utensils, Soup, Newspaper, Shirt],
+  homecare: [Sparkles, Wrench, HandHelping, Plug, Wrench, ShieldCheck],
+  lifestyle: [UsersRound, Dumbbell],
+  shifting: [Boxes, Truck, PackageOpen, Truck],
+  emergency: [Ambulance, ShieldCheck, Flame],
 };
 
 const CARD_TITLES = {
@@ -28,6 +38,7 @@ export default function FacilitiesCarousel({ onAddToCart }) {
   const { user, openAuthModal } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [addedItems, setAddedItems] = useState({});
+  const [expandedCard, setExpandedCard] = useState(null);
   const trackRef = useRef(null);
   const animationRef = useRef(null);
   const exploreRef = useRef(null);
@@ -107,41 +118,41 @@ export default function FacilitiesCarousel({ onAddToCart }) {
                 return (
                   <article
                     key={`${category.key}-${copy}`}
-                    onMouseEnter={() => animationRef.current?.pause()}
-                    onMouseLeave={() => animationRef.current?.play()}
+                    onMouseEnter={() => { animationRef.current?.pause(); setExpandedCard(category.key); }}
+                    onMouseLeave={() => { animationRef.current?.play(); setExpandedCard(null); }}
                     onTouchStart={() => animationRef.current?.pause()}
                     onTouchEnd={() => animationRef.current?.play()}
-                    className="group flex w-[84vw] shrink-0 flex-col overflow-hidden rounded-[1.35rem] border border-[#e6ddce] bg-[#fffdfa] shadow-[0_8px_22px_rgba(44,34,18,0.09)] transition duration-300 hover:-translate-y-2 hover:scale-[1.015] hover:shadow-[0_18px_35px_rgba(44,34,18,0.2)] sm:w-[calc((100vw-1rem)/2)] lg:w-[calc((100vw-3rem)/4)]"
+                    className="srv-facility-card group flex w-[84vw] shrink-0 flex-col overflow-hidden rounded-[1.35rem] border bg-[#fffdfa] shadow-[0_8px_22px_rgba(44,34,18,0.09)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_22px_48px_rgba(44,34,18,0.22)] sm:w-[calc((100vw-1rem)/2)] lg:w-[min(29vw,540px)]"
+                    style={{ '--facility-accent': category.accent }}
                   >
-              <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-[#0b2545]">
-                <img src={SRV_PHOTOS[category.key]} alt="" className="h-full w-full object-contain" loading="lazy" referrerPolicy="no-referrer" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0b2545]/35 via-transparent to-transparent"></div>
-                <span className="absolute bottom-0 left-5 z-10 flex h-14 w-14 translate-y-1/2 items-center justify-center rounded-2xl border border-[#e8d7bc] bg-white text-xl shadow-[0_5px_14px_rgba(40,30,15,.16)] transition-transform duration-300 group-hover:scale-110" style={{ color: category.accent }}>
-                  <i className={`fa-solid ${category.icon}`}></i>
-                </span>
+              <div className="srv-facility-photo relative aspect-[1.62/1] w-full shrink-0 overflow-hidden bg-[#0b2545]">
+                <img src={SRV_PHOTOS[category.key]} alt="" className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-110" loading="lazy" referrerPolicy="no-referrer" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b2545]/30 via-transparent to-transparent"></div>
+                <div className={`srv-facility-service-overlay absolute inset-x-3 bottom-3 z-10 grid grid-cols-2 gap-2 rounded-2xl border border-white/70 bg-white/85 p-3 shadow-xl backdrop-blur-md sm:inset-x-4 sm:bottom-4 sm:p-4 ${expandedCard === category.key ? 'is-visible' : ''}`}>
+                  {(CARD_SERVICE_LABELS[category.key] || services.slice(0, 5).map((service) => service.title)).map((label, index) => {
+                    const Icon = (SERVICE_ICONS[category.key] || [Package])[index % (SERVICE_ICONS[category.key]?.length || 1)];
+                    return <span key={`${category.key}-overlay-${label}`} className="srv-facility-service-chip flex min-w-0 items-center gap-2 rounded-full border border-white bg-white/90 px-2.5 py-2 text-[10px] font-bold text-slate-700 shadow-sm sm:text-xs" style={{ '--chip-index': index }}><Icon aria-hidden="true" size={17} strokeWidth={2.4} className="shrink-0" style={{ color: category.accent }} /><span className="truncate">{label}</span></span>;
+                  })}
+                </div>
               </div>
 
-              <div className="relative flex flex-1 flex-col px-5 pb-5 pt-10 sm:px-6">
-                <p className="mb-1 text-sm font-black uppercase tracking-[0.06em]" style={{ color: category.accent }}>{CARD_TITLES[category.key] || category.short}</p>
-                <span className="mb-3 h-0.5 w-10 rounded-full" style={{ backgroundColor: category.accent }}></span>
-                <div className="mb-4 flex flex-col gap-2">
-                  {(CARD_SERVICE_LABELS[category.key] || services.slice(0, 5).map((service) => service.title)).map((label, index) => {
-                    const service = services[index % Math.max(services.length, 1)];
-                    return (
-                    <div key={`${category.key}-${label}`} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[#e8dfd2] bg-white/85 px-2.5 py-2 text-sm font-semibold text-[#39465b] transition-colors group-hover:border-[#dfc9aa]">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs" style={{ backgroundColor: `${category.accent}16`, color: category.accent }}>
-                        <i className={`fa-solid ${service?.icon || category.icon}`}></i>
-                      </span>
-                      <span className="truncate">{label}</span>
-                      <i className="fa-solid fa-chevron-right ml-auto text-[10px] opacity-60" style={{ color: category.accent }}></i>
-                    </div>
-                    );
-                  })}
+              <div className="srv-facility-details relative flex flex-1 flex-col px-5 pb-4 pt-8 sm:px-6">
+                <span aria-hidden="true" className="srv-facility-mark absolute -top-7 left-5 z-20 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-white bg-white text-[30px] transition-transform duration-300 group-hover:scale-110" style={{ '--facility-accent': category.accent }}>
+                  {CATEGORY_MARKS[category.key] || '🏠'}
+                </span>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="mb-1 text-sm font-black uppercase tracking-[0.06em]" style={{ color: category.accent }}>{CARD_TITLES[category.key] || category.short}</p>
+                    <span className="block h-0.5 w-10 rounded-full" style={{ backgroundColor: category.accent }}></span>
+                  </div>
+                  <button type="button" aria-expanded={expandedCard === category.key} onClick={() => setExpandedCard((current) => current === category.key ? null : category.key)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 shadow-sm transition hover:border-[var(--facility-accent)] hover:text-[var(--facility-accent)] sm:text-xs">
+                    Services <span className="rounded-full px-1.5 py-0.5 text-white" style={{ backgroundColor: category.accent }}>{services.length}</span><i className={`fa-solid fa-chevron-down text-[9px] transition-transform ${expandedCard === category.key ? 'rotate-180' : ''}`}></i>
+                  </button>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleExplore(category.key)}
-                  className="mt-auto inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-black text-white shadow-sm transition hover:brightness-110"
+                  className="srv-facility-cta mt-auto inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-black text-white shadow-sm transition hover:brightness-110"
                   style={{ backgroundColor: category.accent }}
                 >
                   Explore {category.short} Services <i className="fa-solid fa-arrow-right"></i>

@@ -147,7 +147,7 @@ export default function PointKeyLocker({ onOpenAuth }) {
   const monthName = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
   return (
-    <section id="locker" ref={sectionRef} className="relative overflow-hidden bg-gradient-to-br from-[#f8f5ed] via-white to-[#edf5f0] border-y border-[#E7DDC8] py-12 sm:py-16">
+    <section id="locker" ref={sectionRef} className="relative left-1/2 w-screen max-w-none -translate-x-1/2 overflow-hidden bg-gradient-to-br from-[#fbf4ee] via-[#fffdfa] to-[#edf5f0] py-12 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* HEADER */}
         <div className={`mx-auto mb-10 max-w-4xl text-center transition-all duration-700 ease-out motion-reduce:transition-none ${hasEnteredViewport ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'}`}>

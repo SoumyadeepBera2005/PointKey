@@ -36,7 +36,6 @@ import Toast from '../../components/common/Toast';
 import Skeleton from '../../components/ui/Skeleton';
 import api from '../../services/api';
 import { formatINR } from '../../utils/currencyFormatter';
-import { SAMPLE_PROPERTIES } from '../../data/sampleProperties';
 import { useAuth } from '../../context/AuthContext';
 import { subscribeRealtime } from '../../services/realtimeSync';
 import { resolveMediaUrl } from '../../utils/mediaStorage';
@@ -62,6 +61,27 @@ function getSafeRouteProperty(property, id) {
     owner_email: null,
     privacy_locked: true,
   };
+}
+
+function hasDisplayValue(value) {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0;
+  if (typeof value === 'boolean') return true;
+  if (Array.isArray(value)) return value.some(hasDisplayValue);
+  return typeof value === 'object' && Object.values(value).some(hasDisplayValue);
+}
+
+function firstProvided(...values) {
+  return values.find(hasDisplayValue);
+}
+
+function yesNo(value) {
+  return value ? 'Yes' : 'No';
+}
+
+function prettify(value) {
+  return String(value || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export default function PropertyDetails() {
@@ -203,8 +223,8 @@ export default function PropertyDetails() {
               video_url: resolveMediaUrl(matched.video_url),
               rent_amount: matched.rent_amount || matched.price,
               advance_amount: matched.advance_amount || matched.deposit,
-              locality: matched.locality || 'Area',
-              city: matched.city || 'Kolkata',
+              locality: matched.locality,
+              city: matched.city,
               media: mediaList.length > 0 ? mediaList : (matched.cover_url ? [{ id: 'cov-1', room_tag: 'Main View', media_url: resolveMediaUrl(matched.cover_url), media_type: 'IMAGE' }] : []),
             });
             setUnlocked(isLocallyUnlocked);
@@ -219,99 +239,7 @@ export default function PropertyDetails() {
           return;
         }
 
-        // Fallback for sample properties so clicking cards from demo works
-        const sample = SAMPLE_PROPERTIES.find((s) => String(s.id) === String(id));
-        if (sample) {
-          setProperty({
-            id: sample.id,
-            title: sample.title,
-            locality: sample.location,
-            city: sample.city || 'Kolkata',
-            category: sample.type?.toUpperCase() || 'FLAT',
-            sub_type: sample.subtype || sample.type,
-            rent_amount: sample.price,
-            advance_amount: sample.deposit || sample.price * 2,
-            contract_months: sample.stay || 6,
-            size_sqft: sample.roomSize ? parseInt(sample.roomSize) : 400,
-            water_bill_included: true,
-            electricity_bill_included: false,
-            food_included: sample.food === 'Included',
-            bathroom_type: (sample.bathroom || '').toUpperCase() === 'PRIVATE' ? 'PRIVATE' : 'COMMON',
-            kitchen_available: sample.kitchen !== "Don't need",
-            roof_floor_type: sample.floor || '1st floor',
-            room_materials: ['Bed', 'Table', 'Chair', 'Light', 'Fan'],
-            rules_and_regulations: Array.isArray(sample.rules) ? sample.rules.join('. ') : 'Standard quiet hours.',
-            allow_parents_friends: true,
-            verification_status: 'VERIFIED',
-            booking_status: 'AVAILABLE',
-            average_rating: 4.8,
-            owner_name: sample.owner || 'Verified Landlord',
-            owner_phone: sample.contact || '+91 98300 12345',
-            owner_whatsapp: sample.contact || '+91 98300 12345',
-            owner_email: 'landlord@pointkey.in',
-            owner_verification_status: 'ID_VERIFIED',
-            exact_address: `${sample.location}, West Bengal`,
-            media: [
-              { url: sample.image, category: 'PHOTO_TOUR', created_at: new Date().toISOString() },
-              { url: 'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=1200&q=90', category: 'ROOM', created_at: new Date().toISOString() },
-              { url: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=90', category: 'INTERIOR', created_at: new Date().toISOString() },
-            ],
-            nearby_landmarks: {
-              metro: '1.2 km away',
-              market: '0.3 km away',
-              hospital: '1.0 km away',
-              transport: ['Auto', 'Toto', 'Bus', 'Cab'],
-            },
-          });
-          setUnlocked(isLocallyUnlocked);
-        } else if (String(id).startsWith('prop-') || String(id).startsWith('dynamic-')) {
-          const parts = String(id).split('-');
-          const rawCity = parts.length > 2 ? parts[1] : 'Area';
-          const cityName = rawCity.charAt(0).toUpperCase() + rawCity.slice(1);
-          setProperty({
-            id: id,
-            title: `2 BHK Verified Premium Home in ${cityName}`,
-            locality: `${cityName} Central`,
-            city: cityName,
-            category: 'FLAT',
-            sub_type: '2 BHK',
-            rent_amount: 8500,
-            advance_amount: 17000,
-            contract_months: 6,
-            size_sqft: 750,
-            water_bill_included: true,
-            electricity_bill_included: false,
-            food_included: false,
-            bathroom_type: 'PRIVATE',
-            kitchen_available: true,
-            roof_floor_type: '2nd floor',
-            room_materials: ['Bed', 'Table', 'Chair', 'Light', 'Fan', 'Wardrobe'],
-            rules_and_regulations: 'Standard building quiet hours. Keep common areas clean.',
-            allow_parents_friends: true,
-            verification_status: 'VERIFIED',
-            booking_status: 'AVAILABLE',
-            average_rating: 4.9,
-            owner_name: 'Verified Landlord',
-            owner_phone: '+91 98300 12345',
-            owner_whatsapp: '+91 98300 12345',
-            owner_email: 'landlord@pointkey.in',
-            owner_verification_status: 'ID_VERIFIED',
-            exact_address: `Central Road, ${cityName}, West Bengal`,
-            media: [
-              { url: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=90', category: 'PHOTO_TOUR', created_at: new Date().toISOString() },
-              { url: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1200&q=90', category: 'ROOM', created_at: new Date().toISOString() },
-            ],
-            nearby_landmarks: {
-              metro: '0.8 km to transit station',
-              market: '0.3 km to main market',
-              hospital: '0.6 km to hospital',
-              transport: ['Toto', 'Auto', 'Bus'],
-            },
-          });
-          setUnlocked(isLocallyUnlocked);
-        } else {
-          setToast({ type: 'error', message: 'Could not load this property' });
-        }
+        setToast({ type: 'error', message: 'Could not load this property' });
       })
       .finally(() => setLoading(false));
   }, [id, routerLocation.state]);
@@ -633,72 +561,91 @@ export default function PropertyDetails() {
   }
 
   const p = property;
+  const category = String(p.category || p.property_type || '').trim().toUpperCase();
+  const isFlat = category === 'FLAT';
+  const isMess = category === 'PG' || /MESS|HOSTEL|PG/i.test(String(p.sub_type || p.type || ''));
+  const isRoom = category === 'ROOM' || (!isFlat && !isMess);
   const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_KEY;
   const coords = p.location && typeof p.location.lat === 'number' ? p.location : null;
-  const mapQuery = coords
-    ? `${coords.lat},${coords.lng}`
-    : p.exact_address || `${p.locality || ''}, ${p.city || 'Kolkata'}`;
-
-  // Facts for "Property overview"
+  const mapQuery = coords ? `${coords.lat},${coords.lng}` : (p.exact_address || '');
+  const landmarks = p.nearby_landmarks && typeof p.nearby_landmarks === 'object' ? p.nearby_landmarks : {};
   const facts = [
-    { label: 'Room size', value: p.roomSize || (p.size_sqft ? `${p.size_sqft} sq ft` : '424 sq ft') },
-    { label: 'Floor', value: p.floor || p.roof_floor_type || '3rd floor / 8 floors' },
-    { label: 'Roof', value: p.roof || 'RCC roof' },
-    { label: 'Environment', value: p.environment || 'Well-connected residential area with nearby shops, transport and daily essentials' }
-  ];
+    { label: isFlat ? 'Flat size' : isMess ? 'Accommodation size' : 'Room size', value: firstProvided(p.roomSize, p.size_sqft, p.area_sqft) ? `${firstProvided(p.roomSize, p.size_sqft, p.area_sqft)}${typeof firstProvided(p.roomSize, p.size_sqft, p.area_sqft) === 'number' ? ' sq ft' : ''}` : null },
+    { label: 'Floor', value: firstProvided(p.floor, p.roof_floor_type) },
+    { label: 'Roof', value: firstProvided(p.roof, p.roof_type) },
+    { label: 'Property age', value: firstProvided(p.property_age, p.age) },
+    { label: 'Furnishing', value: firstProvided(p.furnishing_status, p.furnishing) },
+    { label: 'Gender preference', value: firstProvided(p.gender_specification, p.gender_spec, p.allowed_gender) ? prettify(firstProvided(p.gender_specification, p.gender_spec, p.allowed_gender)) : null },
+    ...(isFlat ? [{ label: 'Flat type', value: firstProvided(p.sub_type, p.type) ? prettify(firstProvided(p.sub_type, p.type)) : null }] : []),
+    ...(isMess ? [{ label: 'Tenant type', value: firstProvided(p.allowed_tenant_type) ? prettify(p.allowed_tenant_type) : null }] : []),
+  ].filter((item) => hasDisplayValue(item.value));
 
-  // Details for "Rooms & facilities"
+  const materials = firstProvided(p.furnishing_items, p.room_materials);
+  const displayList = (value) => Array.isArray(value) ? value.filter(hasDisplayValue).join(', ') : value;
   const details = [
-    { label: 'Bathrooms', value: p.bathroom || (p.bathroom_type === 'PRIVATE' ? 'Private' : 'Common') },
-    { label: 'Kitchen', value: p.kitchen || (p.kitchen_available ? 'Available' : "Don't need") },
-    { label: 'Electricity', value: p.electric || (p.electricity_bill_included ? 'Included in rent' : '₹8/unit') },
-    { label: 'Water', value: p.water || (p.water_bill_included ? 'Free — standard building water supply' : 'Free — standard building water supply') },
-    { label: 'Furniture & appliances', value: p.furniture || (Array.isArray(p.room_materials) && p.room_materials.length > 0 ? p.room_materials.map(m => `${m}: Yes`).join(' · ') : 'Bed: Yes · Table: Yes · Chair: Yes · Light: Yes · Fan: Yes') },
-    { label: 'Roommates', value: p.roommate || (p.sub_type ? `${p.sub_type} occupancy` : '3 resident(s)') },
-    { label: 'Visitors', value: p.visitors || (p.allow_parents_friends ? 'Visitors allowed subject to house/building rules' : 'Visitors allowed subject to house/building rules') }
-  ];
+    { label: 'Bathroom', value: firstProvided(p.bathroom, p.bathroom_type) ? prettify(firstProvided(p.bathroom, p.bathroom_type)) : null },
+    ...(!isMess ? [{ label: 'Kitchen', value: typeof p.kitchen_available === 'boolean' ? (p.kitchen_available ? 'Available' : 'Not available') : firstProvided(p.kitchen) }] : []),
+    ...(isMess ? [{ label: 'Food', value: typeof p.food_included === 'boolean' ? (p.food_included ? 'Included' : 'Not included') : firstProvided(p.food_plan) }] : []),
+    { label: 'Electricity', value: firstProvided(p.electricity_option, p.electricity, p.electric, p.electricity_rate) || (typeof p.electricity_bill_included === 'boolean' ? (p.electricity_bill_included ? 'Included in rent' : 'Separate bill') : null) },
+    { label: 'Water', value: firstProvided(p.water_charges, p.water, p.water_option) || (typeof p.water_bill_included === 'boolean' ? (p.water_bill_included ? 'Included in rent' : 'Separate bill') : null) },
+    { label: 'Wi-Fi', value: firstProvided(p.wifi_charges, p.wifi) },
+    { label: 'Furnishing items', value: hasDisplayValue(materials) ? displayList(materials) : null },
+    { label: 'Other rooms', value: hasDisplayValue(p.other_rooms) ? displayList(p.other_rooms) : null },
+    { label: 'Parking', value: [p.covered_parking > 0 ? `${p.covered_parking} covered` : null, p.open_parking > 0 ? `${p.open_parking} open` : null].filter(Boolean).join(', ') || null },
+    ...(isRoom || isMess ? [{ label: isMess ? 'Sharing capacity' : 'Room sharing capacity', value: firstProvided(p.room_sharing_capacity) }] : []),
+    ...(isRoom || isFlat ? [{ label: 'Parents / friends', value: typeof p.allow_parents_friends === 'boolean' ? (p.allow_parents_friends ? 'Allowed' : 'Not allowed') : null }] : []),
+    ...(isMess ? [{ label: 'Last entry time', value: firstProvided(p.last_entry_time) }] : []),
+  ].filter((item) => hasDisplayValue(item.value));
 
-  // Terms for "💰 Rent & payment terms"
   const terms = [
-    { label: 'Monthly rent', value: formatINR(p.rent_amount || p.price || 12000) },
-    { label: 'Advance / deposit', value: formatINR(p.advance_amount || p.deposit || 24000) },
-    { label: 'Minimum stay / contract', value: p.contract || `Minimum ${p.contract_months || 1} months` },
-    { label: 'Rent due date', value: p.rentDue || 'Rent due by the 5th of every month' },
-    { label: 'Missed rent limit', value: p.missedRent || 'Maximum 1 month can remain unpaid' }
-  ];
+    { label: 'Monthly rent', value: firstProvided(p.rent_amount, p.monthly_rent, p.price) ? formatINR(firstProvided(p.rent_amount, p.monthly_rent, p.price)) : null },
+    { label: 'Advance / deposit', value: firstProvided(p.deposit_option, p.deposit_amount, p.advance_amount, p.deposit) === 'No Deposit' ? 'No deposit' : (firstProvided(p.deposit_option, p.deposit_amount, p.advance_amount, p.deposit) ? (typeof firstProvided(p.deposit_amount, p.advance_amount, p.deposit) === 'number' ? formatINR(firstProvided(p.deposit_amount, p.advance_amount, p.deposit)) : firstProvided(p.deposit_option, p.deposit_amount, p.advance_amount, p.deposit)) : null) },
+    { label: isFlat ? 'Minimum lease' : 'Minimum stay', value: firstProvided(p.minimum_stay, p.minimum_stay_months, p.contract_months) ? `${firstProvided(p.minimum_stay, p.minimum_stay_months, p.contract_months)} months` : null },
+    { label: 'Maintenance', value: firstProvided(p.maintenance_option, p.maintenance) },
+    { label: 'Notice period', value: firstProvided(p.notice_months) },
+    { label: 'Rent grace period', value: firstProvided(p.grace_period, p.consideration_limit) },
+    { label: 'Early leaving charges', value: firstProvided(p.early_leaving_charges) },
+    { label: 'Availability', value: firstProvided(p.available_from, p.availability) },
+  ].filter((item) => hasDisplayValue(item.value));
 
-  // Rules for "📜 Rules & regulations"
-  const rules = Array.isArray(p.rules) && p.rules.length > 0
-    ? p.rules
-    : (typeof p.rules_and_regulations === 'string' && p.rules_and_regulations.length > 5
-      ? p.rules_and_regulations.split(/[.\n]+/).map(s => s.trim()).filter(Boolean)
-      : [
-          'No illegal activities',
-          'No structural changes without owner approval',
-          'Keep common areas clean',
-          'Follow building quiet hours',
-          'Owner approval required for commercial use'
-        ]);
+  const houseRules = p.house_rules_map && typeof p.house_rules_map === 'object' && !Array.isArray(p.house_rules_map) ? p.house_rules_map : {};
+  const rules = [...new Set([
+    ...(Array.isArray(p.rules) ? p.rules : []),
+    ...(typeof p.rules_and_regulations === 'string' ? p.rules_and_regulations.split(/[.\n]+/) : []),
+    ...Object.entries(houseRules).map(([key, value]) => hasDisplayValue(value) ? `${prettify(key)}: ${value}` : null),
+  ].map((rule) => typeof rule === 'string' ? rule.trim() : '').filter(Boolean))];
 
-  // Nearby places & transport
-  const nearbyPlaces = Array.isArray(p.nearby) && p.nearby.length > 0
-    ? p.nearby.map(x => ({ icon: x[0], name: x[1], distance: x[2], desc: x[3] }))
-    : [
-        { icon: '🏧', name: `Bank/ATM — ${p.locality || 'Ballygunge'}`, distance: '0.6 km', desc: 'ATM and basic banking services' },
-        { icon: '🛒', name: `Local Market — ${p.locality || 'Ballygunge'}`, distance: '0.9 km', desc: 'Groceries and daily essentials' },
-        { icon: '🏥', name: `Nearby Clinic/Hospital — ${p.locality || 'Ballygunge'}`, distance: '1.8 km', desc: 'Medical and emergency support' },
-        { icon: '🚇', name: `Nearest Metro/Transit — ${p.locality || 'Ballygunge'}`, distance: '2.2 km', desc: 'Public transport connection' }
-      ];
-
-  const transportModes = Array.isArray(p.transport) && p.transport.length > 0
-    ? p.transport.map(x => ({ icon: x[0], name: x[1], desc: x[2] }))
-    : [
-        { icon: '🛺', name: 'Auto', desc: 'Easy local rides' },
-        { icon: '🛵', name: 'Toto / E-rickshaw', desc: 'Short-distance connectivity' },
-        { icon: '🚌', name: 'Bus', desc: 'Regular city routes' },
-        { icon: '🚕', name: 'Cab / App Cab', desc: 'Door-to-door travel' },
-        { icon: '🚇', name: 'Metro / Transit', desc: 'Fast city commute' }
-      ];
+  const nearbyPlaces = [
+    ['market', 'Market'], ['atm', 'ATM'], ['station', 'Station'], ['metro', 'Metro'],
+    ['hospital', 'Hospital'], ['landmark', 'Landmark'],
+  ].map(([key, label]) => ({ name: label, value: firstProvided(p[key], landmarks[key]) }))
+    .filter((item) => hasDisplayValue(item.value));
+  const transportModes = (Array.isArray(p.transport) ? p.transport : Array.isArray(landmarks.transport) ? landmarks.transport : [])
+    .map((item) => typeof item === 'string' ? item : Array.isArray(item) ? item[1] : item?.name)
+    .filter(hasDisplayValue);
+  const ownerDetails = unlocked ? [
+    { label: 'Owner name', value: firstProvided(p.owner_name, p.owner) },
+    { label: 'Contact number', value: firstProvided(p.owner_phone, p.owner_whatsapp, p.contact) },
+    { label: 'Email ID', value: firstProvided(p.owner_email) },
+  ].filter((item) => hasDisplayValue(item.value)) : [];
+  const propertyType = [p.category || p.property_type, p.sub_type || p.type].filter(hasDisplayValue).map(prettify).join(' · ');
+  const rentAmount = firstProvided(p.rent_amount, p.monthly_rent, p.price);
+  const depositChoice = String(p.deposit_option || '').toLowerCase();
+  const depositAmount = firstProvided(p.deposit_amount, p.advance_amount, p.deposit);
+  const depositDisplay = depositChoice === 'none' ? 'No deposit' : (depositAmount ? formatINR(depositAmount) : null);
+  const contractRaw = firstProvided(p.minimum_stay_months, p.contract_months, p.minimum_stay, p.contract);
+  const contractDisplay = hasDisplayValue(contractRaw)
+    ? (typeof contractRaw === 'string' && /month/i.test(contractRaw) ? contractRaw : `${contractRaw} months`)
+    : null;
+  const availabilityDisplay = firstProvided(p.availability, p.available_from);
+  const heroFacts = [
+    { label: 'Type', value: propertyType },
+    { label: 'Availability', value: availabilityDisplay },
+    { label: 'Deposit', value: depositDisplay },
+    { label: 'Contract', value: contractDisplay },
+  ].filter((item) => hasDisplayValue(item.value));
+  const ratingValue = hasDisplayValue(p.average_rating) ? Number(p.average_rating) : null;
+  const propertyLocation = [p.locality, p.city, p.state].filter(hasDisplayValue).join(', ');
 
   const handlePayClick = (e) => {
     if (!user) {
@@ -925,7 +872,7 @@ export default function PropertyDetails() {
           <span>›</span>
           <Link to="/" className="hover:underline">Explore Homes</Link>
           <span>›</span>
-          <span className="font-extrabold text-[#1f4d3f] truncate">{p.title || 'Property details'}</span>
+          {hasDisplayValue(p.title) && <span className="font-extrabold text-[#1f4d3f] truncate">{p.title}</span>}
         </div>
 
         {/* HERO SECTION matching video */}
@@ -947,50 +894,35 @@ export default function PropertyDetails() {
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black border border-emerald-300">
                   <ShieldCheck size={13} /> VERIFIED PROPERTY
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
-                  {p.category} · {String(p.sub_type || p.type || '').replace('_', ' ')}
-                </span>
+                {propertyType && <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">{propertyType}</span>}
               </div>
 
               <h1 className="mt-3 text-2xl sm:text-3xl font-black text-slate-800 leading-tight">
                 {p.title}
               </h1>
 
-              <div className="mt-1 flex items-center gap-1.5 text-sm text-[#5b5547]">
+              {propertyLocation && <div className="mt-1 flex items-center gap-1.5 text-sm text-[#5b5547]">
                 <MapPin size={15} className="text-[#1f4d3f] shrink-0" />
-                <span>{p.locality}, {p.city || 'Kolkata'}</span>
+                <span>{propertyLocation}</span>
                 {!unlocked && <span className="text-slate-400 text-xs"> — exact address locked</span>}
-              </div>
+              </div>}
 
-              <div className="mt-3 flex items-center gap-2">
-                <RatingStars value={Number(p.average_rating || 4.8)} />
-                <span className="text-xs font-bold text-slate-600">({p.average_rating || 4.8} / 5.0)</span>
-              </div>
+              {ratingValue !== null && Number.isFinite(ratingValue) && <div className="mt-3 flex items-center gap-2">
+                <RatingStars value={ratingValue} />
+                <span className="text-xs font-bold text-slate-600">({ratingValue.toFixed(2)} / 5.0)</span>
+              </div>}
 
-              <div className="mt-4 text-3xl font-black text-[#1f4d3f]">
-                {formatINR(p.rent_amount || p.price || 12000)}
-                <span className="text-xs font-semibold text-slate-500"> /month</span>
-              </div>
+              {hasDisplayValue(rentAmount) && <div className="mt-4 text-3xl font-black text-[#1f4d3f]">
+                {formatINR(rentAmount)}<span className="text-xs font-semibold text-slate-500"> /month</span>
+              </div>}
 
               {/* Mini Grid matching reference video */}
-              <div className="mt-5 grid grid-cols-2 gap-2.5">
-                <div className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3 text-left transition hover:-translate-y-0.5">
-                  <small className="block text-[10px] font-semibold text-[#5b5547] uppercase tracking-wider">Type</small>
-                  <b className="mt-0.5 block text-xs font-black text-slate-800">{p.sub_type || p.type || p.category || '1 BHK'}</b>
-                </div>
-                <div className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3 text-left transition hover:-translate-y-0.5">
-                  <small className="block text-[10px] font-semibold text-[#5b5547] uppercase tracking-wider">Availability</small>
-                  <b className="mt-0.5 block text-xs font-black text-emerald-700">{p.availability || (p.booking_status === 'BOOKED' ? 'Booked' : 'Available now')}</b>
-                </div>
-                <div className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3 text-left transition hover:-translate-y-0.5">
-                  <small className="block text-[10px] font-semibold text-[#5b5547] uppercase tracking-wider">Deposit</small>
-                  <b className="mt-0.5 block text-xs font-black text-slate-800">{formatINR(p.advance_amount || p.deposit || 24000)}</b>
-                </div>
-                <div className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3 text-left transition hover:-translate-y-0.5">
-                  <small className="block text-[10px] font-semibold text-[#5b5547] uppercase tracking-wider">Contract</small>
-                  <b className="mt-0.5 block text-xs font-black text-slate-800">{p.contract || `Minimum ${p.contract_months || 6} months`}</b>
-                </div>
-              </div>
+              {heroFacts.length > 0 && <div className="mt-5 grid grid-cols-2 gap-2.5">
+                {heroFacts.map((fact) => <div key={fact.label} className="rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3 text-left transition hover:-translate-y-0.5">
+                  <small className="block text-[10px] font-semibold text-[#5b5547] uppercase tracking-wider">{fact.label}</small>
+                  <b className="mt-0.5 block text-xs font-black text-slate-800">{fact.value}</b>
+                </div>)}
+              </div>}
             </div>
 
             {/* Unlock & Visit Action Section */}
@@ -1034,7 +966,7 @@ export default function PropertyDetails() {
         </section>
 
         {/* SECTION 1: Property overview */}
-        <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
+        {facts.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f4d3f] to-[#e08a1e]" />
             <span>Property overview</span>
@@ -1047,10 +979,10 @@ export default function PropertyDetails() {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
 
         {/* SECTION 2: Rooms & facilities */}
-        <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
+        {details.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f2f6b] to-[#1f4d3f]" />
             <span>Rooms & facilities</span>
@@ -1063,10 +995,10 @@ export default function PropertyDetails() {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
 
         {/* SECTION 3: 💰 Rent & payment terms */}
-        <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
+        {terms.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#e08a1e] to-[#1f4d3f]" />
             <span>💰 Rent & payment terms</span>
@@ -1079,10 +1011,10 @@ export default function PropertyDetails() {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
 
         {/* SECTION 4: 📜 Rules & regulations */}
-        <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
+        {rules.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#e08a1e] to-[#1f4d3f]" />
             <span>📜 Rules & regulations</span>
@@ -1095,10 +1027,10 @@ export default function PropertyDetails() {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
 
         {/* SECTION 5: 📍 Nearby places & transport */}
-        <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
+        {(nearbyPlaces.length > 0 || transportModes.length > 0) && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f2f6b] to-[#1f4d3f]" />
             <span>📍 Nearby places & transport</span>
@@ -1152,10 +1084,10 @@ export default function PropertyDetails() {
               ))}
             </div>
           </div>
-          <p className="mt-3 text-[10px] text-[#5b5547]">
+          {nearbyPlaces.length > 0 && <p className="mt-3 text-[10px] text-[#5b5547]">
             Prototype distances and place names are sample data. Live PointKey listings can use Google Places/Maps to calculate current distance and route information.
-          </p>
-        </section>
+          </p>}
+        </section>}
 
         {/* SECTION 6: Exact location & owner contact are protected Banner matching video */}
         <section className="rounded-3xl bg-gradient-to-r from-[#17324D] via-[#1f4d3f] to-[#1f4d3f] text-white p-6 sm:p-7 shadow-xl flex flex-col md:flex-row items-center justify-between gap-5 relative overflow-hidden">

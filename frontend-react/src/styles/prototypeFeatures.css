@@ -20,6 +20,70 @@
   scroll-margin-top: 6rem;
 }
 
+/* Facility cards: image first, with the service chips floating into view. */
+.srv-facility-card {
+  border-color: color-mix(in srgb, var(--facility-accent) 24%, #e6ddce);
+  background-image: linear-gradient(180deg, #fffdfa, color-mix(in srgb, var(--facility-accent) 5%, #fffdfa));
+}
+
+.srv-facility-photo img {
+  will-change: transform;
+}
+
+.srv-facility-mark {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  background: linear-gradient(145deg, #fff 35%, color-mix(in srgb, var(--facility-accent) 12%, #fff));
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px color-mix(in srgb, var(--facility-accent) 72%, #fff), 0 8px 18px rgba(25, 35, 50, 0.2);
+}
+
+.srv-facility-service-overlay {
+  opacity: 0;
+  transform: translateY(18px) scale(0.97);
+  transform-origin: center bottom;
+  pointer-events: none;
+  transition: opacity 380ms ease, transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.srv-facility-service-overlay.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.srv-facility-service-chip {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 300ms ease, transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: calc(var(--chip-index, 0) * 45ms);
+}
+
+.is-visible .srv-facility-service-chip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.srv-facility-details {
+  background-image: radial-gradient(color-mix(in srgb, var(--facility-accent) 13%, transparent) 1px, transparent 1px);
+  background-position: 0 0;
+  background-size: 12px 12px;
+}
+
+.srv-facility-cta i {
+  transition: transform 250ms ease;
+}
+
+.srv-facility-cta:hover i {
+  transform: translateX(5px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .srv-facility-service-overlay,
+  .srv-facility-service-chip,
+  .srv-facility-photo img,
+  .srv-facility-cta i {
+    transition-duration: 0.01ms !important;
+  }
+}
+
 .srv-slide {
   flex: 0 0 100%;
   transition: opacity 0.6s ease, transform 0.6s ease, filter 0.6s ease;

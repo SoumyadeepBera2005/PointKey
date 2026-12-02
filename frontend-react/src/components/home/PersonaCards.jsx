@@ -36,50 +36,40 @@ export default function PersonaCards({ onSelectPersona }) {
     },
   ];
 
-  // Repeat 2x per marquee half so even ultra-wide screens stay packed with a tight 20px gap
-  const trackItems = [...personas, ...personas];
-
-  const renderCard = (persona, keyPrefix, isDuplicate = false) => (
-    <div className="persona-travel-slot" key={`${keyPrefix}-${persona.id}`}>
-      <article
-        className={`persona-travel-card persona-${persona.id}`}
-        onClick={() => onSelectPersona?.(persona.id)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            onSelectPersona?.(persona.id);
-          }
-        }}
-        role="button"
-        tabIndex={isDuplicate ? -1 : 0}
-      >
-        <div className={`persona-travel-badge ${persona.bgIcon} ${persona.textIcon}`} aria-hidden="true">
-          <i className={`fa-solid ${persona.icon}`}></i>
-        </div>
-        <div className="persona-travel-copy">
-          <h3>{persona.title}</h3>
-          <p>{highlightPersonaText(persona.desc, persona.highlights)}</p>
-        </div>
-      </article>
-    </div>
-  );
-
   return (
     <section className="persona-cards-section relative left-1/2 mb-[10px] w-screen max-w-none -translate-x-1/2 overflow-hidden px-0 py-0">
       <div className="persona-travel-stage" aria-label="Who PointKey is for">
         <div className="persona-home" aria-hidden="true">
           <img src="/assets/persona-home.webp" alt="" />
         </div>
-        <div className="persona-travel-viewport">
-          <div className="persona-travel-track">
-            <div className="persona-travel-group">
-              {trackItems.map((persona, idx) => renderCard(persona, `g1-${idx}`, idx >= personas.length))}
-            </div>
-            <div className="persona-travel-group" aria-hidden="true">
-              {trackItems.map((persona, idx) => renderCard(persona, `g2-${idx}`, true))}
-            </div>
+        {personas.map((persona, index) => (
+          <div
+            className="persona-travel-slot"
+            key={persona.id}
+            style={{ animationDelay: `${-index * 4}s` }}
+          >
+            <article
+              className={`persona-travel-card persona-${persona.id}`}
+              onClick={() => onSelectPersona?.(persona.id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onSelectPersona?.(persona.id);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+            >
+              <div className={`persona-travel-badge ${persona.bgIcon} ${persona.textIcon}`} aria-hidden="true">
+                <i className={`fa-solid ${persona.icon}`}></i>
+              </div>
+              <div className="persona-travel-copy">
+                <h3>{persona.title}</h3>
+                <p>{highlightPersonaText(persona.desc, persona.highlights)}</p>
+              </div>
+            </article>
           </div>
-        </div>
+        ))}
       </div>
     </section>
   );

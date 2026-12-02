@@ -15,11 +15,11 @@
   border-color: #13315C;
 }
 
-/* Persona cards emerge from the house and travel across the full viewport with tight, consistent spacing. */
+/* Persona cards scale out cleanly from the house and travel across the full viewport. */
 .persona-travel-stage {
-  --persona-duration: 24s;
+  --persona-duration: 12s;
   --persona-gap: 4s;
-  --persona-card-gap: 20px;
+  --persona-start-x: 48px;
   position: relative;
   width: 100%;
   height: 158px;
@@ -30,10 +30,10 @@
 .persona-home {
   position: absolute;
   z-index: 5;
-  left: 6px;
+  left: 8px;
   top: 50%;
-  width: 146px;
-  margin-top: -54px;
+  width: 150px;
+  margin-top: -56px;
   pointer-events: none;
   filter: drop-shadow(0 10px 14px rgba(120, 60, 20, .28));
   transform-origin: 50% 90%;
@@ -48,40 +48,25 @@
   28% { transform: scale(1); }
 }
 
-.persona-travel-viewport {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  -webkit-mask-image: linear-gradient(to right, transparent 0px, transparent 52px, #000 144px, #000 100%);
-  mask-image: linear-gradient(to right, transparent 0px, transparent 52px, #000 144px, #000 100%);
-}
-
-.persona-travel-track {
-  display: flex;
-  align-items: center;
-  width: max-content;
-  animation: personaMarquee var(--persona-duration) linear infinite;
-  will-change: transform;
-}
-
-.persona-travel-group {
-  display: flex;
-  align-items: center;
-  gap: var(--persona-card-gap);
-  padding-right: var(--persona-card-gap);
-  flex: none;
-}
-
 .persona-travel-slot {
-  flex: none;
-  width: clamp(300px, 27vw, 410px);
+  position: absolute;
+  z-index: 1;
+  left: var(--persona-start-x);
+  top: 50%;
+  width: clamp(290px, 30.5cqw, 595px);
+  margin-top: -66px;
+  transform-origin: left center;
+  opacity: 0;
+  animation: personaTravel var(--persona-duration) linear infinite backwards;
+  will-change: transform, opacity;
 }
 
-@keyframes personaMarquee {
-  0% { transform: translate3d(-50%, 0, 0); }
-  100% { transform: translate3d(0, 0, 0); }
+@keyframes personaTravel {
+  0% { transform: translateX(0) scale(.2); opacity: 0; }
+  5% { transform: translateX(4.5cqw) scale(.75); opacity: 1; }
+  9% { transform: translateX(9cqw) scale(1); opacity: 1; }
+  96% { transform: translateX(calc(100cqw - var(--persona-start-x))) scale(1); opacity: 1; }
+  100% { transform: translateX(calc(100cqw - var(--persona-start-x) + 40px)) scale(1); opacity: 0; }
 }
 
 .persona-travel-card {
@@ -174,9 +159,9 @@
 
 .persona-travel-card:hover mark,
 .persona-travel-card:focus-visible mark { background-size: 100% 100%; font-weight: 700; }
-.persona-travel-stage:hover .persona-travel-track,
+.persona-travel-stage:hover .persona-travel-slot,
 .persona-travel-stage:hover .persona-home,
-.persona-travel-stage:focus-within .persona-travel-track,
+.persona-travel-stage:focus-within .persona-travel-slot,
 .persona-travel-stage:focus-within .persona-home { animation-play-state: paused; }
 
 .pk-property-card-grid {
@@ -187,22 +172,36 @@
   padding-inline: 12px;
 }
 
-@media (max-width: 768px) {
-  .persona-travel-stage {
-    --persona-card-gap: 14px;
-    --persona-duration: 20s;
-    height: 140px;
-  }
-  .persona-home { display: none; }
-  .persona-travel-viewport {
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .persona-travel-slot { width: clamp(270px, 78vw, 340px); }
-  .persona-travel-card { height: 118px; gap: 12px; padding: 12px 14px; }
+@media (max-width: 1024px) {
+  .persona-travel-stage { --persona-start-x: 24px; height: 146px; }
+  .persona-home { width: 118px; margin-top: -44px; left: 4px; }
+  .persona-travel-slot { width: clamp(260px, 31cqw, 360px); margin-top: -60px; }
+  .persona-travel-card { height: 120px; gap: 12px; padding: 12px 14px; }
   .persona-travel-badge { width: 46px; height: 46px; font-size: 20px; }
   .persona-travel-card h3 { font-size: 14.5px; }
-  .persona-travel-card p { font-size: 12px; }
+  .persona-travel-card p { font-size: 11.5px; }
+}
+
+@media (max-width: 768px) {
+  .persona-travel-stage {
+    height: auto;
+    overflow: visible;
+    padding: 10px 14px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .persona-home { display: none; }
+  .persona-travel-slot {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    margin: 0;
+    opacity: 1;
+    animation: none;
+  }
+  .persona-travel-card { height: auto; min-height: 104px; width: 100%; }
 }
 
 @media (max-width: 420px) {
@@ -210,29 +209,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .persona-travel-stage { height: auto; overflow: visible; padding: 12px 16px; }
+  .persona-travel-stage { height: auto; overflow: visible; padding: 12px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .persona-travel-stage { --persona-start-x: 0px; }
   .persona-home { display: none; }
-  .persona-travel-viewport {
-    overflow: visible;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .persona-travel-track { width: 100%; animation: none; }
-  .persona-travel-group[aria-hidden="true"] { display: none; }
-  .persona-travel-group {
-    width: 100%;
-    padding-right: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .persona-travel-slot { width: auto; }
-  .persona-travel-slot:nth-child(n+4) { display: none; }
+  .persona-travel-slot { position: relative; left: auto; top: auto; width: auto; margin: 0; opacity: 1; animation: none; }
   .persona-travel-card { width: 100%; }
 }
 
 @media (max-width: 900px) and (prefers-reduced-motion: reduce) {
-  .persona-travel-group { grid-template-columns: 1fr; }
+  .persona-travel-stage { grid-template-columns: 1fr; }
 }
 
 /* Service Carousel & Slides */

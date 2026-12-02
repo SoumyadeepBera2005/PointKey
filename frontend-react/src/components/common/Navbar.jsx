@@ -1565,7 +1565,7 @@ export default function Navbar({
                 {notifyOpen && (
                   <div
                     className="pk-nav-popover"
-                    style={{ right: 0, width: 'min(410px, calc(100vw - 24px))', overflow: 'hidden', borderRadius: '18px', border: '1px solid #e5e7eb', boxShadow: '0 18px 48px rgba(15,23,42,.2)', background: '#fff' }}
+                    style={{ right: 0, width: 'min(370px, calc(100vw - 24px))', overflow: 'hidden', borderRadius: '18px', border: '1px solid #e5e7eb', boxShadow: '0 18px 48px rgba(15,23,42,.2)', background: '#fff' }}
                   >
                     <div
                       style={{
@@ -1605,12 +1605,8 @@ export default function Navbar({
                         .pk-notification-card:hover,
                         .pk-notification-card:focus-within {
                           z-index: 2;
-                          transform: scale(1.025);
+                          transform: none;
                           box-shadow: 0 10px 24px rgba(15, 23, 42, .16);
-                        }
-                        .pk-notification-list:has(.pk-notification-card:hover) .pk-notification-card:not(:hover),
-                        .pk-notification-list:has(.pk-notification-card:focus-within) .pk-notification-card:not(:focus-within) {
-                          filter: blur(2px);
                         }
                         .pk-notification-card:hover .pk-notification-dismiss,
                         .pk-notification-card:focus-within .pk-notification-dismiss {

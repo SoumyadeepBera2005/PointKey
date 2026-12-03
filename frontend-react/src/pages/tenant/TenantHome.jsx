@@ -218,7 +218,6 @@ export default function TenantHome() {
   };
 
   const handlePersonaSelect = (persona) => {
-    setNearbyPlacesArea('');
     if (persona === 'student') {
       setSelectedCategory('PG');
       showToast('🎓 Showing budget PGs, student-friendly rooms & meal stays.');
@@ -249,10 +248,6 @@ export default function TenantHome() {
   const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
   const [remoteLocationOptions, setRemoteLocationOptions] = useState([]);
   const [isSearchingLocations, setIsSearchingLocations] = useState(false);
-  const [nearbyPlaces, setNearbyPlaces] = useState([]);
-  const [nearbyPlacesArea, setNearbyPlacesArea] = useState('');
-  const [isLoadingNearbyPlaces, setIsLoadingNearbyPlaces] = useState(false);
-  const [showAllNearbyPlaces, setShowAllNearbyPlaces] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All'); // 'All' | 'Flats' | 'Rooms' | 'PG' | 'Mess'
   const [budgetFilter, setBudgetFilter] = useState('ALL');
   const [facilityFilter, setFacilityFilter] = useState('ALL');
@@ -361,7 +356,6 @@ export default function TenantHome() {
         setSelectedSearchAreas([]);
         setSelectedAreaPoints({});
         setSelectedAreaKinds({});
-        setNearbyPlacesArea('');
         setLocationInput('');
         try { localStorage.setItem('prent_selected_location', city); } catch {}
         showToast(`Showing listings near ${city}`);
@@ -871,85 +865,6 @@ export default function TenantHome() {
 
   const selectedAreaFilters = selectedSearchAreas.filter((area) => !selectedAreaKinds[area]);
 
-  const loadNearbyPlaces = async () => {
-    const target = selectedSearchAreas[selectedSearchAreas.length - 1] || selectedCity;
-    if (!target || ['All Cities', 'All Locations', 'All'].includes(target)) return;
-
-    setNearbyPlacesArea(target);
-    setNearbyPlaces([]);
-    setShowAllNearbyPlaces(false);
-    setIsLoadingNearbyPlaces(true);
-    try {
-      let point = selectedAreaPoints[target];
-      if (!point) {
-        const bias = CITY_SEARCH_BIASES[target] || CITY_SEARCH_BIASES[selectedCity];
-        const params = new URLSearchParams({ q: `${target}, India`, countrycode: 'IN', limit: '1', lang: 'en' });
-        if (bias) {
-          params.set('lat', String(bias.lat));
-          params.set('lon', String(bias.lng));
-          params.set('zoom', '13');
-          params.set('location_bias_scale', '0.2');
-        }
-        let response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`);
-        if (!response.ok) throw new Error('Could not locate this area');
-        let data = await response.json();
-        if (!data.features?.length && selectedCity && !['All Cities', 'All Locations', 'All'].includes(selectedCity) && selectedCity !== target) {
-          const fallbackParams = new URLSearchParams({ q: `${target}, ${selectedCity}, India`, countrycode: 'IN', limit: '1', lang: 'en' });
-          response = await fetch(`https://photon.komoot.io/api/?${fallbackParams.toString()}`);
-          if (response.ok) data = await response.json();
-        }
-        const coordinates = data.features?.[0]?.geometry?.coordinates;
-        if (!Array.isArray(coordinates)) throw new Error('No coordinates found');
-        point = { lng: Number(coordinates[0]), lat: Number(coordinates[1]) };
-      }
-
-      const categories = [
-        { title: 'Schools', tag: 'amenity:school' },
-        { title: 'Colleges', tag: 'amenity:college' },
-        { title: 'Shops', tag: 'shop' },
-      ];
-      const results = await Promise.all(categories.map(async (category) => {
-        const params = new URLSearchParams({
-          lat: String(point.lat),
-          lon: String(point.lng),
-          radius: '3',
-          osm_tag: category.tag,
-          limit: '50',
-          lang: 'en',
-        });
-        const response = await fetch(`https://photon.komoot.io/reverse?${params.toString()}`);
-        if (!response.ok) return [];
-        const data = await response.json();
-        return (data.features || []).map((feature) => {
-          const place = feature.properties || {};
-          const coords = feature.geometry?.coordinates;
-          return {
-            name: place.name || place.street || category.title,
-            category: category.title,
-            address: [place.street, place.district, place.city].filter(Boolean).join(', '),
-            coordinates: Array.isArray(coords) ? { lng: Number(coords[0]), lat: Number(coords[1]) } : point,
-            osmId: place.osm_id,
-          };
-        });
-      }));
-      const unique = new Map();
-      results.flat().forEach((place) => unique.set(`${place.category}:${place.osmId || place.name}`, place));
-      (CITY_EDUCATION_SUGGESTIONS[target] || []).forEach((college) => {
-        unique.set(`Colleges:${college.name}`, {
-          name: college.name,
-          category: 'Colleges',
-          address: college.label,
-          coordinates: college.coordinates || point,
-        });
-      });
-      setNearbyPlaces([...unique.values()]);
-    } catch {
-      setNearbyPlaces([]);
-    } finally {
-      setIsLoadingNearbyPlaces(false);
-    }
-  };
-
   // Filter properties (memoized so hero slideshow ticks / scroll / toast don't re-filter)
   const filteredListings = useMemo(() => allProperties.filter((prop) => {
     // City filter
@@ -1085,8 +1000,7 @@ export default function TenantHome() {
   };
 
   // Scroll smoothly to listings
-  const scrollToListings = ({ keepNearby = false } = {}) => {
-    if (!keepNearby) setNearbyPlacesArea('');
+  const scrollToListings = () => {
     setActivePillar('SearchKart');
     window.setTimeout(() => {
       const el = document.getElementById('searchkart-listings-section');
@@ -1096,7 +1010,6 @@ export default function TenantHome() {
 
   // Apply NestAI Chatbot filters cleanly onto the main listings view
   const handleChatbotSearchFilters = (filters) => {
-    setNearbyPlacesArea('');
     if (filters?.location) {
       const rawLoc = String(filters.location).trim();
       const lower = rawLoc.toLowerCase();
@@ -1142,7 +1055,6 @@ export default function TenantHome() {
     setSelectedSearchAreas([]);
     setSelectedAreaPoints({});
     setSelectedAreaKinds({});
-    setNearbyPlacesArea('');
     setSortOption('featured');
     setActivePillar('SearchKart');
   };
@@ -1476,7 +1388,7 @@ export default function TenantHome() {
         /* STICKY SEARCH BAR ON SCROLL (MATCHING IMAGE 1 DESIGN) */
         .pk-sticky-search-bar {
           position: fixed;
-          top: 14px;
+          top: 84px;
           left: 0;
           right: 0;
           z-index: 1100;
@@ -1510,6 +1422,10 @@ export default function TenantHome() {
         }
 
         @media (max-width: 640px) {
+          .pk-sticky-search-bar {
+            top: 70px;
+          }
+
           .pk-sticky-card {
             border-radius: 24px;
             padding: 8px;
@@ -2664,7 +2580,6 @@ export default function TenantHome() {
           setSelectedSearchAreas([]);
           setSelectedAreaPoints({});
           setSelectedAreaKinds({});
-          setNearbyPlacesArea('');
           setSearchQuery('');
           showToast(`Filtered listings in ${loc}`);
         }}
@@ -2686,7 +2601,7 @@ export default function TenantHome() {
                   <circle cx="12" cy="10" r="2.5" />
                 </svg>}
               </button>
-              <select value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setSelectedSearchAreas([]); setSelectedAreaPoints({}); setSelectedAreaKinds({}); setNearbyPlacesArea(''); setLocationInput(''); }} className="max-w-[118px] bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer truncate sm:text-sm" aria-label="Select Location">
+              <select value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setSelectedSearchAreas([]); setSelectedAreaPoints({}); setSelectedAreaKinds({}); setLocationInput(''); }} className="max-w-[118px] bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer truncate sm:text-sm" aria-label="Select Location">
                 <option value="All Cities">Select Location</option>
                 <option value="All Locations">All Locations</option>
                 {!LOCATION_PICKER_OPTIONS.includes(selectedCity) && <option value={selectedCity}>{selectedCity}</option>}
@@ -2796,7 +2711,6 @@ export default function TenantHome() {
                     setSelectedSearchAreas([]);
                     setSelectedAreaPoints({});
                     setSelectedAreaKinds({});
-                    setNearbyPlacesArea('');
                     setLocationInput('');
                   }}
                   className="max-w-[118px] bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer truncate"
@@ -3041,7 +2955,7 @@ export default function TenantHome() {
         {/* ========================================================================= */}
         {activePillar === 'SearchKart' && (
           <div id="searchkart-listings-section" className="scroll-mt-24">
-            {/* Listings Header & Optional Nearby Places Toggle */}
+            {/* Listings Header */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
               <div>
                 <h2 className="text-lg sm:text-xl font-black text-[#0b2545]">
@@ -3051,37 +2965,15 @@ export default function TenantHome() {
                   {displayListings.length} verified {displayListings.length === 1 ? 'listing' : 'listings'} available · 100% Zero Brokerage
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedCity && !['All Cities', 'All Locations', 'All'].includes(selectedCity) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (nearbyPlacesArea) {
-                        setNearbyPlacesArea('');
-                      } else {
-                        loadNearbyPlaces();
-                      }
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                      nearbyPlacesArea
-                        ? 'border-blue-600 bg-blue-50 text-blue-800'
-                        : 'border-[#d8cba9] bg-white text-[#0b2545] hover:bg-[#f6efdf]'
-                    }`}
-                  >
-                    <i className="fa-solid fa-school text-[11px] text-blue-600"></i>
-                    <span>{nearbyPlacesArea ? 'Hide Nearby Schools & Shops' : 'Nearby Schools & Shops'}</span>
-                  </button>
-                )}
-                {isFilterActive && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                  >
-                    Clear Filters
-                  </button>
-                )}
-              </div>
+              {isFilterActive && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Clear Filters
+                </button>
+              )}
             </div>
 
             {/* Property Cards Grid */}
@@ -3288,58 +3180,6 @@ export default function TenantHome() {
                 );
               }))}
             </div>
-
-            {nearbyPlacesArea && (
-              <section className="mt-7 mb-2 rounded-2xl border border-[#d8e3f0] bg-white p-4 shadow-sm sm:p-5">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-black text-[#0b2545]">Schools, colleges &amp; shops near {nearbyPlacesArea}</h3>
-                    <p className="mt-1 text-xs text-slate-500">Nearby places within about 3 km of this location.</p>
-                  </div>
-                  <button type="button" onClick={() => setNearbyPlacesArea('')} className="rounded-full px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-100">Hide</button>
-                </div>
-                {isLoadingNearbyPlaces ? (
-                  <p className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">Finding schools, colleges and shops near {nearbyPlacesArea}...</p>
-                ) : nearbyPlaces.length ? (
-                  <>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {(showAllNearbyPlaces ? nearbyPlaces : nearbyPlaces.slice(0, 9)).map((place) => (
-                        <a
-                          key={`${place.category}:${place.osmId || place.name}`}
-                          href={`https://www.google.com/maps/search/?api=1&query=${place.coordinates.lat},${place.coordinates.lng}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-inherit no-underline transition hover:border-blue-200 hover:bg-blue-50"
-                        >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-blue-700 shadow-sm">
-                            <i className={`fa-solid ${place.category === 'Schools' ? 'fa-school' : place.category === 'Colleges' ? 'fa-graduation-cap' : 'fa-shop'}`}></i>
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-bold text-[#0b2545]">{place.name}</span>
-                            <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-blue-700">{place.category}</span>
-                            {place.address && <span className="mt-0.5 block truncate text-[11px] text-slate-500">{place.address}</span>}
-                          </span>
-                        </a>
-                      ))}
-                    </div>
-                    {nearbyPlaces.length > 9 && (
-                      <div className="mt-3 flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => setShowAllNearbyPlaces((prev) => !prev)}
-                          className="rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-bold text-[#0b2545] hover:bg-slate-100 cursor-pointer"
-                        >
-                          {showAllNearbyPlaces ? 'Show fewer places' : `Show all ${nearbyPlaces.length} places`}
-                        </button>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <p className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">No nearby places were found in the map data for this location.</p>
-                )}
-                <p className="mt-3 text-[10px] text-slate-400">Place data &copy; OpenStreetMap contributors &middot; Search by Photon</p>
-              </section>
-            )}
 
             {/* ========================================================================= */}
             {/* SECTION: FACILITIES & EVERYDAY SERVICES (CAROUSEL + 20+ SERVICES GRID)  */}

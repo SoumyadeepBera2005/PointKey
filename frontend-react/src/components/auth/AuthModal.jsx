@@ -155,8 +155,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
       setMode('done');
       setTimeout(() => {
         onClose();
-        if (u?.role === 'OWNER') {
-          navigate('/owner');
+        if (window.location.pathname === '/auth') {
+          navigate('/', { replace: true });
         }
       }, 900);
     } catch (err) {
@@ -212,7 +212,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
 
   return (
     <div 
-      className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto font-sans animate-in fade-in duration-200"
+      className="fixed inset-0 z-[100000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto font-sans animate-in fade-in duration-200"
       onClick={onClose}
     >
       {/* Modal Card - Matching EXACT styling and color from screenshot */}

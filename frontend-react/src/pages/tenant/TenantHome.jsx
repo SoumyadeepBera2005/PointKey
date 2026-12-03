@@ -218,6 +218,7 @@ export default function TenantHome() {
   };
 
   const handlePersonaSelect = (persona) => {
+    setNearbyPlacesArea('');
     if (persona === 'student') {
       setSelectedCategory('PG');
       showToast('🎓 Showing budget PGs, student-friendly rooms & meal stays.');
@@ -251,6 +252,7 @@ export default function TenantHome() {
   const [nearbyPlaces, setNearbyPlaces] = useState([]);
   const [nearbyPlacesArea, setNearbyPlacesArea] = useState('');
   const [isLoadingNearbyPlaces, setIsLoadingNearbyPlaces] = useState(false);
+  const [showAllNearbyPlaces, setShowAllNearbyPlaces] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All'); // 'All' | 'Flats' | 'Rooms' | 'PG' | 'Mess'
   const [budgetFilter, setBudgetFilter] = useState('ALL');
   const [facilityFilter, setFacilityFilter] = useState('ALL');
@@ -875,6 +877,7 @@ export default function TenantHome() {
 
     setNearbyPlacesArea(target);
     setNearbyPlaces([]);
+    setShowAllNearbyPlaces(false);
     setIsLoadingNearbyPlaces(true);
     try {
       let point = selectedAreaPoints[target];
@@ -1082,16 +1085,59 @@ export default function TenantHome() {
   };
 
   // Scroll smoothly to listings
-  const scrollToListings = () => {
+  const scrollToListings = ({ keepNearby = false } = {}) => {
+    if (!keepNearby) setNearbyPlacesArea('');
     setActivePillar('SearchKart');
-    const el = document.getElementById('searchkart-listings-section');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    window.setTimeout(() => {
+      const el = document.getElementById('searchkart-listings-section');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
+
+  // Apply NestAI Chatbot filters cleanly onto the main listings view
+  const handleChatbotSearchFilters = (filters) => {
+    setNearbyPlacesArea('');
+    if (filters?.location) {
+      const rawLoc = String(filters.location).trim();
+      const lower = rawLoc.toLowerCase();
+      if (lower.includes('all')) {
+        setSelectedCity('All Cities');
+        setSelectedSearchAreas([]);
+      } else if (['kolkata', 'mumbai', 'delhi', 'new delhi', 'bangalore', 'bengaluru', 'hyderabad', 'chennai', 'pune'].includes(lower)) {
+        setSelectedCity(rawLoc);
+        if (filters.sublocation && !String(filters.sublocation).toLowerCase().startsWith('any')) {
+          setSelectedSearchAreas([String(filters.sublocation).trim()]);
+        } else {
+          setSelectedSearchAreas([]);
+        }
+      } else {
+        setSelectedCity(rawLoc);
+        setSelectedSearchAreas([]);
+      }
+    }
+    if (filters?.type) {
+      const t = String(filters.type).toLowerCase();
+      if (t.includes('flat')) setSelectedCategory('Flats');
+      else if (t.includes('pg')) setSelectedCategory('PG');
+      else if (t.includes('mess')) setSelectedCategory('Mess');
+      else if (t.includes('room')) setSelectedCategory('Rooms');
+    }
+    if (filters?.budget) {
+      const b = Number(filters.budget);
+      if (b > 0 && b <= 5000) setBudgetFilter('under_5k');
+      else if (b > 5000 && b <= 10000) setBudgetFilter('5k_10k');
+      else if (b > 10000 && b <= 20000) setBudgetFilter('10k_20k');
+      else if (b > 20000) setBudgetFilter('20k_plus');
+    }
+    scrollToListings();
   };
 
   // Reset all filters
   const resetFilters = () => {
     setSearchQuery('');
     setSelectedCategory('All');
+    setBudgetFilter('ALL');
+    setFacilityFilter('ALL');
     setSelectedCity('Kolkata');
     setSelectedSearchAreas([]);
     setSelectedAreaPoints({});
@@ -1153,7 +1199,7 @@ export default function TenantHome() {
     return faq.category === faqCategory;
   });
 
-  const isFilterActive = searchQuery.trim() !== '' || selectedCategory !== 'All';
+  const isFilterActive = searchQuery.trim() !== '' || selectedCategory !== 'All' || budgetFilter !== 'ALL' || facilityFilter !== 'ALL' || selectedSearchAreas.length > 0;
 
   return (
     <div className="pointkey-tenant-home-wrapper">
@@ -1163,7 +1209,7 @@ export default function TenantHome() {
           background-color: #F5F0E6;
           color: #111827;
           font-family: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
-          overflow-x: hidden;
+          overflow-x: clip;
         }
 
         /* HERO BACKGROUND IMAGE SLIDESHOW (7 IMAGES, LOOPS FOREVER) */
@@ -2610,6 +2656,7 @@ export default function TenantHome() {
       {/* TOP NAVIGATION BAR (TRANSPARENT FLOATING OVER HERO SLIDESHOW) */}
       <Navbar
         transparent={true}
+        selectedLocation={selectedCity}
         activePillar={activePillar}
         onSwitchPillar={(pillar) => setActivePillar(pillar)}
         onSelectLocation={(loc) => {
@@ -2700,7 +2747,7 @@ export default function TenantHome() {
               </select>
             </div>
 
-            <button type="button" onClick={() => { setShowLocationSuggestions(false); loadNearbyPlaces(); scrollToListings(); }} className="col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-[#FF9A1F] text-white shadow-md transition hover:bg-[#ea8408] sm:mt-0 sm:ml-2 sm:w-auto sm:px-6" aria-label="Search Properties">
+            <button type="button" onClick={() => { setShowLocationSuggestions(false); scrollToListings(); }} className="col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-[#FF9A1F] text-white shadow-md transition hover:bg-[#ea8408] sm:mt-0 sm:ml-2 sm:w-auto sm:px-6" aria-label="Search Properties">
               <i className="fa-solid fa-magnifying-glass text-sm"></i>
             </button>
           </div>
@@ -2833,7 +2880,6 @@ export default function TenantHome() {
                 type="button"
                 onClick={() => {
                   setShowLocationSuggestions(false);
-                  loadNearbyPlaces();
                   scrollToListings();
                 }}
                 className="w-full sm:w-auto shrink-0 h-10 sm:h-11 px-6 rounded-xl sm:rounded-full bg-[#FF9A1F] hover:bg-[#ea8408] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
@@ -2994,45 +3040,49 @@ export default function TenantHome() {
         {/* PILLAR 1: SEARCHKART VIEW                                                 */}
         {/* ========================================================================= */}
         {activePillar === 'SearchKart' && (
-          <div id="searchkart-listings-section">
-            {nearbyPlacesArea && (
-              <section className="mb-7 rounded-2xl border border-[#d8e3f0] bg-white p-4 shadow-sm sm:p-5">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-black text-[#0b2545]">Schools, colleges &amp; shops near {nearbyPlacesArea}</h3>
-                    <p className="mt-1 text-xs text-slate-500">Nearby places within about 3 km of this location.</p>
-                  </div>
-                  <button type="button" onClick={() => setNearbyPlacesArea('')} className="rounded-full px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-100">Hide</button>
-                </div>
-                {isLoadingNearbyPlaces ? (
-                  <p className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">Finding schools, colleges and shops near {nearbyPlacesArea}...</p>
-                ) : nearbyPlaces.length ? (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {nearbyPlaces.map((place) => (
-                      <a
-                        key={`${place.category}:${place.osmId || place.name}`}
-                        href={`https://www.google.com/maps/search/?api=1&query=${place.coordinates.lat},${place.coordinates.lng}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-inherit no-underline transition hover:border-blue-200 hover:bg-blue-50"
-                      >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-blue-700 shadow-sm">
-                          <i className={`fa-solid ${place.category === 'Schools' ? 'fa-school' : place.category === 'Colleges' ? 'fa-graduation-cap' : 'fa-shop'}`}></i>
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-bold text-[#0b2545]">{place.name}</span>
-                          <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-blue-700">{place.category}</span>
-                          {place.address && <span className="mt-0.5 block truncate text-[11px] text-slate-500">{place.address}</span>}
-                        </span>
-                      </a>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">No nearby places were found in the map data for this location.</p>
+          <div id="searchkart-listings-section" className="scroll-mt-24">
+            {/* Listings Header & Optional Nearby Places Toggle */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <h2 className="text-lg sm:text-xl font-black text-[#0b2545]">
+                  Verified Rental Properties {selectedCity && !['All Cities', 'All Locations', 'All'].includes(selectedCity) ? `in ${selectedSearchAreas[selectedSearchAreas.length - 1] || selectedCity}` : ''}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {displayListings.length} verified {displayListings.length === 1 ? 'listing' : 'listings'} available · 100% Zero Brokerage
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedCity && !['All Cities', 'All Locations', 'All'].includes(selectedCity) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (nearbyPlacesArea) {
+                        setNearbyPlacesArea('');
+                      } else {
+                        loadNearbyPlaces();
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      nearbyPlacesArea
+                        ? 'border-blue-600 bg-blue-50 text-blue-800'
+                        : 'border-[#d8cba9] bg-white text-[#0b2545] hover:bg-[#f6efdf]'
+                    }`}
+                  >
+                    <i className="fa-solid fa-school text-[11px] text-blue-600"></i>
+                    <span>{nearbyPlacesArea ? 'Hide Nearby Schools & Shops' : 'Nearby Schools & Shops'}</span>
+                  </button>
                 )}
-                <p className="mt-3 text-[10px] text-slate-400">Place data &copy; OpenStreetMap contributors &middot; Search by Photon</p>
-              </section>
-            )}
+                {isFilterActive && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Clear Filters
+                  </button>
+                )}
+              </div>
+            </div>
 
             {/* Property Cards Grid */}
             <div className="pk-property-card-grid">
@@ -3238,6 +3288,58 @@ export default function TenantHome() {
                 );
               }))}
             </div>
+
+            {nearbyPlacesArea && (
+              <section className="mt-7 mb-2 rounded-2xl border border-[#d8e3f0] bg-white p-4 shadow-sm sm:p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-black text-[#0b2545]">Schools, colleges &amp; shops near {nearbyPlacesArea}</h3>
+                    <p className="mt-1 text-xs text-slate-500">Nearby places within about 3 km of this location.</p>
+                  </div>
+                  <button type="button" onClick={() => setNearbyPlacesArea('')} className="rounded-full px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-100">Hide</button>
+                </div>
+                {isLoadingNearbyPlaces ? (
+                  <p className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">Finding schools, colleges and shops near {nearbyPlacesArea}...</p>
+                ) : nearbyPlaces.length ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {(showAllNearbyPlaces ? nearbyPlaces : nearbyPlaces.slice(0, 9)).map((place) => (
+                        <a
+                          key={`${place.category}:${place.osmId || place.name}`}
+                          href={`https://www.google.com/maps/search/?api=1&query=${place.coordinates.lat},${place.coordinates.lng}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-inherit no-underline transition hover:border-blue-200 hover:bg-blue-50"
+                        >
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-blue-700 shadow-sm">
+                            <i className={`fa-solid ${place.category === 'Schools' ? 'fa-school' : place.category === 'Colleges' ? 'fa-graduation-cap' : 'fa-shop'}`}></i>
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-bold text-[#0b2545]">{place.name}</span>
+                            <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-blue-700">{place.category}</span>
+                            {place.address && <span className="mt-0.5 block truncate text-[11px] text-slate-500">{place.address}</span>}
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                    {nearbyPlaces.length > 9 && (
+                      <div className="mt-3 flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() => setShowAllNearbyPlaces((prev) => !prev)}
+                          className="rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-bold text-[#0b2545] hover:bg-slate-100 cursor-pointer"
+                        >
+                          {showAllNearbyPlaces ? 'Show fewer places' : `Show all ${nearbyPlaces.length} places`}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500">No nearby places were found in the map data for this location.</p>
+                )}
+                <p className="mt-3 text-[10px] text-slate-400">Place data &copy; OpenStreetMap contributors &middot; Search by Photon</p>
+              </section>
+            )}
 
             {/* ========================================================================= */}
             {/* SECTION: FACILITIES & EVERYDAY SERVICES (CAROUSEL + 20+ SERVICES GRID)  */}
@@ -4021,8 +4123,8 @@ export default function TenantHome() {
             <div>
               <h4 className="pk-footer-column-title">For You</h4>
               <ul className="pk-footer-list">
-                <li><button type="button" onClick={() => navigate('/tenant/profile')}>For Tenants</button></li>
-                <li><button type="button" onClick={() => navigate('/owner/profile')}>For Owners</button></li>
+                <li><button type="button" onClick={() => user ? navigate('/tenant/profile') : openAuthModal?.('input', 'tenant', 'Please log in to view your tenant profile.')}>For Tenants</button></li>
+                <li><button type="button" onClick={() => user ? showToast('Open Post Property or My Properties from the top bar.') : openAuthModal?.('input', 'owner', 'Please log in or sign up as an Owner.')}>For Owners</button></li>
                 <li><button type="button" onClick={() => showToast('Builder tools are available from your account dashboard.')}>For Builders</button></li>
                 <li><button type="button" onClick={() => setActivePillar('FacilityKart')}>For Facilities</button></li>
                 <li><button type="button" onClick={() => setActivePillar('BudgetKart')}>For Locker</button></li>
@@ -4098,7 +4200,7 @@ export default function TenantHome() {
 
       {/* FLOATING NESTAI / HOMEMATE CHATBOT (BOTTOM RIGHT) */}
       <HomeMateChatbot
-        onOpenSearchFilters={() => scrollToListings()}
+        onOpenSearchFilters={handleChatbotSearchFilters}
         properties={properties}
       />
 

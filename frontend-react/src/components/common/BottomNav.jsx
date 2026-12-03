@@ -26,7 +26,7 @@ import { useAuth } from '../../context/AuthContext';
  */
 
 export default function BottomNav() {
-  const { user } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const { pathname } = useLocation();
 
   // যে সমস্ত পেজে বটম নেভিগেশন দেখানোর প্রয়োজন নেই (অথেনটিকেশন / অনবোর্ডিং ফ্লো)
@@ -74,6 +74,19 @@ export default function BottomNav() {
       <div className="mx-auto grid max-w-lg grid-cols-4 px-2">
         {items.map(({ to, label, icon: Icon }) => {
           const active = pathname === to || (to === '/tenant' && pathname === '/');
+          if (to === '/auth') {
+            return (
+              <button
+                key={to}
+                type="button"
+                onClick={() => openAuthModal?.('input', 'tenant')}
+                className="nav-link flex flex-col items-center gap-1 py-1 text-[11px] font-semibold transition-all text-slate-500 hover:text-slate-800"
+              >
+                <Icon size={20} strokeWidth={1.8} />
+                <span>{label}</span>
+              </button>
+            );
+          }
           return (
             <NavLink
               key={to}

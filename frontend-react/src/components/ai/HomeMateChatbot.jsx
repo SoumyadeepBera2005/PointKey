@@ -246,7 +246,12 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
             askLocation();
           } else if (choice === '🔎 Open Advanced Search') {
             setIsOpen(false);
-            onOpenSearchFilters?.();
+            onOpenSearchFilters?.({
+              location: stateRef.current.location,
+              sublocation: stateRef.current.sublocation,
+              type: stateRef.current.type,
+              budget: stateRef.current.budget,
+            });
           }
         },
       });
@@ -262,7 +267,12 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
           startDialogue();
         } else {
           setIsOpen(false);
-          onOpenSearchFilters?.();
+          onOpenSearchFilters?.({
+            location: stateRef.current.location,
+            sublocation: stateRef.current.sublocation,
+            type: stateRef.current.type,
+            budget: stateRef.current.budget,
+          });
         }
       },
     });

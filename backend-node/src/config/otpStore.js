@@ -36,20 +36,20 @@ setInterval(() => {
 async function otpSet(key, value, ttlSeconds = 300) {
   const strVal = String(value);
   const expiresAt = Date.now() + ttlSeconds * 1000;
-  await cacheSet(key, strVal, ttlSeconds);
-  try {
-    const ok = await ensureOtpTable();
-    if (ok) {
-      await db.query(
-        `INSERT INTO otp_store (cache_key, cache_value, expires_at)
-         VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE cache_value = VALUES(cache_value), expires_at = VALUES(expires_at)`,
-        [key, strVal, expiresAt]
-      );
-    }
-  } catch {
-    // In-memory / Redis cache already holds the value
-  }
+  await Promise.allSettled([
+    cacheSet(key, strVal, ttlSeconds),
+    (async () => {
+      const ok = await ensureOtpTable();
+      if (ok) {
+        await db.query(
+          `INSERT INTO otp_store (cache_key, cache_value, expires_at)
+           VALUES (?, ?, ?)
+           ON DUPLICATE KEY UPDATE cache_value = VALUES(cache_value), expires_at = VALUES(expires_at)`,
+          [key, strVal, expiresAt]
+        );
+      }
+    })(),
+  ]);
 }
 
 async function otpGet(key) {
@@ -78,15 +78,15 @@ async function otpGet(key) {
 }
 
 async function otpDel(key) {
-  await cacheDel(key);
-  try {
-    const ok = await ensureOtpTable();
-    if (ok) {
-      await db.query('DELETE FROM otp_store WHERE cache_key = ?', [key]);
-    }
-  } catch {
-    // Best-effort DB cleanup
-  }
+  await Promise.allSettled([
+    cacheDel(key),
+    (async () => {
+      const ok = await ensureOtpTable();
+      if (ok) {
+        await db.query('DELETE FROM otp_store WHERE cache_key = ?', [key]);
+      }
+    })(),
+  ]);
 }
 
 module.exports = { otpSet, otpGet, otpDel };

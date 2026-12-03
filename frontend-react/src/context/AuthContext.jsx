@@ -167,25 +167,25 @@ export function AuthProvider({ children }) {
 
   // Step 1: email + mobile → backend sends OTP to the email (passwordless like OYO & Blinkit).
   const login = useCallback(async (email, phone, password = null, role = null) => {
-    const { data } = await api.post('/auth/login', { email, phone, password, role });
+    const { data } = await api.post('/auth/login', { email, phone, password, role }, { timeout: 45000 });
     return data;
   }, []);
 
   // Step 2: verify the email OTP → persists the session, returns the user.
   const verifyLoginOtp = useCallback(async (email, code, phone = null, role = null) => {
-    const { data } = await api.post('/auth/verify-login-otp', { email, code, phone, role });
+    const { data } = await api.post('/auth/verify-login-otp', { email, code, phone, role }, { timeout: 45000 });
     persist(data.token, data.user);
     return data.user;
   }, [persist]);
 
   const signup = useCallback(async (payload) => {
-    const { data } = await api.post('/auth/signup', payload);
+    const { data } = await api.post('/auth/signup', payload, { timeout: 45000 });
     persist(data.token, data.user);
     return data.user;
   }, [persist]);
 
   const adminLogin = useCallback(async (email, password, mfaCode) => {
-    const { data } = await api.post('/auth/admin/login', { email, password, mfa_code: mfaCode });
+    const { data } = await api.post('/auth/admin/login', { email, password, mfa_code: mfaCode }, { timeout: 45000 });
     persist(data.token, data.user);
     return data.user;
   }, [persist]);

@@ -424,16 +424,12 @@ async function login(req, res, next) {
       }
     }
 
-    const { code, record } = await issueOtpCode(`otp:email:${normalizedEmail}`, { phone: normalizedPhone });
-    await otpSet(`otp:phone:${normalizedEmail}`, normalizedPhone, OTP_TTL);
+    const { code } = await issueOtpCode(`otp:email:${normalizedEmail}`, { phone: normalizedPhone });
 
     let emailSent = false;
     try {
       await deliverEmailOtp(normalizedEmail, code);
       emailSent = true;
-      // Refresh TTL after SMTP/Brevo handoff so delivery latency does not shorten validity
-      await otpSet(`otp:email:${normalizedEmail}`, record, OTP_TTL);
-      await otpSet(`otp:phone:${normalizedEmail}`, normalizedPhone, OTP_TTL);
     } catch (e) {
       console.warn(`[AUTH] Email sending failed: ${e.message}`);
     }
@@ -487,7 +483,6 @@ async function verifyLoginOtp(req, res, next) {
     await otpDel(`otp:email:${normalizedEmail}`);
 
     const cachedPhone = otpCheck.record?.phone || (await otpGet(`otp:phone:${normalizedEmail}`));
-    await otpDel(`otp:phone:${normalizedEmail}`);
     const normalizedPhone = phone ? normalizePhone(phone) : (cachedPhone || '0000000000');
 
     let [[user]] = await db.query('SELECT * FROM users WHERE email = ? LIMIT 1', [normalizedEmail]);
@@ -541,11 +536,10 @@ async function forgotPassword(req, res, next) {
     let emailSent = false;
     const [[user]] = await db.query('SELECT id FROM users WHERE email = ? LIMIT 1', [normalizedEmail]);
     if (user) {
-      const { code, record } = await issueOtpCode(`otp:reset:${normalizedEmail}`);
+      const { code } = await issueOtpCode(`otp:reset:${normalizedEmail}`);
       try {
         await deliverEmailOtp(normalizedEmail, code);
         emailSent = true;
-        await otpSet(`otp:reset:${normalizedEmail}`, record, OTP_TTL);
       } catch (e) {
         console.warn(`[AUTH] Forgot password email failed: ${e.message}`);
       }
@@ -700,10 +694,9 @@ async function requestPhoneChangeOtp(req, res, next) {
     if (normalizePhone(user.phone) === phone) return res.status(400).json({ message: 'This is already your phone number' });
     const [matches] = await db.query('SELECT id FROM users WHERE phone = ? AND id <> ? AND role = ? LIMIT 1', [phone, req.user.id, user.role]);
     if (matches.length) return res.status(409).json({ message: 'This phone number is already linked to an account with your role' });
-    const { code, record } = await issueOtpCode(`profile:phone:${req.user.id}`, { phone });
+    const { code } = await issueOtpCode(`profile:phone:${req.user.id}`, { phone });
     try {
       await deliverEmailOtp(user.email, code);
-      await otpSet(`profile:phone:${req.user.id}`, record, OTP_TTL);
       return res.json({ message: `Verification code sent to ${maskEmail(user.email)}` });
     } catch (error) {
       console.warn(`[PROFILE OTP] Phone change email delivery failed: ${error.message}`);
@@ -749,10 +742,9 @@ async function requestEmailChangeOtp(req, res, next) {
     if (email === String(user.email).toLowerCase()) return res.status(400).json({ message: 'This is already your email address' });
     const [matches] = await db.query('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [email, req.user.id]);
     if (matches.length) return res.status(409).json({ message: 'This email address is already linked to another account' });
-    const { code, record } = await issueOtpCode(`profile:email:${req.user.id}`, { email, stage: 'current' });
+    const { code } = await issueOtpCode(`profile:email:${req.user.id}`, { email, stage: 'current' });
     try {
       await deliverEmailOtp(user.email, code);
-      await otpSet(`profile:email:${req.user.id}`, record, OTP_TTL);
       return res.json({ stage: 'current', message: `Verification code sent to your current email ${maskEmail(user.email)}` });
     } catch (error) {
       console.warn(`[PROFILE OTP] Current email verification delivery failed: ${error.message}`);
@@ -787,7 +779,6 @@ async function verifyEmailChangeOtp(req, res, next) {
       await otpSet(key, JSON.stringify({ ...change, code, stage: 'new', createdAt: Date.now() }), OTP_TTL);
       try {
         await deliverEmailOtp(change.email, code);
-        await otpSet(key, JSON.stringify({ ...change, code, stage: 'new', createdAt: Date.now() }), OTP_TTL);
         return res.json({ stage: 'new', message: `Current email verified. A second code was sent to ${maskEmail(change.email)}` });
       } catch (error) {
         console.warn(`[PROFILE OTP] New email verification delivery failed: ${error.message}`);

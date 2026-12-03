@@ -129,7 +129,11 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
       setOtpSuccessMsg(data.message || 'Verification code sent to your email.');
       setMode('otp');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Could not send verification code. Please check your details.';
+      const msg = err.response?.data?.message || (
+        err.code === 'ECONNABORTED' || !err.response
+          ? 'Server took too long to respond. Please wait a moment and try again.'
+          : 'Could not send verification code. Please check your details.'
+      );
       setFormError(msg);
       if (msg.toLowerCase().includes('mobile number')) {
         setFieldErrors((prev) => ({ ...prev, phone: msg }));

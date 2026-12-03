@@ -715,9 +715,51 @@ export default function Navbar({
         }
 
         @media (max-width: 640px) {
-          .pk-location-popover {
-            left: -110px;
-            width: calc(100vw - 24px);
+          .pk-header-inner {
+            height: 60px;
+            padding: 0 10px;
+            gap: 6px;
+          }
+          .pk-brand-link {
+            gap: 6px;
+          }
+          .pk-brand-logo-box {
+            height: 34px;
+            width: 34px;
+            border-radius: 10px;
+          }
+          .pk-brand-name {
+            font-size: 16px;
+          }
+          .pk-nav-icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            font-size: 14px;
+          }
+          .pk-city-select-btn {
+            min-height: 34px;
+            max-width: 96px;
+            padding: 0 6px;
+            font-size: 11.5px;
+            gap: 4px;
+          }
+          .pk-nav-popover {
+            position: fixed !important;
+            top: 64px !important;
+            left: 10px !important;
+            right: 10px !important;
+            width: auto !important;
+            max-width: calc(100vw - 20px) !important;
+            max-height: calc(100vh - 84px) !important;
+            overflow-y: auto !important;
+          }
+        }
+
+        @media (max-width: 380px) {
+          .pk-city-select-btn {
+            max-width: 78px;
+            font-size: 11px;
           }
         }
 
@@ -954,6 +996,56 @@ export default function Navbar({
           box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
         }
 
+        .pk-location-grid-popular {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px;
+        }
+        .pk-location-grid-other {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 4px 8px;
+        }
+        @media (min-width: 640px) {
+          .pk-location-grid-popular {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 4px;
+          }
+          .pk-location-grid-other {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 2px 8px;
+          }
+        }
+
+        @media (max-width: 767px) {
+          .pk-right-actions {
+            gap: 6px;
+          }
+          .pk-right-actions .pk-post-btn {
+            display: none;
+          }
+          .pk-profile-avatar {
+            width: 34px;
+            height: 34px;
+            font-size: 12px;
+          }
+          .pk-login-btn {
+            padding: 6px 10px;
+            font-size: 12px;
+            border-radius: 10px;
+          }
+          .pk-mobile-drawer {
+            top: 60px;
+            max-height: calc(100vh - 60px);
+            overflow-y: auto;
+            padding: 14px 14px 22px;
+          }
+          .pk-modal-card {
+            padding: 16px;
+            border-radius: 18px;
+          }
+        }
+
         /* MOBILE MENU DRAWER */
         .pk-mobile-drawer {
           position: fixed;
@@ -1138,7 +1230,7 @@ export default function Navbar({
                       <p style={{ margin: '0 0 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                         Popular Cities
                       </p>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '4px' }}>
+                      <div className="pk-location-grid-popular">
                         {POPULAR_CITIES.map((cityItem) => (
                           <button
                             key={cityItem}
@@ -1166,7 +1258,7 @@ export default function Navbar({
                       <p style={{ margin: '0 0 6px', fontSize: '10.5px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                         Other Cities
                       </p>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '2px 8px' }}>
+                      <div className="pk-location-grid-other">
                         {OTHER_CITIES.map((cityItem) => (
                           <button
                             key={cityItem}
@@ -1857,6 +1949,19 @@ export default function Navbar({
           <div className="pk-mobile-drawer">
             <button
               type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                handleProtectedPostProperty();
+              }}
+              className="pk-post-btn"
+              style={{ justifyContent: 'center', width: '100%', padding: '11px 16px' }}
+            >
+              <span>＋</span>
+              <span>Post Property</span>
+              <span className="pk-post-free-badge">FREE</span>
+            </button>
+            <button
+              type="button"
               className="pk-mobile-nav-link"
               onClick={() => {
                 setMobileMenuOpen(false);
@@ -1904,6 +2009,43 @@ export default function Navbar({
             >
               For Locker
             </button>
+            {user && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="pk-mobile-nav-link"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowVisitRequestsModal(true);
+                  }}
+                >
+                  📋 Visit Requests
+                </button>
+                <button
+                  type="button"
+                  className="pk-mobile-nav-link"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setActivityModalMode('saved');
+                  }}
+                >
+                  ♥ Saved Homes
+                </button>
+              </div>
+            )}
+            {user?.role === 'ADMIN' && (
+              <button
+                type="button"
+                className="pk-mobile-nav-link"
+                style={{ background: 'rgba(255,154,31,0.18)', color: '#FFD28F' }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigate('/admin');
+                }}
+              >
+                👑 Admin Dashboard
+              </button>
+            )}
             <div
               style={{
                 display: 'grid',

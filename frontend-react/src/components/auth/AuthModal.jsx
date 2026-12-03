@@ -212,12 +212,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
 
   return (
     <div 
-      className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto font-sans animate-in fade-in duration-200"
+      className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto font-sans animate-in fade-in duration-200"
       onClick={onClose}
     >
       {/* Modal Card - Matching EXACT styling and color from screenshot */}
       <div 
-        className="bg-[#FBF8F2] border border-[#E8DCB9] rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative my-auto animate-in zoom-in-95 duration-200"
+        className="bg-[#FBF8F2] border border-[#E8DCB9] rounded-2xl sm:rounded-3xl max-w-md w-full p-4 sm:p-7 shadow-2xl relative my-auto max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}

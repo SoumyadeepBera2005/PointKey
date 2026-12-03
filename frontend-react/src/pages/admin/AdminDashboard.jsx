@@ -278,10 +278,10 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-surface pb-20 md:pb-0">
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-5">
+      <main className="mx-auto max-w-6xl px-3 sm:px-4 py-4 sm:py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-black text-slate-800">Admin Dashboard</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-800">Admin Dashboard</h1>
             <p className="text-xs text-slate-400">Revenue, verification queues, scam reports — all in one place.</p>
           </div>
           <button onClick={() => setShowReports(true)} className="relative flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-600 transition hover:bg-red-100">
@@ -290,7 +290,7 @@ export default function AdminDashboard() {
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <Link to="/admin/tenants" className="glass-card bg-beige border border-beige-border p-4 transition hover:-translate-y-0.5 hover:shadow-lg"><Users size={20} className="text-navy" /><p className="mt-1 text-2xl font-black text-navy">{tenants}</p><p className="text-[10px] font-semibold uppercase tracking-wide text-navy/60">Tenants</p></Link>
           <Link to="/admin/owners" className="glass-card bg-beige border border-beige-border p-4 transition hover:-translate-y-0.5 hover:shadow-lg"><Building2 size={20} className="text-forest" /><p className="mt-1 text-2xl font-black text-navy">{owners}</p><p className="text-[10px] font-semibold uppercase tracking-wide text-navy/60">Owners</p></Link>
           <Link to="/admin/properties" className="glass-card bg-beige border border-beige-border p-4 transition hover:-translate-y-0.5 hover:shadow-lg"><Building size={20} className="text-[#1f4d3f]" /><p className="mt-1 text-2xl font-black text-navy">{totalProps}</p><p className="text-[10px] font-semibold uppercase tracking-wide text-navy/60">Manage Properties</p></Link>
@@ -306,8 +306,8 @@ export default function AdminDashboard() {
         </section>
 
         <section className="mt-6">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-800"><ListChecks size={18} className="text-sky-600" /> Property Verification <span className="text-sm font-bold text-slate-400">({pendingProps.length})</span></h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base sm:text-lg font-extrabold text-slate-800"><ListChecks size={18} className="text-sky-600" /> Property Verification <span className="text-sm font-bold text-slate-400">({pendingProps.length})</span></h2>
             <Link to="/admin/properties" className="text-xs font-bold text-[#1f4d3f] hover:underline flex items-center gap-1">
               <span>View All Properties</span>
               <ExternalLink size={12} />
@@ -322,8 +322,8 @@ export default function AdminDashboard() {
                 className="glass-card flex flex-col justify-between gap-3 p-4 border border-[#e5dac4] rounded-2xl bg-white shadow-xs cursor-pointer hover:border-[#1f4d3f]/60 hover:shadow-md transition"
               >
                 <div className="space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[10px] font-black uppercase">
                         {p.property_code || 'PROP'} · {p.category || 'Listing'}
                       </span>
@@ -342,7 +342,7 @@ export default function AdminDashboard() {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-black text-slate-800 leading-snug">{p.title}</p>
                     <span className="text-[10px] text-sky-700 font-bold bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200 shrink-0">
                       Inspect 👁️

@@ -263,9 +263,9 @@ export default function PaymentCheckout() {
   };
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface pb-20 md:pb-8">
       <Navbar />
-      <main className="mx-auto max-w-lg px-4 py-8">
+      <main className="mx-auto max-w-lg px-3 sm:px-4 py-5 sm:py-8">
         <Link
           to={`/tenant/property/${id}`}
           state={property ? { property } : undefined}
@@ -273,7 +273,7 @@ export default function PaymentCheckout() {
         >
           <ArrowLeft size={15} /> Back to Property Details
         </Link>
-        <div className="glass-card p-6">
+        <div className="glass-card p-4 sm:p-6">
           <div className="flex items-center gap-2 text-trust"><ShieldCheck size={20} /><p className="text-xs font-bold uppercase tracking-widest">Secure Checkout · Razorpay</p></div>
           <h1 className="mt-3 text-xl font-black text-slate-800">Unlock this property</h1>
           {property && (

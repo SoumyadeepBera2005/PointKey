@@ -686,11 +686,11 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm overflow-hidden"
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-2 sm:p-5 bg-black/60 backdrop-blur-sm overflow-hidden"
       onClick={onClose}
     >
       <div
-        className="bg-[#FBF7EE] border border-[#E7DDC8] rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 overflow-hidden"
+        className="bg-[#FBF7EE] border border-[#E7DDC8] rounded-2xl sm:rounded-3xl max-w-4xl w-full max-h-[92dvh] flex flex-col shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Toast alert banner */}
@@ -701,13 +701,13 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         )}
 
         {/* Modal Header */}
-        <div className="px-6 py-5 border-b border-[#E7DDC8] bg-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#0B2545] text-white flex items-center justify-center shadow-md">
-              <CalendarClock size={22} className="text-[#FF9A1F]" />
+        <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-[#E7DDC8] bg-white flex flex-wrap items-start sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-2xl bg-[#0B2545] text-white flex items-center justify-center shadow-md">
+              <CalendarClock size={20} className="text-[#FF9A1F]" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-black text-[#0B2545]">Property Visit Requests</h2>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#FF9A1F]/15 text-[#C87000]">
                   {requests.length} Requests
@@ -739,7 +739,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         </div>
 
         {/* Toolbar: Property Selector & Status Filter */}
-        <div className="px-6 py-3 bg-[#F5EEDB] border-b border-[#E7DDC8] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="px-4 sm:px-6 py-3 bg-[#F5EEDB] border-b border-[#E7DDC8] flex flex-wrap items-center justify-between gap-2.5 text-xs">
           {/* Property Selector */}
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 flex items-center gap-1">
@@ -1231,7 +1231,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                 <div className="bg-[#FBF7EE] p-3.5 rounded-2xl border border-[#E7DDC8] space-y-1.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-600">Property:</span>
-                    <span className="font-black text-[#0B2545] truncate max-w-[200px]">
+                    <span className="font-black text-[#0B2545] truncate max-w-[160px] sm:max-w-[200px]">
                       {paymentModalData.property.title}
                     </span>
                   </div>

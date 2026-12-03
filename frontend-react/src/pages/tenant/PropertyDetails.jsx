@@ -963,9 +963,9 @@ export default function PropertyDetails() {
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl px-4 py-6 space-y-7">
+      <main className="mx-auto max-w-6xl px-3 sm:px-4 py-4 sm:py-6 space-y-5 sm:space-y-7">
         {/* Breadcrumb matching video: Home › Explore Homes › Property details */}
-        <div className="text-xs text-[#5b5547] flex items-center gap-1.5 font-medium">
+        <div className="text-xs text-[#5b5547] flex flex-wrap items-center gap-1.5 font-medium">
           <Link to="/" className="hover:underline">Home</Link>
           <span>›</span>
           <Link to="/" className="hover:underline">Explore Homes</Link>
@@ -982,7 +982,7 @@ export default function PropertyDetails() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-800">{p.title}</h1>
+                <h1 className="text-xl sm:text-3xl font-black text-slate-800">{p.title}</h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-black text-emerald-800"><ShieldCheck size={12} /> VERIFIED PROPERTY</span>
               </div>
               {propertyLocation && <div className="mt-1 flex items-center gap-1.5 text-sm text-[#5b5547]"><MapPin size={15} className="text-[#1f4d3f]" /><span>{propertyLocation}</span>{!unlocked && <span className="text-xs text-slate-400">— exact address locked</span>}</div>}
@@ -991,14 +991,14 @@ export default function PropertyDetails() {
             {propertyType && <span className="max-w-sm rounded-xl bg-[#fbf7f0] px-3 py-2 text-xs font-bold text-slate-700">{propertyType}</span>}
           </div>
           {topFacts.length > 0 && <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#ebe1c9] bg-white/95 p-3 shadow-sm sm:grid-cols-4">
-            {topFacts.map((fact) => <div key={fact.label} className="property-hover-card flex flex-col justify-center rounded-xl border-r last:border-0 border-[#ebe1c9] px-2 py-1"><span className="text-[10px] font-bold uppercase tracking-wide text-[#5b5547]">{fact.label}</span><b className="text-xs font-black text-slate-800">{fact.value}</b></div>)}
+            {topFacts.map((fact) => <div key={fact.label} className="property-hover-card flex flex-col justify-center rounded-xl sm:border-r sm:last:border-0 border-[#ebe1c9] px-2 py-1"><span className="text-[10px] font-bold uppercase tracking-wide text-[#5b5547]">{fact.label}</span><b className="text-xs font-black text-slate-800 break-words">{fact.value}</b></div>)}
           </div>}
         </section>
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-7">
         {/* SECTION 1: Property overview */}
-        {facts.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
+        {facts.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f4d3f] to-[#e08a1e]" />
             <span>Property overview</span>
@@ -1014,39 +1014,39 @@ export default function PropertyDetails() {
         </section>}
 
         {/* SECTION 2: Rooms & facilities */}
-        {details.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
-          <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
+        {details.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
+          <h2 className="text-lg sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f2f6b] to-[#1f4d3f]" />
             <span>Rooms & facilities</span>
           </h2>
           <div className="mt-5 space-y-1.5">
             {details.map((d, i) => (
-              <div key={i} className="property-info-row grid grid-cols-[minmax(120px,34%)_1fr] overflow-hidden rounded-xl border border-[#e5e7eb]">
-                <h3 className="property-info-label flex items-center gap-2 px-3 py-3 text-xs font-bold"><span className="h-2 w-2 rounded-full bg-current opacity-70" />{d.label}</h3>
-                <p className="property-info-value px-3 py-3 text-sm font-black text-slate-800">{d.value}</p>
+              <div key={i} className="property-info-row grid grid-cols-[minmax(108px,38%)_1fr] sm:grid-cols-[minmax(140px,34%)_1fr] overflow-hidden rounded-xl border border-[#e5e7eb]">
+                <h3 className="property-info-label flex items-center gap-2 px-2.5 sm:px-3 py-2.5 sm:py-3 text-[11px] sm:text-xs font-bold"><span className="h-2 w-2 shrink-0 rounded-full bg-current opacity-70" />{d.label}</h3>
+                <p className="property-info-value min-w-0 break-words px-2.5 sm:px-3 py-2.5 sm:py-3 text-xs sm:text-sm font-black text-slate-800">{d.value}</p>
               </div>
             ))}
           </div>
         </section>}
 
         {/* SECTION 3: 💰 Rent & payment terms */}
-        {terms.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
-          <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
+        {terms.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
+          <h2 className="text-lg sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#e08a1e] to-[#1f4d3f]" />
             <span>💰 Rent & payment terms</span>
           </h2>
           <div className="mt-5 space-y-1.5">
             {terms.map((t, i) => (
-              <div key={i} className="property-info-row property-info-row-warm grid grid-cols-[minmax(120px,34%)_1fr] overflow-hidden rounded-xl border border-[#e5e7eb]">
-                <h3 className="property-info-label flex items-center gap-2 px-3 py-3 text-xs font-bold"><span className="h-2 w-2 rounded-full bg-current opacity-70" />{t.label}</h3>
-                <p className="property-info-value px-3 py-3 text-sm font-black text-slate-800">{t.value}</p>
+              <div key={i} className="property-info-row property-info-row-warm grid grid-cols-[minmax(108px,38%)_1fr] sm:grid-cols-[minmax(140px,34%)_1fr] overflow-hidden rounded-xl border border-[#e5e7eb]">
+                <h3 className="property-info-label flex items-center gap-2 px-2.5 sm:px-3 py-2.5 sm:py-3 text-[11px] sm:text-xs font-bold"><span className="h-2 w-2 shrink-0 rounded-full bg-current opacity-70" />{t.label}</h3>
+                <p className="property-info-value min-w-0 break-words px-2.5 sm:px-3 py-2.5 sm:py-3 text-xs sm:text-sm font-black text-slate-800">{t.value}</p>
               </div>
             ))}
           </div>
         </section>}
 
         {/* SECTION 4: 📜 Rules & regulations */}
-        {rules.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
+        {rules.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#e08a1e] to-[#1f4d3f]" />
             <span>📜 Rules & regulations</span>
@@ -1062,7 +1062,7 @@ export default function PropertyDetails() {
         </section>}
 
         {/* SECTION 5: 📍 Nearby places & transport */}
-        {(nearbyPlaces.length > 0 || transportModes.length > 0) && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md">
+        {(nearbyPlaces.length > 0 || transportModes.length > 0) && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f2f6b] to-[#1f4d3f]" />
             <span>📍 Nearby places & transport</span>
@@ -1122,7 +1122,7 @@ export default function PropertyDetails() {
         </section>}
 
         {/* SECTION 7: 🔐 Exact location & owner details matching video */}
-        <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-6 sm:p-7 shadow-md space-y-5">
+        <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md space-y-5">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f4d3f] to-[#1f2f6b]" />
             <span>🔐 Exact location & owner details</span>
@@ -1166,7 +1166,7 @@ export default function PropertyDetails() {
           </div>
 
           {unlocked && (
-            <div className="flex items-center justify-between px-1 text-xs font-semibold text-emerald-700">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold text-emerald-700">
               <span className="flex items-center gap-1">
                 <CheckCircle2 size={14} /> Exact Google Maps location unlocked
               </span>
@@ -1212,7 +1212,7 @@ export default function PropertyDetails() {
         </section>
 
           </div>
-          <aside className="sticky top-24 rounded-3xl border border-[#1f4d3f]/25 bg-white/95 p-5 shadow-xl">
+          <aside className="lg:sticky lg:top-24 rounded-3xl border border-[#1f4d3f]/25 bg-white/95 p-4 sm:p-5 shadow-xl">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-black text-emerald-800"><ShieldCheck size={12} /> VERIFIED PROPERTY</span>
             {hasDisplayValue(rentAmount) && <div className="mt-3 text-3xl font-black text-[#e08a1e]">{formatINR(rentAmount)}<span className="text-xs font-semibold text-slate-500"> /month</span></div>}
             {heroFacts.length > 0 && <div className="mt-4 grid grid-cols-2 gap-2">{heroFacts.map((fact) => <div key={fact.label} className="property-hover-card rounded-xl border border-[#ebe1c9] bg-[#fbf7f0] p-2.5"><small className="block text-[9px] font-semibold uppercase tracking-wider text-[#5b5547]">{fact.label}</small><b className="mt-0.5 block text-[11px] font-black text-slate-800">{fact.value}</b></div>)}</div>}
@@ -1235,8 +1235,8 @@ export default function PropertyDetails() {
 
       {/* Schedule Property Visit Modal */}
       {showVisitModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-lg rounded-2xl sm:rounded-3xl bg-white p-4 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>

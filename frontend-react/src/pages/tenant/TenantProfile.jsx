@@ -175,16 +175,16 @@ export default function TenantProfile() {
   return (
     <div className="min-h-screen bg-surface pb-24 md:pb-0">
       <Navbar />
-      <main className="mx-auto max-w-2xl px-4 py-6">
-        <div className="glass-card flex items-center gap-4 p-5">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-trust text-2xl font-black text-white">
+      <main className="mx-auto max-w-2xl px-3 sm:px-4 py-5 sm:py-6">
+        <div className="glass-card flex items-center gap-3 sm:gap-4 p-4 sm:p-5">
+          <div className="flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl bg-trust text-xl sm:text-2xl font-black text-white">
             {user?.full_name?.[0]?.toUpperCase() || 'U'}
           </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-extrabold text-slate-800">{user?.full_name}</h1>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-base sm:text-lg font-extrabold text-slate-800">{user?.full_name}</h1>
             <p className="truncate text-xs text-slate-500">{user?.email}</p>
             <p className="text-xs text-slate-500">{user?.phone}</p>
-            <div className="mt-1 flex gap-1.5">
+            <div className="mt-1 flex flex-wrap gap-1.5">
               {user?.verification_status === 'VERIFIED' && <Badge tone="green">Verified</Badge>}
               <Badge tone="slate">{user?.tenant_gender || 'TENANT'}</Badge>
               {user?.tenant_occupation && <Badge tone="blue">{String(user.tenant_occupation).replace('_', ' ')}</Badge>}
@@ -200,9 +200,9 @@ export default function TenantProfile() {
           <form onSubmit={phoneOtpSent ? verifyPhoneOtp : requestPhoneOtp} className="space-y-2 border-b border-slate-100 pb-5">
             <label className="block text-xs font-bold text-slate-600" htmlFor="profile-phone">Phone number</label>
             <div className="flex flex-wrap gap-2">
-              <input id="profile-phone" type="tel" value={phoneInput} onChange={(event) => setPhoneInput(event.target.value)} className="input min-w-[180px] flex-1" required readOnly={phoneOtpSent} />
-              {phoneOtpSent && <input aria-label="Phone update OTP" inputMode="numeric" maxLength={6} value={phoneCode} onChange={(event) => setPhoneCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit OTP" className="input w-32" required />}
-              <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Please wait…' : phoneOtpSent ? 'Verify phone' : 'Send OTP'}</button>
+              <input id="profile-phone" type="tel" value={phoneInput} onChange={(event) => setPhoneInput(event.target.value)} className="input min-w-0 w-full sm:w-auto sm:flex-1" required readOnly={phoneOtpSent} />
+              {phoneOtpSent && <input aria-label="Phone update OTP" inputMode="numeric" maxLength={6} value={phoneCode} onChange={(event) => setPhoneCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit OTP" className="input w-full sm:w-32" required />}
+              <button type="submit" disabled={busy} className="btn-primary w-full sm:w-auto justify-center">{busy ? 'Please wait…' : phoneOtpSent ? 'Verify phone' : 'Send OTP'}</button>
               {phoneOtpSent && <button type="button" disabled={busy} onClick={() => requestPhoneOtp()} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">Resend OTP</button>}
             </div>
             {phoneOtpSent && <p className="text-xs text-slate-500">The code was sent to your current email: {user?.email}</p>}
@@ -212,9 +212,9 @@ export default function TenantProfile() {
           <form onSubmit={emailStage ? verifyEmailOtp : requestEmailOtp} className="space-y-2">
             <label className="block text-xs font-bold text-slate-600" htmlFor="profile-email">Email address</label>
             <div className="flex flex-wrap gap-2">
-              <input id="profile-email" type="email" value={emailInput} onChange={(event) => setEmailInput(event.target.value)} className="input min-w-[220px] flex-1" required readOnly={Boolean(emailStage)} />
-              {emailStage && <input aria-label="Email update OTP" inputMode="numeric" maxLength={6} value={emailCode} onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit OTP" className="input w-32" required />}
-              <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Please wait…' : emailStage ? 'Verify OTP' : 'Change email'}</button>
+              <input id="profile-email" type="email" value={emailInput} onChange={(event) => setEmailInput(event.target.value)} className="input min-w-0 w-full sm:w-auto sm:flex-1" required readOnly={Boolean(emailStage)} />
+              {emailStage && <input aria-label="Email update OTP" inputMode="numeric" maxLength={6} value={emailCode} onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit OTP" className="input w-full sm:w-32" required />}
+              <button type="submit" disabled={busy} className="btn-primary w-full sm:w-auto justify-center">{busy ? 'Please wait…' : emailStage ? 'Verify OTP' : 'Change email'}</button>
               {emailStage && <button type="button" disabled={busy} onClick={() => { setEmailStage(''); setEmailCode(''); setEmailDevOtp(''); }} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">Start over</button>}
             </div>
             {emailStage === 'current' && <p className="text-xs text-slate-500">First verify the code sent to your current email: {user?.email}</p>}

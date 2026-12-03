@@ -2454,9 +2454,23 @@ export default function TenantHome() {
           margin-top: 24px;
         }
 
+        .pk-budget-actions-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 14px;
+          margin-bottom: 24px;
+        }
+
         @media(max-width: 900px) {
           .pk-budget-dashboard-grid {
             grid-template-columns: 1fr;
+          }
+        }
+
+        @media(max-width: 640px) {
+          .pk-budget-actions-grid {
+            grid-template-columns: 1fr;
+            gap: 10px;
           }
         }
 
@@ -2658,7 +2672,7 @@ export default function TenantHome() {
                 aria-label="Search city localities"
               />
               {showLocationSuggestions && locationInput.trim() && (
-                <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-[280px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl" onMouseDown={(event) => event.preventDefault()}>
+                <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl sm:min-w-[280px]" onMouseDown={(event) => event.preventDefault()}>
                   <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Matching locations</p>
                   {locationSuggestionOptions.length ? locationSuggestionOptions.map((option) => (
                     <button key={`${option.name}-${option.label}`} type="button" onClick={() => addSearchArea(option)} className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-slate-700 hover:bg-rose-50">
@@ -2718,7 +2732,7 @@ export default function TenantHome() {
           </div>
 
           {/* Hero Multi-Filter Search Box (Doc Design) */}
-          <div ref={heroSearchRef} className="max-w-4xl w-full mx-auto bg-white rounded-full shadow-2xl border border-white/90 p-1.5 sm:p-2">
+          <div ref={heroSearchRef} className="max-w-4xl w-full mx-auto bg-white rounded-2xl sm:rounded-full shadow-2xl border border-white/90 p-2 sm:p-2">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0">
               {/* 1. Select Location */}
               <div className="relative flex flex-1 min-w-0 flex-wrap items-center gap-1.5 px-3 py-2 sm:border-r border-slate-200">
@@ -2776,7 +2790,7 @@ export default function TenantHome() {
                   aria-label="Search city localities"
                 />
                 {showLocationSuggestions && locationInput.trim() && (
-                  <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-[280px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl" onMouseDown={(event) => event.preventDefault()}>
+                  <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl sm:min-w-[280px]" onMouseDown={(event) => event.preventDefault()}>
                     <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
                       {locationInput.trim() ? 'Matching locations' : 'You can enter a city or locality'}
                     </p>
@@ -2798,7 +2812,7 @@ export default function TenantHome() {
               </div>
 
               {/* 3. Budget */}
-              <div className="flex min-w-[100px] items-center gap-1.5 px-2 py-2 sm:w-[125px] sm:flex-none sm:border-r border-slate-200 sm:px-3">
+              <div className="flex min-w-0 items-center gap-1.5 border-t border-slate-200 px-3 py-2 sm:w-[125px] sm:flex-none sm:border-t-0 sm:border-r sm:px-3">
                 <span className="text-xs font-black text-slate-500">₹</span>
                 <select
                   value={budgetFilter}
@@ -2822,10 +2836,11 @@ export default function TenantHome() {
                   loadNearbyPlaces();
                   scrollToListings();
                 }}
-                className="shrink-0 h-11 px-6 rounded-full bg-[#FF9A1F] hover:bg-[#ea8408] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto shrink-0 h-10 sm:h-11 px-6 rounded-xl sm:rounded-full bg-[#FF9A1F] hover:bg-[#ea8408] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
                 aria-label="Search Properties"
               >
                 <i className="fa-solid fa-magnifying-glass text-sm"></i>
+                <span className="sm:hidden">Search Properties</span>
               </button>
             </div>
           </div>
@@ -3740,14 +3755,16 @@ export default function TenantHome() {
                   Quick Actions &amp; Split Ledger
                 </h3>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '24px' }}>
+                <div className="pk-budget-actions-grid">
                   <div
                     style={{
                       background: '#FAF8F4',
                       border: '1px solid #EBE3D3',
                       borderRadius: '16px',
-                      padding: '16px',
+                      padding: '14px 16px',
                       display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '10px',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       opacity: isRestricted ? 0.75 : 1
@@ -3789,8 +3806,10 @@ export default function TenantHome() {
                       background: '#FAF8F4',
                       border: '1px solid #EBE3D3',
                       borderRadius: '16px',
-                      padding: '16px',
+                      padding: '14px 16px',
                       display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '10px',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       opacity: isRestricted ? 0.75 : 1

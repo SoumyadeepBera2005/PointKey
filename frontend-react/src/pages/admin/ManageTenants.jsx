@@ -180,25 +180,126 @@ export default function ManageTenants() {
   return (
     <div className="min-h-screen bg-surface pb-20 md:pb-0">
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-3 sm:px-4 py-5 sm:py-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-extrabold text-slate-800">Manage Tenants</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800">Manage Tenants</h1>
             <p className="text-xs text-slate-500">
               Admin Manual 2-Strike Penalty &amp; Reinstatement Appeal Controls.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-xl border border-amber-200 bg-amber-50 px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-amber-800">
               Strike 1 = Suspended (Can Appeal)
             </span>
-            <span className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800">
+            <span className="rounded-xl border border-rose-200 bg-rose-50 px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-rose-800">
               Strike 2 = Permanent Ban (No Appeal)
             </span>
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto">
+        {/* Mobile Cards View */}
+        <div className="mt-4 space-y-3 md:hidden">
+          {users.map((u) => {
+            const strike = Number(u.strike_count || 0);
+            const isSuspended = u.account_status === 'SUSPENDED';
+            const isBlocked = u.account_status === 'BLOCKED';
+            const hasPendingAppeal = isSuspended && u.unblock_appeal_status === 'SUBMITTED';
+            return (
+              <div key={`m-${u.id}`} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-2.5">
+                <div className="flex items-start justify-between gap-2" onClick={() => setActivityUser(u)}>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-slate-800 truncate">{u.full_name}</p>
+                    <p className="text-[11px] text-slate-400 truncate">{u.email}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">{u.phone} · {Number(u.average_rating || 0).toFixed(1)} ★</p>
+                  </div>
+                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-bold border border-sky-200">
+                    Activity 👁️
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {isBlocked ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                      <Ban size={11} /> Strike 2: Permanent Ban
+                    </span>
+                  ) : isSuspended ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                      <AlertTriangle size={11} /> Strike 1: Suspended
+                    </span>
+                  ) : strike === 1 ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">1 Warning on Record</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
+                      <CheckCircle2 size={11} /> Clean (0 Strikes)
+                    </span>
+                  )}
+
+                  {hasPendingAppeal && (
+                    <button
+                      onClick={() => setReviewAppealUser(u)}
+                      className="inline-flex animate-pulse items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-300"
+                    >
+                      <FileText size={12} /> Review Appeal 🚨
+                    </button>
+                  )}
+                </div>
+
+                {u.block_reason && (isBlocked || isSuspended) && (
+                  <p className="text-[11px] text-slate-500 line-clamp-2">{u.block_reason}</p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                  <button
+                    onClick={() => setActivityUser(u)}
+                    className="flex items-center gap-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-1.5 text-xs font-bold"
+                  >
+                    <Eye size={13} /> Activity
+                  </button>
+                  <button
+                    onClick={() => {
+                      setStrikeModalUser(u);
+                      setSelectedStrikeType(isSuspended || strike >= 1 ? '2' : '1');
+                    }}
+                    className="flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-700"
+                  >
+                    <ShieldAlert size={14} className="text-amber-600" /> Penalty
+                  </button>
+                  {(isSuspended || isBlocked) && (
+                    <button
+                      onClick={() => setStatus(u.id, 'ACTIVE')}
+                      className="rounded-lg p-1.5 text-emerald-600 bg-emerald-50"
+                      title="Directly restore to Active"
+                    >
+                      <CheckCircle2 size={17} />
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setStatus(u.id, 'DELETED')}
+                    className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                    title="Mark Deleted"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                  <button
+                    onClick={() => permanentDelete(u.id, u.full_name)}
+                    className="rounded-lg p-1.5 text-rose-700 bg-rose-50 ring-1 ring-rose-200"
+                    title="Erase permanently from DB"
+                  >
+                    <UserX size={16} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {users.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-400">
+              No tenants found.
+            </p>
+          )}
+        </div>
+
+        <div className="hidden md:block mt-5 overflow-x-auto">
           <table className="w-full min-w-[760px] border-separate border-spacing-y-2 text-left text-sm">
             <thead>
               <tr className="text-[11px] uppercase tracking-wide text-slate-400">
@@ -366,8 +467,8 @@ export default function ManageTenants() {
           ADMIN STRIKE ISSUANCE MODAL (ম্যানুয়াল স্ট্রাইক পেনাল্টি মোডাল)
           ===================================================================== */}
       {strikeModalUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-white p-4 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="text-rose-600" size={22} />

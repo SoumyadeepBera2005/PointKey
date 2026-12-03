@@ -96,6 +96,134 @@ body {
   color: #1e293b;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  min-width: 320px;
+  overflow-x: clip;
+}
+
+/* Shared responsive baseline for every route, including lazy-loaded dashboards
+   and dialogs. Keep narrow data tables and carousels locally scrollable. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+img,
+video,
+iframe,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  max-width: 100%;
+  font: inherit;
+}
+
+input,
+select,
+textarea {
+  min-width: 0;
+}
+
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Fixed mobile navigation should never cover the last page action. */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  }
+
+  main {
+    min-width: 0;
+  }
+
+  table {
+    white-space: nowrap;
+  }
+
+  [class*="overflow-x-auto"] {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-inline: contain;
+  }
+
+  [role="dialog"],
+  [aria-modal="true"] {
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
+    width: min(100%, 40rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fixed.inset-0 > [role="dialog"] {
+    padding: 1rem;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .fixed.bottom-20 {
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    width: min(calc(100vw - 1.5rem), 28rem);
+  }
+
+  /* Make dense action rows wrap instead of forcing the page wider. */
+  main .flex.items-center.justify-between {
+    min-width: 0;
+  }
+
+  h1 {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 420px) {
+  body {
+    font-size: 14px;
+  }
+
+  .glass-card {
+    border-radius: 0.875rem;
+  }
+
+  .btn-primary,
+  .btn-outline,
+  .btn-orange {
+    min-height: 44px;
+    padding-inline: 1rem;
+  }
+
+  .glass-card.p-6,
+  [role="dialog"].p-6 {
+    padding: 1rem;
+  }
+
+  main.mx-auto {
+    padding-top: 1rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .nav-link span {
+    font-size: 9px;
+  }
+
+  .nav-link svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 h1, h2, h3, h4, h5, h6 {

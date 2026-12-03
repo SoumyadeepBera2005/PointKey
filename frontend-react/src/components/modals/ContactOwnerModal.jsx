@@ -82,11 +82,11 @@ export default function ContactOwnerModal({ isOpen, onClose, property, onSchedul
 
   return (
     <div 
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div 
-        className="bg-[#FBF7EE] border border-[#E7DDC8] rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative my-6 animate-in fade-in zoom-in-95 duration-200"
+        className="bg-[#FBF7EE] border border-[#E7DDC8] rounded-2xl sm:rounded-3xl max-w-md w-full p-4 sm:p-7 shadow-2xl relative my-2 sm:my-6 max-h-[92dvh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <button

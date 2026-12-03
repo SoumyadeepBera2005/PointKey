@@ -145,7 +145,7 @@ export default function UserActivityModal({
       onClick={onClose}
     >
       <div
-        className="bg-[#fffdfa] border border-[#d8cba9] rounded-3xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl relative my-6 text-[#17324D] max-h-[92vh] flex flex-col"
+        className="bg-[#fffdfa] border border-[#d8cba9] rounded-2xl sm:rounded-3xl max-w-4xl w-full p-3.5 sm:p-6 shadow-2xl relative my-2 sm:my-6 text-[#17324D] max-h-[92dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ==============================================================

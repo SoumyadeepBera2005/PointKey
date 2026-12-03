@@ -249,17 +249,17 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
 
   return (
     <div 
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 overflow-y-auto"
       onClick={onClose}
     >
       <div 
-        className="bg-[#fffdf9] border border-[#d8cba9] rounded-3xl max-w-3xl w-full p-5 sm:p-7 shadow-2xl relative my-6 text-[#17324D] max-h-[92vh] flex flex-col"
+        className="bg-[#fffdf9] border border-[#d8cba9] rounded-2xl sm:rounded-3xl max-w-3xl w-full p-4 sm:p-7 shadow-2xl relative my-2 sm:my-6 text-[#17324D] max-h-[94dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between pb-3 border-b border-[#e5dac4] shrink-0">
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-[#17324D] text-white text-[10px] font-black tracking-wider uppercase">
                 {property.property_code || 'PROP'} · {property.category || 'FLAT'}
               </span>
@@ -797,10 +797,10 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
         {/* Lightbox Preview Modal for Photos or Electric Bill */}
         {selectedPreview && (
           <div 
-            className="fixed inset-0 z-60 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-60 bg-black/85 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4"
             onClick={() => setSelectedPreview(null)}
           >
-            <div className="relative max-w-2xl w-full bg-white rounded-3xl overflow-hidden p-4 shadow-2xl border border-slate-200" onClick={(e) => e.stopPropagation()}>
+            <div className="relative max-w-2xl w-full bg-white rounded-2xl sm:rounded-3xl overflow-hidden p-3 sm:p-4 shadow-2xl border border-slate-200" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <span className="font-black text-sm text-slate-800">{selectedPreview.title}</span>
                 <button type="button" onClick={() => setSelectedPreview(null)} className="p-1 rounded-full hover:bg-slate-100 text-slate-600">
@@ -817,8 +817,8 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
                 />
               </div>
 
-              <div className="mt-3 p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-slate-700 text-xs flex items-center justify-between">
-                <span className="font-semibold text-[11px] truncate max-w-[340px]">
+              <div className="mt-3 p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-slate-700 text-xs flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-[11px] truncate max-w-[200px] sm:max-w-[340px]">
                   🔒 {selectedPreview.title} · Authenticated via PointKey Security
                 </span>
                 {selectedPreview.url && (

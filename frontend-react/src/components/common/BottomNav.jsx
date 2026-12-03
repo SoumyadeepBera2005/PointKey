@@ -50,22 +50,6 @@ export default function BottomNav() {
       { to: '/tenant/chats', label: 'Support', icon: MessageCircle },
       { to: '/auth', label: 'Log in', icon: LogIn },
     ];
-  } else if (user.role === 'TENANT') {
-    // ভাড়াটিয়াদের মেনু
-    items = [
-      { to: '/tenant', label: 'Home', icon: Home },
-      { to: '/tenant/search', label: 'Search', icon: Search },
-      { to: '/tenant/chats', label: 'Chats', icon: MessageCircle },
-      { to: '/tenant/profile', label: 'Profile', icon: User },
-    ];
-  } else if (user.role === 'OWNER') {
-    // বাড়ির মালিকদের মেনু
-    items = [
-      { to: '/owner', label: 'Home', icon: Home },
-      { to: '/owner/listings', label: 'Listings', icon: ListChecks },
-      { to: '/owner/requests', label: 'Requests', icon: CalendarClock },
-      { to: '/owner/profile', label: 'Profile', icon: User },
-    ];
   } else if (user.role === 'ADMIN') {
     // অ্যাডমিনদের মেনু
     items = [
@@ -74,6 +58,14 @@ export default function BottomNav() {
       { to: '/admin/owners', label: 'Owners', icon: ShieldCheck },
       { to: '/admin/profile', label: 'Profile', icon: User },
     ];
+  } else {
+    // ভাড়াটিয়া এবং বাড়ির মালিক (TENANT, OWNER, TENANT+OWNER, TENANT+BUILDER) মেনু
+    items = [
+      { to: '/tenant', label: 'Home', icon: Home },
+      { to: '/tenant/search', label: 'Search', icon: Search },
+      { to: '/tenant/chats', label: 'Chats', icon: MessageCircle },
+      { to: '/tenant/profile', label: 'Profile', icon: User },
+    ];
   }
 
   return (
@@ -81,7 +73,7 @@ export default function BottomNav() {
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#ebe1c9] bg-white/95 backdrop-blur-lg md:hidden pb-[calc(env(safe-area-inset-bottom,0px)+6px)] pt-1.5 shadow-[0_-4px_25px_rgba(0,0,0,0.08)]">
       <div className="mx-auto grid max-w-lg grid-cols-4 px-2">
         {items.map(({ to, label, icon: Icon }) => {
-          const active = pathname === to;
+          const active = pathname === to || (to === '/tenant' && pathname === '/');
           return (
             <NavLink
               key={to}

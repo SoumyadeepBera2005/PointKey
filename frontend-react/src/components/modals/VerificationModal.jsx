@@ -2,8 +2,8 @@ export default function VerificationModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-[#FBF7EE] border border-[#E7DDC8] rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+      <div className="bg-[#FBF7EE] border border-[#E7DDC8] rounded-2xl sm:rounded-3xl max-w-md w-full p-4 sm:p-7 shadow-2xl relative max-h-[92dvh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
         <button
           type="button"
           onClick={onClose}

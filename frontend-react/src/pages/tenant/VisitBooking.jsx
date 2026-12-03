@@ -61,10 +61,10 @@ export default function VisitBooking() {
   };
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface pb-20 md:pb-8">
       <Navbar />
-      <main className="mx-auto max-w-lg px-4 py-8">
-        <div className="glass-card p-6">
+      <main className="mx-auto max-w-lg px-3 sm:px-4 py-5 sm:py-8">
+        <div className="glass-card p-4 sm:p-6">
           <CalendarDays size={28} className="text-trust" />
           <h1 className="mt-2 text-xl font-black text-slate-800">Book a Visit</h1>
           <p className="text-xs text-slate-500">Choose a date and preferred time window. The owner will confirm or propose a reschedule.</p>

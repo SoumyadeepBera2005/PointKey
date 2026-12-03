@@ -1479,16 +1479,20 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
 
         @media (max-width: 768px) {
           .pointkey-homemate-wrap {
-            right: 14px;
-            bottom: calc(env(safe-area-inset-bottom, 0px) + 68px);
+            right: 12px;
+            bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);
           }
           .homemate-window {
-            width: calc(100vw - 28px);
+            width: calc(100vw - 24px);
             max-width: 420px;
-            height: min(520px, calc(100vh - 150px));
-            bottom: 60px;
+            height: min(520px, calc(100dvh - 145px));
+            bottom: 58px;
             right: 0;
-            border-radius: 20px;
+            border-radius: 18px;
+          }
+          .homemate-input {
+            font-size: 16px;
+            padding: 9px 12px;
           }
           .homemate-btn {
             width: 48px;

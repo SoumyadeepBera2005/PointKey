@@ -28,7 +28,7 @@ export default function AdminLogin() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-900 px-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-3xl border border-white/10 bg-white/5 p-8 text-white backdrop-blur">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl sm:rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-8 text-white backdrop-blur">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-trust"><ShieldCheck size={32} /></div>
         <h1 className="mt-4 text-center text-xl font-black">pRent Administration</h1>
         <p className="mt-1 text-center text-[11px] uppercase tracking-widest text-slate-400">Restricted · MFA required · All actions audited</p>

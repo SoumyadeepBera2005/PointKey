@@ -589,7 +589,7 @@ export default function ManageProperties() {
     <div className="min-h-screen bg-surface pb-20 md:pb-12 text-[#17324D]">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-3 sm:px-4 py-5 sm:py-6">
         {/* Top Breadcrumb & Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
@@ -600,7 +600,7 @@ export default function ManageProperties() {
               <ArrowLeft size={13} />
               <span>Back to Admin Dashboard</span>
             </Link>
-            <h1 className="text-2xl sm:text-3xl font-black text-[#17324D] flex items-center gap-2">
+            <h1 className="text-xl sm:text-3xl font-black text-[#17324D] flex items-center gap-2">
               <Building2 className="text-[#1f4d3f]" />
               <span>Manage Properties &amp; Inventory</span>
             </h1>

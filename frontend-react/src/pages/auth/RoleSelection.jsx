@@ -5,7 +5,7 @@ export default function RoleSelection() {
   const navigate = useNavigate();
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#f3ead6] px-4 font-sans">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-x-hidden bg-[#f3ead6] px-4 py-8 font-sans">
       <div className="relative z-10 flex w-full flex-col items-center max-w-2xl">
         <div className="mb-6 rounded-2xl bg-[#fffaf0] p-3 shadow-md">
           <img src="/assets/pointkey-logo.png" alt="PointKey" className="h-14 w-auto" />

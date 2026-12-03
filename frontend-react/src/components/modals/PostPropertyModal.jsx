@@ -892,11 +892,11 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
       onClick={handleResetAndClose}
     >
       <div
-        className="bg-[#fffaf0] border border-[#d8cba9] rounded-3xl max-w-5xl w-full p-5 sm:p-7 shadow-2xl relative my-6 text-[#17324D] animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col"
+        className="bg-[#fffaf0] border border-[#d8cba9] rounded-2xl sm:rounded-3xl max-w-5xl w-full p-4 sm:p-7 shadow-2xl relative my-2 sm:my-6 text-[#17324D] animate-in fade-in zoom-in-95 duration-200 max-h-[94dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -992,7 +992,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
           <>
             {/* Modal Header & Top Tag */}
             <div className="shrink-0 mb-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 pr-9">
                 <span className="px-2.5 py-0.5 rounded-full bg-[#e0ece6] text-[#1f4d3f] text-[10px] font-extrabold uppercase tracking-wide">
                   NO BROKERS • ZERO BROKERAGE DIRECT LISTING
                 </span>
@@ -1171,7 +1171,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
                       2. Gender Specification <span className="text-rose-500">*</span>
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {['Male/Boy', 'Female/Girl', 'None (Family)'].map((gender) => (
                         <button
                           key={gender}
@@ -1249,7 +1249,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             FLAT Configuration <span className="text-rose-500">*</span>
                           </label>
-                          <div className="grid grid-cols-5 gap-1.5">
+                          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                             {['1 BHK', '2 BHK', '3 BHK', '4 BHK', '5 BHK'].map((bhk) => (
                               <button
                                 key={bhk}
@@ -1379,7 +1379,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       <label className="block text-xs font-bold text-[#17324D] mb-1">
                         Furnishing Status <span className="text-rose-500">*</span>
                       </label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         {['Unfurnished', 'Semi-furnished', 'Fully furnished'].map((fur) => (
                           <button
                             key={fur}
@@ -1400,7 +1400,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
                   {/* 4. Location (Automatic via Live GPS) */}
                   <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
                         <MapPin size={15} className="text-emerald-700" />
                         <span>4. Live GPS Property Location (Google Maps Pin) *</span>
@@ -1432,7 +1432,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     )}
 
                     {/* Auto-filled Location Fields */}
-                    <div className="grid grid-cols-3 gap-2 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                       <div>
                         <span className="text-[10px] font-bold text-slate-600 block">City *</span>
                         <input
@@ -2253,7 +2253,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                 <div className="space-y-5">
                   {/* 1. 5 Photos Specification */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
                         <Camera size={15} className="text-[#1f4d3f]" />
                         <span>1. Property Photos (5 Different Angles - All Mandatory) *</span>

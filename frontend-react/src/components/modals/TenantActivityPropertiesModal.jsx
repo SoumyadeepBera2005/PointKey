@@ -113,7 +113,7 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
           ) : (
             <ul className="space-y-3">
               {items.map((item) => (
-                <li key={`${mode}-${item.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+                <li key={`${mode}-${item.id}`} className="flex flex-wrap sm:flex-nowrap items-center gap-3 rounded-xl border border-slate-200 p-3">
                   {item.cover_url ? <img src={item.cover_url} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" /> : (
                     <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100">{mode === 'contacted' ? <Clock3 size={19} /> : mode === 'recent' ? <Search size={19} /> : <Heart size={19} />}</div>
                   )}

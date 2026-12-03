@@ -44,25 +44,23 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
         const ids = [...new Set(entries.map((entry) => String(typeof entry === 'object' ? entry?.id : entry)).filter((id) => id && id !== 'undefined'))];
         const results = await Promise.all(ids.map(async (id) => {
           const snapshot = savedSnapshots.get(id);
+          const fromSnapshot = () => snapshot ? ({
+            ...snapshot,
+            property_title: snapshot.title || 'Rental property',
+            locality: snapshot.locality || snapshot.location || 'Locality',
+            city: snapshot.city || '',
+            rent_amount: snapshot.rent_amount || snapshot.rent || 0,
+            cover_url: snapshot.cover_url || snapshot.image || '',
+          }) : null;
           try {
             const { data } = await api.get(`/properties/${encodeURIComponent(id)}`);
             const property = data?.property;
-            if (!property || String(property.verification_status || '').toUpperCase() !== 'VERIFIED') return null;
-            if (String(property.booking_status || '').toUpperCase() === 'BOOKED' || data.booked_by_other) return null;
+            if (!property || String(property.verification_status || '').toUpperCase() !== 'VERIFIED') return fromSnapshot();
+            if (String(property.booking_status || '').toUpperCase() === 'BOOKED' || data.booked_by_other) return fromSnapshot();
             return property;
           } catch {
-            // Some verified listings are available from the local feed while
-            // the detail endpoint is unreachable. Keep the saved card visible
-            // from its snapshot instead of silently dropping it.
-            if (!snapshot) return null;
-            return {
-              ...snapshot,
-              property_title: snapshot.title || 'Rental property',
-              locality: snapshot.locality || snapshot.location || 'Locality',
-              city: snapshot.city || 'City',
-              rent_amount: snapshot.rent_amount || snapshot.rent || 0,
-              cover_url: snapshot.cover_url || snapshot.image || '',
-            };
+            // Keep the saved card visible if the deployed API cannot resolve it.
+            return fromSnapshot();
           }
         }));
         const valid = results.filter(Boolean);
@@ -135,7 +133,7 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
                   )}
                   <button type="button" onClick={() => openProperty(item.id)} className="min-w-0 flex-1 text-left">
                     <span className="block truncate text-sm font-bold text-slate-800">{item.property_title || item.title || 'Rental property'}</span>
-                    <span className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500"><MapPin size={12} />{item.locality || 'Locality'}, {item.city || 'City'}</span>
+                    <span className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500"><MapPin size={12} />{item.locality || item.city || 'Location'}{item.locality && item.city ? `, ${item.city}` : ''}</span>
                     {mode === 'contacted' && <span className="mt-1 block text-xs font-semibold text-amber-700">Visit request: {item.visit_date ? new Date(item.visit_date).toLocaleDateString() : 'Awaiting owner response'} · {item.status}</span>}
                   </button>
                   {mode !== 'contacted' && <span className="shrink-0 text-xs font-bold text-emerald-700">₹{Number(item.rent_amount || 0).toLocaleString('en-IN')}/mo</span>}

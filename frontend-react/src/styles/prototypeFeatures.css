@@ -53,8 +53,8 @@
   z-index: 1;
   left: var(--persona-start-x);
   top: 50%;
-  width: clamp(290px, 30.5cqw, 595px);
-  margin-top: -66px;
+  width: clamp(250px, 26.5cqw, 520px);
+  margin-top: -56px;
   transform-origin: left center;
   opacity: 0;
   animation: personaTravel var(--persona-duration) linear infinite backwards;
@@ -65,8 +65,8 @@
   0% { transform: translateX(0) scale(.2); opacity: 0; }
   5% { transform: translateX(4.5cqw) scale(.75); opacity: 1; }
   9% { transform: translateX(9cqw) scale(1); opacity: 1; }
-  96% { transform: translateX(calc(100cqw - var(--persona-start-x))) scale(1); opacity: 1; }
-  100% { transform: translateX(calc(100cqw - var(--persona-start-x) + 40px)) scale(1); opacity: 0; }
+  96% { transform: translateX(calc(96cqw - var(--persona-start-x))) scale(1); opacity: 1; }
+  100% { transform: translateX(calc(96cqw - var(--persona-start-x) + 40px)) scale(1); opacity: 0; }
 }
 
 .persona-travel-card {
@@ -77,10 +77,10 @@
   --persona-highlight: rgba(240, 138, 60, .38);
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   width: 100%;
-  height: 132px;
-  padding: 13px 24px;
+  height: 112px;
+  padding: 12px 20px;
   border: 1.5px solid var(--persona-border);
   border-radius: 18px;
   background: linear-gradient(135deg, var(--persona-tint-a), var(--persona-tint-b));
@@ -175,8 +175,8 @@
 @media (max-width: 1024px) {
   .persona-travel-stage { --persona-start-x: 24px; height: 146px; }
   .persona-home { width: 118px; margin-top: -44px; left: 4px; }
-  .persona-travel-slot { width: clamp(260px, 31cqw, 360px); margin-top: -60px; }
-  .persona-travel-card { height: 120px; gap: 12px; padding: 12px 14px; }
+  .persona-travel-slot { width: clamp(240px, 28cqw, 330px); margin-top: -54px; }
+  .persona-travel-card { height: 104px; gap: 10px; padding: 10px 12px; }
   .persona-travel-badge { width: 46px; height: 46px; font-size: 20px; }
   .persona-travel-card h3 { font-size: 14.5px; }
   .persona-travel-card p { font-size: 11.5px; }
@@ -201,7 +201,7 @@
     opacity: 1;
     animation: none;
   }
-  .persona-travel-card { height: auto; min-height: 104px; width: 100%; }
+  .persona-travel-card { height: auto; min-height: 92px; width: 100%; }
 }
 
 @media (max-width: 420px) {

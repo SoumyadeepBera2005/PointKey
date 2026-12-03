@@ -37,7 +37,7 @@ export default function PersonaCards({ onSelectPersona }) {
   ];
 
   return (
-    <section className="persona-cards-section relative left-1/2 mb-[10px] w-screen max-w-none -translate-x-1/2 overflow-hidden px-0 py-0">
+    <section className="persona-cards-section relative left-1/2 mb-[26px] w-screen max-w-none -translate-x-1/2 overflow-hidden px-0 py-0">
       <div className="persona-travel-stage" aria-label="Who PointKey is for">
         <div className="persona-home" aria-hidden="true">
           <img src="/assets/persona-home.webp" alt="" />

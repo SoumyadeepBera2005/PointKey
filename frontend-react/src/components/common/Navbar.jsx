@@ -82,6 +82,7 @@ export default function Navbar({
   onOpenExpenses,
   activePillar = 'SearchKart',
   onSwitchPillar,
+  selectedLocation,
   transparent = false,
 }) {
   const { user, logout, openAuthModal } = useAuth();
@@ -112,6 +113,10 @@ export default function Navbar({
       return 'Kolkata';
     }
   });
+
+  useEffect(() => {
+    if (selectedLocation) setSelectedLocationName(selectedLocation);
+  }, [selectedLocation]);
 
   // Modals & Drawers state
   const [showPostPropertyModal, setShowPostPropertyModal] = useState(false);

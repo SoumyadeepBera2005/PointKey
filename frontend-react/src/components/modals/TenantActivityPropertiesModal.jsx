@@ -37,8 +37,13 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
         const baseKey = mode === 'recent' ? 'prent_recent_homes' : 'prent_favorites';
         const storageKey = getUserScopedStorageKey(baseKey, user?.id);
         const stored = JSON.parse(readUserScopedStorage(baseKey, user?.id));
-        const ids = [...new Set((Array.isArray(stored) ? stored : []).map((entry) => String(typeof entry === 'object' ? entry?.id : entry)).filter((id) => id && id !== 'undefined'))];
+        const entries = Array.isArray(stored) ? stored : [];
+        const savedSnapshots = new Map(entries
+          .filter((entry) => entry && typeof entry === 'object' && entry.id)
+          .map((entry) => [String(entry.id), entry]));
+        const ids = [...new Set(entries.map((entry) => String(typeof entry === 'object' ? entry?.id : entry)).filter((id) => id && id !== 'undefined'))];
         const results = await Promise.all(ids.map(async (id) => {
+          const snapshot = savedSnapshots.get(id);
           try {
             const { data } = await api.get(`/properties/${encodeURIComponent(id)}`);
             const property = data?.property;
@@ -46,7 +51,18 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
             if (String(property.booking_status || '').toUpperCase() === 'BOOKED' || data.booked_by_other) return null;
             return property;
           } catch {
-            return null;
+            // Some verified listings are available from the local feed while
+            // the detail endpoint is unreachable. Keep the saved card visible
+            // from its snapshot instead of silently dropping it.
+            if (!snapshot) return null;
+            return {
+              ...snapshot,
+              property_title: snapshot.title || 'Rental property',
+              locality: snapshot.locality || snapshot.location || 'Locality',
+              city: snapshot.city || 'City',
+              rent_amount: snapshot.rent_amount || snapshot.rent || 0,
+              cover_url: snapshot.cover_url || snapshot.image || '',
+            };
           }
         }));
         const valid = results.filter(Boolean);

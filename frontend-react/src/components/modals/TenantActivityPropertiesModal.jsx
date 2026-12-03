@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Heart, Clock3, MapPin, Search, X } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { getUserScopedStorageKey, readUserScopedStorage } from '../../utils/userScopedLocalStorage';
+import { getUserScopedStorageKey, readUserScopedStorage, writeUserScopedStorage } from '../../utils/userScopedLocalStorage';
+import { getCachedProperty } from '../../utils/propertyCache';
 
 const MODES = {
   saved: { title: 'Saved Properties', empty: 'No saved properties are available right now.' },
@@ -35,7 +36,6 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
         }
 
         const baseKey = mode === 'recent' ? 'prent_recent_homes' : 'prent_favorites';
-        const storageKey = getUserScopedStorageKey(baseKey, user?.id);
         const stored = JSON.parse(readUserScopedStorage(baseKey, user?.id));
         const entries = Array.isArray(stored) ? stored : [];
         const savedSnapshots = new Map(entries
@@ -43,21 +43,29 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
           .map((entry) => [String(entry.id), entry]));
         const ids = [...new Set(entries.map((entry) => String(typeof entry === 'object' ? entry?.id : entry)).filter((id) => id && id !== 'undefined'))];
         const results = await Promise.all(ids.map(async (id) => {
-          const fallback = savedSnapshots.get(id) || availableProperties.find((property) => String(property?.id) === id);
+          const snapshot = savedSnapshots.get(id);
+          const feedProp = availableProperties.find((property) => String(property?.id) === id);
+          const cachedProp = getCachedProperty(id);
+          const fallback = feedProp || cachedProp || snapshot;
           const fromSavedData = () => fallback ? ({
+            ...snapshot,
             ...fallback,
-            property_title: fallback.property_title || fallback.title || 'Rental property',
-            locality: fallback.locality || fallback.location || '',
-            city: fallback.city || '',
-            rent_amount: fallback.rent_amount || fallback.rent || fallback.price || 0,
-            cover_url: fallback.cover_url || fallback.image || '',
-          }) : null;
+            id,
+            property_title: fallback.property_title || fallback.title || snapshot?.title || 'Rental property',
+            locality: fallback.locality || fallback.location || snapshot?.locality || '',
+            city: fallback.city || snapshot?.city || '',
+            rent_amount: fallback.rent_amount || fallback.rent || fallback.price || snapshot?.rent || 0,
+            cover_url: fallback.cover_url || fallback.image || snapshot?.cover_url || snapshot?.image || '',
+          }) : { id, property_title: 'Saved Rental Property', locality: '', city: '', rent_amount: 0, cover_url: '' };
           try {
             const { data } = await api.get(`/properties/${encodeURIComponent(id)}`);
             const property = data?.property;
             if (!property || String(property.verification_status || '').toUpperCase() !== 'VERIFIED') return fromSavedData();
             if (String(property.booking_status || '').toUpperCase() === 'BOOKED' || data.booked_by_other) return fromSavedData();
-            return property;
+            return {
+              ...property,
+              cover_url: property.cover_url || fallback?.cover_url || fallback?.image || '',
+            };
           } catch {
             // Keep the saved card visible if the deployed API cannot resolve it.
             return fromSavedData();
@@ -65,9 +73,7 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
         }));
         const valid = results.filter(Boolean);
         if (mode === 'saved') {
-          const validIds = new Set(valid.map((property) => String(property.id)));
-          const cleaned = (Array.isArray(stored) ? stored : []).filter((entry) => validIds.has(String(typeof entry === 'object' ? entry?.id : entry)));
-          localStorage.setItem(storageKey, JSON.stringify(cleaned));
+          writeUserScopedStorage(baseKey, user?.id, entries);
         }
         if (!cancelled) setItems(valid);
       } catch {
@@ -79,6 +85,7 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
 
     load();
     const syncActivity = () => load();
+    window.addEventListener('prent_fav_change', syncActivity);
     window.addEventListener('prent_property_status_changed', syncActivity);
     window.addEventListener('prent_property_verified', syncActivity);
     window.addEventListener('prent_property_modified', syncActivity);
@@ -87,6 +94,7 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
     return () => {
       cancelled = true;
       clearInterval(refreshTimer);
+      window.removeEventListener('prent_fav_change', syncActivity);
       window.removeEventListener('prent_property_status_changed', syncActivity);
       window.removeEventListener('prent_property_verified', syncActivity);
       window.removeEventListener('prent_property_modified', syncActivity);

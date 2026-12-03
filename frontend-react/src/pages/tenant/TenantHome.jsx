@@ -17,7 +17,7 @@ import VerificationModal from '../../components/modals/VerificationModal';
 import ServiceDrawer from '../../components/modals/ServiceDrawer';
 import OwnerPhotoTour from '../../components/property/OwnerPhotoTour';
 import { preloadPropertyDetails } from '../../utils/routePreloaders';
-import { getUserScopedStorageKey, readUserScopedStorage } from '../../utils/userScopedLocalStorage';
+import { getUserScopedStorageKey, readUserScopedStorage, writeUserScopedStorage } from '../../utils/userScopedLocalStorage';
 import { getOwnerBedroomCoverUrl } from '../../utils/mediaStorage';
 import { cacheProperty, cacheProperties } from '../../utils/propertyCache';
 import { ArrowUp, BadgeCheck, Facebook, Home, Instagram, Percent, UserRound, Youtube } from 'lucide-react';
@@ -715,28 +715,36 @@ export default function TenantHome() {
   // Toggle favorite property
   const toggleFavorite = (e, prop) => {
     e.stopPropagation();
-    const id = prop.id;
-    const exists = favorites.some((f) => (typeof f === 'object' ? f.id : f) === id);
+    const id = String(prop.id);
+    cacheProperty(prop);
+    const exists = favorites.some((f) => String(typeof f === 'object' ? f.id : f) === id);
     let updated;
     if (exists) {
-      updated = favorites.filter((f) => (typeof f === 'object' ? f.id : f) !== id);
+      updated = favorites.filter((f) => String(typeof f === 'object' ? f.id : f) !== id);
       showToast(`Removed "${prop.title || 'Property'}" from Saved Favourites`);
     } else {
+      const cover = getOwnerBedroomCoverUrl(
+        prop,
+        'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90'
+      );
       const favObj = {
-        id: prop.id,
+        id,
+        property_code: prop.property_code,
         title: prop.title || 'Verified Property',
+        property_title: prop.title || 'Verified Property',
+        locality: prop.locality || prop.location || 'Kolkata',
         location: prop.location || prop.locality || 'Kolkata',
-        rent: prop.price || prop.monthly_rent || 0,
-        image: getOwnerBedroomCoverUrl(
-          prop,
-          'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90'
-        ),
+        city: prop.city || 'Kolkata',
+        rent: Number(prop.price || prop.monthly_rent || prop.rent_amount || 0),
+        rent_amount: Number(prop.rent_amount || prop.monthly_rent || prop.price || 0),
+        image: typeof cover === 'string' && !cover.startsWith('data:') ? cover : '',
+        cover_url: typeof cover === 'string' && !cover.startsWith('data:') ? cover : '',
       };
       updated = [...favorites, favObj];
       showToast(`Saved "${prop.title || 'Property'}" to Favourites!`);
     }
     setFavorites(updated);
-    localStorage.setItem(favoritesStorageKey, JSON.stringify(updated));
+    writeUserScopedStorage('prent_favorites', user?.id, updated);
     window.dispatchEvent(new Event('prent_fav_change'));
   };
 
@@ -993,8 +1001,8 @@ export default function TenantHome() {
     cacheProperty(prop);
     try {
       const recents = JSON.parse(readUserScopedStorage('prent_recent_homes', user?.id));
-      const filtered = recents.filter((r) => r.id !== prop.id);
-      localStorage.setItem(recentHomesStorageKey, JSON.stringify([prop, ...filtered].slice(0, 8)));
+      const filtered = (Array.isArray(recents) ? recents : []).filter((r) => String(r?.id) !== String(prop.id));
+      writeUserScopedStorage('prent_recent_homes', user?.id, [prop, ...filtered].slice(0, 8));
     } catch { }
     navigate(`/tenant/property/${prop.id}`, { state: { property: prop } });
   };
@@ -2998,7 +3006,7 @@ export default function TenantHome() {
                 </div>
               ) : (
                 displayListings.map((prop, idx) => {
-                const isFav = favorites.some((f) => (typeof f === 'object' ? f.id : f) === prop.id);
+                const isFav = favorites.some((f) => String(typeof f === 'object' ? f.id : f) === String(prop.id));
                 const typeText =
                   prop.type === 'PG' || prop.type === 'pg'
                     ? 'PG / Hostel'

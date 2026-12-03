@@ -2573,6 +2573,7 @@ export default function TenantHome() {
       <Navbar
         transparent={true}
         selectedLocation={selectedCity}
+        availableProperties={properties}
         activePillar={activePillar}
         onSwitchPillar={(pillar) => setActivePillar(pillar)}
         onSelectLocation={(loc) => {

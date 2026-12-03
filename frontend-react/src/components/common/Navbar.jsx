@@ -83,6 +83,7 @@ export default function Navbar({
   activePillar = 'SearchKart',
   onSwitchPillar,
   selectedLocation,
+  availableProperties = [],
   transparent = false,
 }) {
   const { user, logout, openAuthModal } = useAuth();
@@ -2163,6 +2164,7 @@ export default function Navbar({
           <TenantActivityPropertiesModal
             isOpen
             mode={activityModalMode || 'saved'}
+            availableProperties={availableProperties}
             onClose={() => setActivityModalMode(null)}
           />
         )}

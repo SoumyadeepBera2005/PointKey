@@ -11,7 +11,7 @@ const MODES = {
   contacted: { title: 'Contacted Properties', empty: 'No visit requests are waiting for an owner response.' },
 };
 
-export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 'saved' }) {
+export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 'saved', availableProperties = [] }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [items, setItems] = useState([]);
@@ -43,24 +43,24 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
           .map((entry) => [String(entry.id), entry]));
         const ids = [...new Set(entries.map((entry) => String(typeof entry === 'object' ? entry?.id : entry)).filter((id) => id && id !== 'undefined'))];
         const results = await Promise.all(ids.map(async (id) => {
-          const snapshot = savedSnapshots.get(id);
-          const fromSnapshot = () => snapshot ? ({
-            ...snapshot,
-            property_title: snapshot.title || 'Rental property',
-            locality: snapshot.locality || snapshot.location || 'Locality',
-            city: snapshot.city || '',
-            rent_amount: snapshot.rent_amount || snapshot.rent || 0,
-            cover_url: snapshot.cover_url || snapshot.image || '',
+          const fallback = savedSnapshots.get(id) || availableProperties.find((property) => String(property?.id) === id);
+          const fromSavedData = () => fallback ? ({
+            ...fallback,
+            property_title: fallback.property_title || fallback.title || 'Rental property',
+            locality: fallback.locality || fallback.location || '',
+            city: fallback.city || '',
+            rent_amount: fallback.rent_amount || fallback.rent || fallback.price || 0,
+            cover_url: fallback.cover_url || fallback.image || '',
           }) : null;
           try {
             const { data } = await api.get(`/properties/${encodeURIComponent(id)}`);
             const property = data?.property;
-            if (!property || String(property.verification_status || '').toUpperCase() !== 'VERIFIED') return fromSnapshot();
-            if (String(property.booking_status || '').toUpperCase() === 'BOOKED' || data.booked_by_other) return fromSnapshot();
+            if (!property || String(property.verification_status || '').toUpperCase() !== 'VERIFIED') return fromSavedData();
+            if (String(property.booking_status || '').toUpperCase() === 'BOOKED' || data.booked_by_other) return fromSavedData();
             return property;
           } catch {
             // Keep the saved card visible if the deployed API cannot resolve it.
-            return fromSnapshot();
+            return fromSavedData();
           }
         }));
         const valid = results.filter(Boolean);
@@ -92,7 +92,7 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
       window.removeEventListener('prent_property_modified', syncActivity);
       window.removeEventListener('storage', syncActivity);
     };
-  }, [isOpen, mode, user?.id]);
+  }, [isOpen, mode, user?.id, availableProperties]);
 
   if (!isOpen) return null;
 

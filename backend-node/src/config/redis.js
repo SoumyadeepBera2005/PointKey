@@ -1,13 +1,15 @@
 const Redis = require('ioredis');
 
-const url = process.env.REDIS_URL || 'redis://localhost:6379';
+const url = process.env.REDIS_URL;
 let redis = null;
-try {
-  redis = new Redis(url, { lazyConnect: true, maxRetriesPerRequest: 1 });
-  redis.on('error', () => { /* degrade gracefully: app works without Redis */ });
-  redis.connect().catch(() => {});
-} catch (_) {
-  redis = null;
+if (url) {
+  try {
+    redis = new Redis(url, { lazyConnect: true, connectTimeout: 2000, maxRetriesPerRequest: 1 });
+    redis.on('error', () => { /* degrade gracefully: app works without Redis */ });
+    redis.connect().catch(() => {});
+  } catch (_) {
+    redis = null;
+  }
 }
 
 /**

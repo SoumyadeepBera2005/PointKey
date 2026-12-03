@@ -11,10 +11,12 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
 const { signToken } = require('../middlewares/authMiddleware');
-const { cacheGet, cacheSet, cacheDel } = require('../config/redis');
+const { otpSet, otpGet, otpDel } = require('../config/otpStore');
 
-// ওটিপি ভেরিফিকেশনের মেয়াদ (TTL) = ৬০ সেকেন্ড (১ মিনিট)
-const OTP_TTL = 60; // 1 minute
+// ওটিপি ভেরিফিকেশনের মেয়াদ (TTL) = ৩০০ সেকেন্ড (৫ মিনিট), রিসেন্ড কুলডাউন = ৬০ সেকেন্ড
+const OTP_TTL = 300; // 5 minutes
+const OTP_RESEND_COOLDOWN = 60;
+const OTP_REUSE_WINDOW_MS = 12 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
 function safeEqual(a, b) {
@@ -39,43 +41,75 @@ function shouldExposeDevOtp(emailSent) {
   return !hasConfiguredEmailProvider();
 }
 
+function parseStoredOtpRecord(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      return null;
+    }
+  }
+  return { code: String(raw), createdAt: 0 };
+}
+
+/**
+ * Issues a durable 6-digit OTP and resets any prior failed-attempt counter.
+ * If the exact same key+payload was issued within the last 12 seconds (e.g. accidental double-click),
+ * reuses the active code so the first email is never silently invalidated.
+ */
+async function issueOtpCode(cacheKey, extraData = {}) {
+  const attemptKey = `otp_attempts:${cacheKey}`;
+  const existingRaw = await otpGet(cacheKey);
+  const existing = parseStoredOtpRecord(existingRaw);
+  const existingAttempts = Number((await otpGet(attemptKey)) || 0);
+
+  const canReuse =
+    existing &&
+    existing.code &&
+    existingAttempts === 0 &&
+    existing.createdAt &&
+    Date.now() - Number(existing.createdAt) < OTP_REUSE_WINDOW_MS &&
+    Object.keys(extraData).every((k) => existing[k] === extraData[k]);
+
+  const code = canReuse ? String(existing.code) : generateOtp();
+  const record = JSON.stringify({ ...extraData, code, createdAt: Date.now() });
+
+  await otpDel(attemptKey);
+  await otpSet(cacheKey, record, OTP_TTL);
+  return { code, record };
+}
+
 async function verifyAndConsumeOtp(cacheKey, submittedCode, parseJson = false) {
-  const cached = await cacheGet(cacheKey);
+  const cached = await otpGet(cacheKey);
   if (!cached) return { ok: false, reason: 'expired' };
 
   const attemptKey = `otp_attempts:${cacheKey}`;
-  const attempts = Number((await cacheGet(attemptKey)) || 0);
+  const attempts = Number((await otpGet(attemptKey)) || 0);
   if (attempts >= MAX_OTP_ATTEMPTS) {
-    await cacheDel(cacheKey);
-    await cacheDel(attemptKey);
+    await otpDel(cacheKey);
+    await otpDel(attemptKey);
     return { ok: false, reason: 'locked' };
   }
 
-  let expectedCode = cached;
-  let parsedValue = cached;
-  if (parseJson) {
-    try {
-      parsedValue = JSON.parse(cached);
-      expectedCode = parsedValue?.code;
-    } catch {
-      parsedValue = null;
-      expectedCode = null;
-    }
-  }
+  const parsedRecord = parseStoredOtpRecord(cached);
+  const expectedCode = parsedRecord?.code || null;
+  const cleanSubmitted = String(submittedCode || '').replace(/\s+/g, '').trim();
 
-  if (!expectedCode || !safeEqual(expectedCode, String(submittedCode || '').trim())) {
+  if (!expectedCode || !safeEqual(expectedCode, cleanSubmitted)) {
     const nextAttempts = attempts + 1;
     if (nextAttempts >= MAX_OTP_ATTEMPTS) {
-      await cacheDel(cacheKey);
-      await cacheDel(attemptKey);
+      await otpDel(cacheKey);
+      await otpDel(attemptKey);
     } else {
-      await cacheSet(attemptKey, String(nextAttempts), OTP_TTL);
+      await otpSet(attemptKey, String(nextAttempts), OTP_TTL);
     }
     return { ok: false, reason: 'mismatch' };
   }
 
-  await cacheDel(attemptKey);
-  return { ok: true, value: parsedValue };
+  await otpDel(attemptKey);
+  return { ok: true, value: parseJson ? parsedRecord : expectedCode, record: parsedRecord };
 }
 
 /**
@@ -119,7 +153,7 @@ function generateOtp() {
  */
 async function deliverEmailOtp(email, code) {
   const subject = 'Your PointKey Verification Code';
-  const textMessage = `Your PointKey verification code is ${code}. It expires in 1 minute. Do not share it with anyone.`;
+  const textMessage = `Your PointKey verification code is ${code}. It expires in 5 minutes. Do not share it with anyone.`;
   const htmlMessage = `
     <!DOCTYPE html>
     <html>
@@ -150,7 +184,7 @@ async function deliverEmailOtp(email, code) {
           <div class="desc">Please enter the following 6-digit one-time password (OTP) to securely access your PointKey account:</div>
           <div class="otp-box">${code}</div>
           <div class="warning">🔒 Keep this code secret. Never share it with anyone.</div>
-          <p style="font-size: 12px; color: #5b5547; margin: 0;">This code is valid for <strong>1 minute</strong>.</p>
+          <p style="font-size: 12px; color: #5b5547; margin: 0;">This code is valid for <strong>5 minutes</strong>.</p>
         </div>
         <div class="footer">
           This is an automated verification email from PointKey.<br>
@@ -390,26 +424,35 @@ async function login(req, res, next) {
       }
     }
 
-    const code = generateOtp();
-    await cacheSet(`otp:email:${normalizedEmail}`, code, OTP_TTL);
-    await cacheSet(`otp:phone:${normalizedEmail}`, normalizedPhone, OTP_TTL);
+    const { code, record } = await issueOtpCode(`otp:email:${normalizedEmail}`, { phone: normalizedPhone });
+    await otpSet(`otp:phone:${normalizedEmail}`, normalizedPhone, OTP_TTL);
 
     let emailSent = false;
     try {
       await deliverEmailOtp(normalizedEmail, code);
       emailSent = true;
+      // Refresh TTL after SMTP/Brevo handoff so delivery latency does not shorten validity
+      await otpSet(`otp:email:${normalizedEmail}`, record, OTP_TTL);
+      await otpSet(`otp:phone:${normalizedEmail}`, normalizedPhone, OTP_TTL);
     } catch (e) {
       console.warn(`[AUTH] Email sending failed: ${e.message}`);
     }
 
     const exposeDev = shouldExposeDevOtp(emailSent);
+    if (!emailSent && !exposeDev) {
+      return res.status(503).json({
+        message: 'Could not deliver OTP email right now. Please try again in a moment.',
+      });
+    }
+
     return res.json({
       otp_required: true,
+      email_sent: emailSent,
+      expires_in: OTP_TTL,
+      resend_after: OTP_RESEND_COOLDOWN,
       message: emailSent
         ? `OTP sent to ${maskEmail(normalizedEmail)}`
-        : exposeDev
-          ? `Email delivery not configured (dev mode). Code: ${code}`
-          : `Could not deliver OTP email right now. Please try again shortly.`,
+        : `Email delivery not configured (dev mode). Code: ${code}`,
       email: maskEmail(normalizedEmail),
       ...(exposeDev ? { dev_otp: code } : {}),
     });
@@ -433,16 +476,18 @@ async function verifyLoginOtp(req, res, next) {
 
     const otpCheck = await verifyAndConsumeOtp(`otp:email:${normalizedEmail}`, code);
     if (!otpCheck.ok) {
-      return res.status(401).json({
-        message: otpCheck.reason === 'locked'
+      const msg =
+        otpCheck.reason === 'locked'
           ? 'Too many incorrect OTP attempts. Please request a new OTP.'
-          : 'Invalid or expired OTP',
-      });
+          : otpCheck.reason === 'expired'
+            ? 'Your OTP has expired. Please click Resend OTP to get a fresh code.'
+            : 'Incorrect OTP. Please double-check the latest 6-digit code sent to your email.';
+      return res.status(401).json({ message: msg });
     }
-    await cacheDel(`otp:email:${normalizedEmail}`);
+    await otpDel(`otp:email:${normalizedEmail}`);
 
-    const cachedPhone = await cacheGet(`otp:phone:${normalizedEmail}`);
-    await cacheDel(`otp:phone:${normalizedEmail}`);
+    const cachedPhone = otpCheck.record?.phone || (await otpGet(`otp:phone:${normalizedEmail}`));
+    await otpDel(`otp:phone:${normalizedEmail}`);
     const normalizedPhone = phone ? normalizePhone(phone) : (cachedPhone || '0000000000');
 
     let [[user]] = await db.query('SELECT * FROM users WHERE email = ? LIMIT 1', [normalizedEmail]);
@@ -496,11 +541,11 @@ async function forgotPassword(req, res, next) {
     let emailSent = false;
     const [[user]] = await db.query('SELECT id FROM users WHERE email = ? LIMIT 1', [normalizedEmail]);
     if (user) {
-      const code = generateOtp();
-      await cacheSet(`otp:reset:${normalizedEmail}`, code, OTP_TTL);
+      const { code, record } = await issueOtpCode(`otp:reset:${normalizedEmail}`);
       try {
         await deliverEmailOtp(normalizedEmail, code);
         emailSent = true;
+        await otpSet(`otp:reset:${normalizedEmail}`, record, OTP_TTL);
       } catch (e) {
         console.warn(`[AUTH] Forgot password email failed: ${e.message}`);
       }
@@ -534,10 +579,12 @@ async function resetPassword(req, res, next) {
       return res.status(401).json({
         message: otpCheck.reason === 'locked'
           ? 'Too many incorrect OTP attempts. Please request a new OTP.'
-          : 'Invalid or expired OTP',
+          : otpCheck.reason === 'expired'
+            ? 'Your OTP has expired. Please request a new code.'
+            : 'Incorrect OTP. Please check the latest code in your email.',
       });
     }
-    await cacheDel(`otp:reset:${normalizedEmail}`);
+    await otpDel(`otp:reset:${normalizedEmail}`);
 
     const hash = await bcrypt.hash(String(new_password), 10);
     const [{ affectedRows }] = await db.query('UPDATE users SET password_hash = ? WHERE email = ?', [hash, normalizedEmail]);
@@ -571,8 +618,7 @@ async function sendOtp(req, res, next) {
     if (!phone) return res.status(400).json({ message: 'phone is required' });
     const normalizedPhone = normalizePhone(phone);
 
-    const code = generateOtp();
-    await cacheSet(`otp:${normalizedPhone}`, code, OTP_TTL);
+    const { code } = await issueOtpCode(`otp:${normalizedPhone}`);
 
     const providerUrl = process.env.SMS_PROVIDER_URL;
     const providerKey = process.env.SMS_PROVIDER_KEY;
@@ -604,7 +650,7 @@ async function verifyOtp(req, res, next) {
           : 'Invalid or expired OTP',
       });
     }
-    await cacheDel(`otp:${normalizedPhone}`);
+    await otpDel(`otp:${normalizedPhone}`);
     const [rows] = await db.query('SELECT * FROM users WHERE phone = ? LIMIT 1', [normalizedPhone]);
     let user = rows[0];
     if (!user) {
@@ -654,10 +700,10 @@ async function requestPhoneChangeOtp(req, res, next) {
     if (normalizePhone(user.phone) === phone) return res.status(400).json({ message: 'This is already your phone number' });
     const [matches] = await db.query('SELECT id FROM users WHERE phone = ? AND id <> ? AND role = ? LIMIT 1', [phone, req.user.id, user.role]);
     if (matches.length) return res.status(409).json({ message: 'This phone number is already linked to an account with your role' });
-    const code = generateOtp();
-    await cacheSet(`profile:phone:${req.user.id}`, JSON.stringify({ code, phone }), OTP_TTL);
+    const { code, record } = await issueOtpCode(`profile:phone:${req.user.id}`, { phone });
     try {
       await deliverEmailOtp(user.email, code);
+      await otpSet(`profile:phone:${req.user.id}`, record, OTP_TTL);
       return res.json({ message: `Verification code sent to ${maskEmail(user.email)}` });
     } catch (error) {
       console.warn(`[PROFILE OTP] Phone change email delivery failed: ${error.message}`);
@@ -688,7 +734,7 @@ async function verifyPhoneChangeOtp(req, res, next) {
     const [matches] = await db.query('SELECT id FROM users WHERE phone = ? AND id <> ? AND role = ? LIMIT 1', [change.phone, req.user.id, user.role]);
     if (matches.length) return res.status(409).json({ message: 'This phone number is already linked to an account with your role' });
     await db.query('UPDATE users SET phone = ? WHERE id = ?', [change.phone, req.user.id]);
-    await cacheDel(key);
+    await otpDel(key);
     const [[updated]] = await db.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
     res.json({ message: 'Phone number updated', user: publicUser(updated) });
   } catch (error) { next(error); }
@@ -703,10 +749,10 @@ async function requestEmailChangeOtp(req, res, next) {
     if (email === String(user.email).toLowerCase()) return res.status(400).json({ message: 'This is already your email address' });
     const [matches] = await db.query('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [email, req.user.id]);
     if (matches.length) return res.status(409).json({ message: 'This email address is already linked to another account' });
-    const code = generateOtp();
-    await cacheSet(`profile:email:${req.user.id}`, JSON.stringify({ code, email, stage: 'current' }), OTP_TTL);
+    const { code, record } = await issueOtpCode(`profile:email:${req.user.id}`, { email, stage: 'current' });
     try {
       await deliverEmailOtp(user.email, code);
+      await otpSet(`profile:email:${req.user.id}`, record, OTP_TTL);
       return res.json({ stage: 'current', message: `Verification code sent to your current email ${maskEmail(user.email)}` });
     } catch (error) {
       console.warn(`[PROFILE OTP] Current email verification delivery failed: ${error.message}`);
@@ -737,9 +783,11 @@ async function verifyEmailChangeOtp(req, res, next) {
 
     if (change.stage === 'current') {
       const code = generateOtp();
-      await cacheSet(key, JSON.stringify({ ...change, code, stage: 'new' }), OTP_TTL);
+      await otpDel(`otp_attempts:${key}`);
+      await otpSet(key, JSON.stringify({ ...change, code, stage: 'new', createdAt: Date.now() }), OTP_TTL);
       try {
         await deliverEmailOtp(change.email, code);
+        await otpSet(key, JSON.stringify({ ...change, code, stage: 'new', createdAt: Date.now() }), OTP_TTL);
         return res.json({ stage: 'new', message: `Current email verified. A second code was sent to ${maskEmail(change.email)}` });
       } catch (error) {
         console.warn(`[PROFILE OTP] New email verification delivery failed: ${error.message}`);
@@ -757,7 +805,7 @@ async function verifyEmailChangeOtp(req, res, next) {
     const [matches] = await db.query('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [change.email, req.user.id]);
     if (matches.length) return res.status(409).json({ message: 'This email address is already linked to another account' });
     await db.query('UPDATE users SET email = ? WHERE id = ?', [change.email, req.user.id]);
-    await cacheDel(key);
+    await otpDel(key);
     const [[updated]] = await db.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
     res.json({ stage: 'complete', message: 'Email address updated', user: publicUser(updated) });
   } catch (error) { next(error); }

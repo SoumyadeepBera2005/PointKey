@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { 
@@ -50,6 +50,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
   const [devOtp, setDevOtp] = useState('');
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(60);
   const [otpSuccessMsg, setOtpSuccessMsg] = useState('');
+  const inFlightRef = useRef(false);
 
   // Reset states when opening modal or changing initialMode
   useEffect(() => {
@@ -111,7 +112,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
 
   const handleRequestOtp = async (e) => {
     e.preventDefault();
+    if (inFlightRef.current || busy) return;
     if (!validateInput()) return;
+    inFlightRef.current = true;
     setBusy(true);
     setFormError('');
 
@@ -122,7 +125,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
       const data = await login(emailTrim, phoneTrim);
       setMaskedEmail(data.email || emailTrim);
       if (data.dev_otp) setDevOtp(data.dev_otp);
-      setOtpSecondsLeft(60);
+      setOtpSecondsLeft(Number(data.resend_after || 60));
       setOtpSuccessMsg(data.message || 'Verification code sent to your email.');
       setMode('otp');
     } catch (err) {
@@ -132,17 +135,20 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
         setFieldErrors((prev) => ({ ...prev, phone: msg }));
       }
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    const code = otpCode.trim();
+    if (inFlightRef.current || busy) return;
+    const code = otpCode.replace(/\D/g, '').trim();
     if (!code || code.length !== 6) {
       setFormError('Please enter the 6-digit OTP code.');
       return;
     }
+    inFlightRef.current = true;
     setBusy(true);
     setFormError('');
 
@@ -162,12 +168,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
     } catch (err) {
       setFormError(err.response?.data?.message || 'Invalid or expired OTP. Please try again.');
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
 
   const handleResendOtp = async () => {
-    if (busy || otpSecondsLeft > 0) return;
+    if (inFlightRef.current || busy || otpSecondsLeft > 0) return;
+    inFlightRef.current = true;
     setBusy(true);
     setFormError('');
     const emailTrim = formData.email.trim().toLowerCase();
@@ -176,11 +184,13 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
     try {
       const data = await login(emailTrim, phoneTrim);
       if (data.dev_otp) setDevOtp(data.dev_otp);
-      setOtpSecondsLeft(60);
+      setOtpSecondsLeft(Number(data.resend_after || 60));
+      setOtpCode('');
       setOtpSuccessMsg('New verification code sent to your email.');
     } catch (err) {
       setFormError(err.response?.data?.message || 'Failed to resend code.');
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
@@ -431,7 +441,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
 
               <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
                 <span>
-                  Expires in: <strong className="text-slate-800">{formatTime(otpSecondsLeft)}</strong>
+                  {otpSecondsLeft > 0
+                    ? <>Resend in: <strong className="text-slate-800">{formatTime(otpSecondsLeft)}</strong> · Valid 5 min</>
+                    : <>OTP valid for 5 min</>}
                 </span>
                 <button
                   type="button"

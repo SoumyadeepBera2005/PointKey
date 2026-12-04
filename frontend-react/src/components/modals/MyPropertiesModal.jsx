@@ -452,13 +452,13 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
           </div>
 
           {/* Booking & Status Filter Tabs */}
-          {properties.length > 0 && viewFilter === 'ALL' && (
-            <div className="flex items-center gap-2 pt-2 border-b border-[#e5dac4] pb-2 text-xs shrink-0">
+          {properties.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-b border-[#e5dac4] pb-2 text-xs shrink-0">
               <button
                 type="button"
                 onClick={() => { setViewFilter('ALL'); setBookingFilter('ALL'); }}
-                className={`px-3 py-1 rounded-xl font-bold transition ${
-                  bookingFilter === 'ALL'
+                className={`px-3 py-1 rounded-xl font-bold transition cursor-pointer ${
+                  viewFilter === 'ALL' && bookingFilter === 'ALL'
                     ? 'bg-[#17324D] text-white shadow-xs'
                     : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
                 }`}
@@ -468,26 +468,38 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
               <button
                 type="button"
                 onClick={() => { setViewFilter('ALL'); setBookingFilter('UNBOOKED'); }}
-                className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 ${
-                  bookingFilter === 'UNBOOKED'
+                className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  viewFilter === 'UNBOOKED' || (viewFilter === 'ALL' && bookingFilter === 'UNBOOKED')
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'bg-white text-emerald-800 hover:bg-emerald-50 border border-emerald-200'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                Live &amp; Available ({properties.filter((p) => p.booking_status !== 'BOOKED').length})
+                Live &amp; Available ({properties.filter((p) => String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase() === 'VERIFIED' && String(p.booking_status || '').toUpperCase() !== 'BOOKED').length})
               </button>
               <button
                 type="button"
                 onClick={() => { setViewFilter('ALL'); setBookingFilter('BOOKED'); }}
-                className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 ${
-                  bookingFilter === 'BOOKED'
+                className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  viewFilter === 'BOOKED' || (viewFilter === 'ALL' && bookingFilter === 'BOOKED')
                     ? 'bg-purple-700 text-white shadow-xs'
                     : 'bg-white text-purple-800 hover:bg-purple-50 border border-purple-200'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
-                Booked Properties ({properties.filter((p) => p.booking_status === 'BOOKED').length})
+                Booked Properties ({properties.filter((p) => String(p.booking_status || '').toUpperCase() === 'BOOKED').length})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setViewFilter('PENDING'); setBookingFilter('ALL'); }}
+                className={`px-3 py-1 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  viewFilter === 'PENDING'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'bg-white text-amber-800 hover:bg-amber-50 border border-amber-200'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                Under Review ({properties.filter((p) => ['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase())).length})
               </button>
             </div>
           )}
@@ -520,18 +532,34 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                   <span>Post Your Property Free</span>
                 </button>
               </div>
-            ) : (
-              properties
-                .filter((p) => {
-                  const verification = String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase();
-                  if (viewFilter === 'PENDING') return ['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(verification);
-                  if (viewFilter === 'UNBOOKED') return verification === 'VERIFIED' && String(p.booking_status || '').toUpperCase() !== 'BOOKED';
-                  if (viewFilter === 'BOOKED') return String(p.booking_status || '').toUpperCase() === 'BOOKED';
-                  if (bookingFilter === 'BOOKED') return p.booking_status === 'BOOKED';
-                  if (bookingFilter === 'UNBOOKED') return p.booking_status !== 'BOOKED';
-                  return true;
-                })
-                .map((prop) => {
+            ) : (() => {
+              const filteredProperties = properties.filter((p) => {
+                const verification = String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase();
+                if (viewFilter === 'PENDING') return ['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(verification);
+                if (viewFilter === 'UNBOOKED' || bookingFilter === 'UNBOOKED') return verification === 'VERIFIED' && String(p.booking_status || '').toUpperCase() !== 'BOOKED';
+                if (viewFilter === 'BOOKED' || bookingFilter === 'BOOKED') return String(p.booking_status || '').toUpperCase() === 'BOOKED';
+                return true;
+              });
+
+              if (filteredProperties.length === 0) {
+                return (
+                  <div className="py-10 px-4 text-center space-y-3 my-auto">
+                    <h3 className="text-sm font-black text-slate-700">No properties in this tab</h3>
+                    <p className="text-xs text-slate-500">
+                      You have {properties.length} posted {properties.length === 1 ? 'property' : 'properties'}. Switch tabs above or view all properties.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => { setViewFilter('ALL'); setBookingFilter('ALL'); }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#17324D] hover:bg-slate-900 text-white text-xs font-bold transition cursor-pointer"
+                    >
+                      <span>Show All ({properties.length})</span>
+                    </button>
+                  </div>
+                );
+              }
+
+              return filteredProperties.map((prop) => {
                 const status = String(prop.verification_status || (prop.verified ? 'VERIFIED' : 'PENDING')).toUpperCase();
                 const isExpanded = expandedId === prop.id;
                 const safePhotos = getSafePhotos(prop.photos);
@@ -752,8 +780,8 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                     </div>
                   </div>
                 );
-              })
-            )}
+              });
+            })()}
           </div>
 
           {/* Footer */}

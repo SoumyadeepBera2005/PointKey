@@ -118,7 +118,8 @@ export default function Navbar({
   const manualLocationSelection = useRef(false);
   const [selectedLocationName, setSelectedLocationName] = useState(() => {
     try {
-      return localStorage.getItem('prent_selected_location') || 'Kolkata';
+      const saved = localStorage.getItem('prent_selected_location');
+      return saved && !['All', 'All Cities', 'All Locations'].includes(saved) ? saved : 'Kolkata';
     } catch {
       return 'Kolkata';
     }
@@ -1225,7 +1226,7 @@ export default function Navbar({
               href="#top"
               onClick={(e) => {
                 e.preventDefault();
-                if (onSelectLocation) onSelectLocation('All');
+                if (onSelectLocation) onSelectLocation('Kolkata');
                 onSwitchPillar?.('SearchKart');
                 navigate('/');
               }}

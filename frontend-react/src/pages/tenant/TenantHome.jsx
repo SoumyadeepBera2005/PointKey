@@ -257,7 +257,7 @@ export default function TenantHome() {
   const [selectedCity, setSelectedCity] = useState(() => {
     try {
       const saved = localStorage.getItem('prent_selected_location');
-      if (saved) return saved;
+      if (saved && !['All', 'All Cities', 'All Locations'].includes(saved)) return saved;
       return 'Kolkata';
     } catch {
       return 'Kolkata';

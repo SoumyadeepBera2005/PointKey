@@ -79,27 +79,11 @@ export default function AdminDashboard() {
     api.get('/admin/verification-queue').then(({ data }) => setQueue(data.queue || [])).catch(() => { });
     api.get('/admin/properties/pending').then(({ data }) => {
       const dbProps = (data.properties || []).map(sanitizePropMedia);
-      let localPending = [];
+      // Backend /admin/properties/pending is authoritative: do not resurrect already-verified/booked/deleted properties from stale localStorage
       try {
-        localPending = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');
-        localPending = localPending.map(sanitizePropMedia);
+        localStorage.setItem('prent_pending_admin_properties', JSON.stringify(dbProps));
       } catch { }
-
-      // Authoritative merge: DB properties take priority
-      const propMap = new Map();
-      dbProps.forEach((p) => { if (p && p.id) propMap.set(String(p.id), p); });
-      localPending.forEach((lp) => {
-        if (!lp || !lp.id) return;
-        const key = String(lp.id);
-        if (!propMap.has(key)) {
-          propMap.set(key, lp);
-        }
-      });
-      const combined = Array.from(propMap.values());
-      try {
-        localStorage.setItem('prent_pending_admin_properties', JSON.stringify(combined));
-      } catch { }
-      setPendingProps(combined);
+      setPendingProps(dbProps);
     }).catch(() => {
       try {
         let localPending = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');

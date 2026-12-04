@@ -50,6 +50,9 @@ async function requestVisit(req, res, next) {
       [property_id]
     );
     if (!property) return res.status(404).json({ message: 'Property not found' });
+    if (String(property.owner_id) === String(req.user.id)) {
+      return res.status(403).json({ message: 'Owners cannot request a visit to their own property.' });
+    }
     if (String(property.booking_status || '').toUpperCase() === 'BOOKED') {
       return res.status(409).json({ message: 'This property has already been booked.' });
     }

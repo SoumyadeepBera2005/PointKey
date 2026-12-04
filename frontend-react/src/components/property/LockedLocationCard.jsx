@@ -43,7 +43,7 @@ export default function LockedLocationCard({ propertyId }) {
         </div>
         <h3 className="text-lg font-extrabold text-navy">Exact location &amp; owner contact locked</h3>
         <p className="mx-auto mt-1 max-w-sm text-xs text-slate-600">
-          Pay the refundable unlock amount to see the exact Google Maps pin, owner name, phone/WhatsApp and email — plus book a visit.
+          Pay ₹100 (100% refundable) to see the exact Google Maps pin, owner name, phone/WhatsApp and email — plus book a visit.
         </p>
 
         {isSuspended && (
@@ -68,7 +68,7 @@ export default function LockedLocationCard({ propertyId }) {
           onClick={handlePayClick}
           className={`btn-primary mt-5 w-full sm:w-auto ${isSuspended || isBlocked ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}`}
         >
-          {isSuspended ? 'Payment Disabled (Suspended)' : isBlocked ? 'Permanently Blocked' : 'Pay & Unlock Property'}
+          {isSuspended ? 'Payment Disabled (Suspended)' : isBlocked ? 'Permanently Blocked' : 'Pay ₹100 & Unlock Property'}
         </Link>
         <p className="mt-2 text-[10px] font-medium text-navy/60">100% refundable if your room is not confirmed</p>
       </div>

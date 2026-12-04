@@ -49,7 +49,7 @@ function isVerifiedProperty(property) {
 }
 
 function getSafeRouteProperty(property, id) {
-  if (!property || String(property.id) !== String(id)) return null;
+  if (!property || (String(property.id) !== String(id) && String(property.property_code) !== String(id))) return null;
   if (!isVerifiedProperty(property)) return null;
   // Route state improves perceived speed, but the server remains authoritative
   // for the address, verification docs, and owner contact privacy gate.
@@ -186,6 +186,9 @@ export default function PropertyDetails() {
   const [submittingVisit, setSubmittingVisit] = useState(false);
 
   useEffect(() => {
+    // Do not carry the previous property's paid/unlocked UI state to a new ID.
+    setUnlocked(false);
+    setBookedByOther(false);
     const cachedProperty = getCachedProperty(id);
     const routeProperty = getSafeRouteProperty(
       getRichestVerifiedProperty(id, routerLocation.state?.property, cachedProperty),
@@ -209,17 +212,6 @@ export default function PropertyDetails() {
       setProperty(null);
       setLoading(true);
     }
-    const unlockKey = user?.id ? `prent_unlocked_properties:${user.id}` : null;
-    const isLocallyUnlocked = (() => {
-      if (!unlockKey) return false;
-      try {
-        const unlockedLocal = JSON.parse(localStorage.getItem(unlockKey) || '[]');
-        return unlockedLocal.includes(String(id));
-      } catch {
-        return false;
-      }
-    })();
-
     api.get(`/properties/${id}`)
       .then(({ data }) => {
         if (data?.booked_by_other && !data?.unlocked) {
@@ -313,24 +305,32 @@ export default function PropertyDetails() {
               navigate('/tenant', { replace: true });
               return;
             }
+            const safeMatched = getSafeRouteProperty(matched, id);
+            if (!safeMatched) {
+              setProperty(null);
+              setUnlocked(false);
+              setToast({ type: 'info', message: 'This property will be available after admin verification.' });
+              navigate('/tenant', { replace: true });
+              return;
+            }
             let photos = [];
             try {
-              photos = typeof matched.photos === 'string' ? JSON.parse(matched.photos) : (Array.isArray(matched.photos) ? matched.photos : []);
+              photos = typeof safeMatched.photos === 'string' ? JSON.parse(safeMatched.photos) : (Array.isArray(safeMatched.photos) ? safeMatched.photos : []);
             } catch { }
-            if (photos.length > 0) matched.photos = photos;
-            const mediaList = getPropertyMedia(matched);
+            if (photos.length > 0) safeMatched.photos = photos;
+            const mediaList = getPropertyMedia(safeMatched);
 
             setProperty({
-              ...matched,
-              cover_url: resolveMediaUrl(matched.cover_url),
-              video_url: resolveMediaUrl(matched.video_url),
-              rent_amount: matched.rent_amount || matched.price,
-              advance_amount: matched.advance_amount || matched.deposit,
-              locality: matched.locality,
-              city: matched.city,
+              ...safeMatched,
+              cover_url: resolveMediaUrl(safeMatched.cover_url),
+              video_url: resolveMediaUrl(safeMatched.video_url),
+              rent_amount: safeMatched.rent_amount || safeMatched.price,
+              advance_amount: safeMatched.advance_amount || safeMatched.deposit,
+              locality: safeMatched.locality,
+              city: safeMatched.city,
               media: mediaList,
             });
-            setUnlocked(Boolean(isLocallyUnlocked));
+            setUnlocked(false);
             return;
           }
         } catch { }
@@ -362,22 +362,28 @@ export default function PropertyDetails() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Real-time synchronization: live status & unlock update without page refresh
+  // Refresh access from the API after a payment signal. Local browser flags are
+  // never sufficient proof to reveal private location/contact details.
   useEffect(() => {
-    const handleUnlock = () => {
+    const refreshPropertyAccess = async () => {
       try {
-        const unlockedLocal = JSON.parse(localStorage.getItem('prent_unlocked_properties') || '[]');
-        if (unlockedLocal.includes(String(id))) {
-          setUnlocked(true);
-        }
-      } catch {}
+        const { data } = await api.get(`/properties/${id}`);
+        if (data?.property) setProperty(data.property);
+        setUnlocked(Boolean(data?.unlocked));
+        setBookedByOther(Boolean(data?.booked_by_other));
+      } catch (error) {
+        setProperty((current) => getSafeRouteProperty(current, id) || current);
+        setUnlocked(false);
+        setBookedByOther(Boolean(error?.response?.data?.booked_by_other || error?.response?.data?.property_unavailable));
+      }
     };
 
+    const handleUnlock = () => refreshPropertyAccess();
     window.addEventListener('prent_property_unlocked', handleUnlock);
 
     const unsubscribe = subscribeRealtime((event) => {
       if (event?.type === 'PROPERTY_UNLOCKED' && String(event.payload?.property_id) === String(id)) {
-        setUnlocked(true);
+        refreshPropertyAccess();
       }
       if (
         (event?.type === 'PROPERTY_STATUS' || event?.type === 'PROPERTY_SYNC') &&
@@ -514,6 +520,14 @@ export default function PropertyDetails() {
   const handleOpenVisitModal = () => {
     if (!user) {
       openAuthModal?.('input', 'tenant', 'Please log in to request a property visit.');
+      return;
+    }
+    if (isOwnProperty) {
+      setToast({ type: 'info', message: 'Owners cannot request a visit to their own listing.' });
+      return;
+    }
+    if (!unlockedForCurrentProperty) {
+      handlePayClick();
       return;
     }
     if (isSuspended || isBlocked) {
@@ -669,6 +683,13 @@ export default function PropertyDetails() {
     );
   }
 
+  const propertyMatchesRoute = Boolean(
+    property && (String(property.id) === String(id) || String(property.property_code) === String(id))
+  );
+  const displayProperty = propertyMatchesRoute ? property : initialProperty;
+  const unlockedForCurrentProperty = propertyMatchesRoute && unlocked;
+  const bookedByOtherForCurrentProperty = propertyMatchesRoute && bookedByOther;
+
   if (bookedByOther && !property) {
     return (
       <div className="min-h-screen bg-[#f6efdf] text-[#141414]">
@@ -695,7 +716,7 @@ export default function PropertyDetails() {
     );
   }
 
-  if (!property) {
+  if (!displayProperty) {
     return (
       <div className="min-h-screen bg-surface">
         <Navbar />
@@ -704,7 +725,8 @@ export default function PropertyDetails() {
     );
   }
 
-  const p = property;
+  const p = displayProperty;
+  const isOwnProperty = Boolean(user?.id && String(p.owner_id || p.ownerId) === String(user.id));
   const category = String(p.category || p.property_type || '').trim().toUpperCase();
   const isFlat = category === 'FLAT';
   const isMess = category === 'PG' || /MESS|HOSTEL|PG/i.test(String(p.sub_type || p.type || ''));
@@ -767,7 +789,7 @@ export default function PropertyDetails() {
   const transportModes = (Array.isArray(p.transport) ? p.transport : Array.isArray(landmarks.transport) ? landmarks.transport : [])
     .map((item) => typeof item === 'string' ? item : Array.isArray(item) ? item[1] : item?.name)
     .filter(hasDisplayValue);
-  const ownerDetails = unlocked ? [
+  const ownerDetails = unlockedForCurrentProperty ? [
     { label: 'Owner name', value: firstProvided(p.owner_name, p.owner) },
     { label: 'Contact number', value: firstProvided(p.owner_phone, p.owner_whatsapp, p.contact) },
     { label: 'Email ID', value: firstProvided(p.owner_email) },
@@ -817,7 +839,7 @@ export default function PropertyDetails() {
   };
 
   const handleContactClick = () => {
-    if (!unlocked) {
+    if (!unlockedForCurrentProperty) {
       handlePayClick();
       return;
     }
@@ -1098,7 +1120,7 @@ export default function PropertyDetails() {
                 <h1 className="text-xl sm:text-3xl font-black text-slate-800">{p.title}</h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-black text-emerald-800"><ShieldCheck size={12} /> VERIFIED PROPERTY</span>
               </div>
-              {propertyLocation && <div className="mt-1 flex items-center gap-1.5 text-sm text-[#5b5547]"><MapPin size={15} className="text-[#1f4d3f]" /><span>{propertyLocation}</span>{!unlocked && <span className="text-xs text-slate-400">— exact address locked</span>}</div>}
+              {propertyLocation && <div className="mt-1 flex items-center gap-1.5 text-sm text-[#5b5547]"><MapPin size={15} className="text-[#1f4d3f]" /><span>{propertyLocation}</span>{!unlockedForCurrentProperty && <span className="text-xs text-slate-400">— exact address locked</span>}</div>}
               {ratingValue !== null && Number.isFinite(ratingValue) && <div className="mt-1 flex items-center gap-2"><RatingStars value={ratingValue} /><span className="text-xs font-bold text-slate-600">({ratingValue.toFixed(2)} / 5.0)</span></div>}
             </div>
             {propertyType && <span className="max-w-sm rounded-xl bg-[#fbf7f0] px-3 py-2 text-xs font-bold text-slate-700">{propertyType}</span>}
@@ -1243,22 +1265,24 @@ export default function PropertyDetails() {
 
           {/* Google Maps Embed / Lock Container */}
           <div className="relative h-72 sm:h-80 w-full rounded-2xl overflow-hidden border border-[#ebe1c9] bg-gradient-to-br from-[#f6efdf] to-[#e3ecdf] shadow-inner">
-            {!unlocked ? (
+            {!unlockedForCurrentProperty ? (
               // Map Lock Screen matching video
               <div className="absolute inset-0 flex items-center justify-center p-4 bg-white/70 backdrop-blur-xs">
                 <div className="max-w-xs rounded-2xl border border-[#ebe1c9] bg-white p-5 text-center shadow-2xl">
                   <div className="text-4xl">📍</div>
-                  <h3 className="mt-2 text-base font-black text-slate-800">Exact location locked</h3>
+                  <h3 className="mt-2 text-base font-black text-slate-800">{isOwnProperty ? 'Your property listing' : 'Exact location locked'}</h3>
                   <p className="mt-1 text-xs text-[#5b5547] leading-relaxed">
-                    Pay the unlock fee to reveal the exact Google Maps location and verified owner details.
+                    {isOwnProperty ? 'Manage your property details from My Properties.' : 'Pay ₹100 unlock fee to reveal the exact Google Maps location and verified owner details.'}
                   </p>
-                  <button
-                    type="button"
-                    onClick={handlePayClick}
-                    className="mt-3.5 w-full rounded-xl py-2 px-3 bg-[#1f4d3f] text-white text-xs font-black hover:bg-[#17324D] transition cursor-pointer"
-                  >
-                    Unlock Location & Owner
-                  </button>
+                  {!isOwnProperty && (
+                    <button
+                      type="button"
+                      onClick={handlePayClick}
+                      className="mt-3.5 w-full rounded-xl py-2 px-3 bg-[#1f4d3f] text-white text-xs font-black hover:bg-[#17324D] transition cursor-pointer"
+                    >
+                      Unlock Location & Owner
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1278,7 +1302,7 @@ export default function PropertyDetails() {
             )}
           </div>
 
-          {unlocked && (
+          {unlockedForCurrentProperty && (
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold text-emerald-700">
               <span className="flex items-center gap-1">
                 <CheckCircle2 size={14} /> Exact Google Maps location unlocked
@@ -1300,28 +1324,28 @@ export default function PropertyDetails() {
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
               <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Owner name</small>
               <strong className="mt-1 block text-sm font-black text-slate-800 truncate">
-                {unlocked ? (p.owner_name || 'Not provided') : '🔒 Locked'}
+                {unlockedForCurrentProperty ? (p.owner_name || 'Not provided') : '🔒 Locked'}
               </strong>
             </div>
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
               <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Gender</small>
               <strong className="mt-1 block text-sm font-black text-slate-800">
-                {unlocked ? (p.owner_gender || p.ownerGender || 'Landlord') : '🔒 Locked'}
+                {unlockedForCurrentProperty ? (p.owner_gender || p.ownerGender || 'Landlord') : '🔒 Locked'}
               </strong>
             </div>
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
               <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Contact number</small>
               <strong className="mt-1 block text-sm font-black text-slate-800 truncate">
-                {unlocked ? ((p.owner_phone ? (String(p.owner_phone).startsWith('+') ? p.owner_phone : `+91 ${p.owner_phone}`) : 'Not provided')) : '🔒 Locked'}
+                {unlockedForCurrentProperty ? ((p.owner_phone ? (String(p.owner_phone).startsWith('+') ? p.owner_phone : `+91 ${p.owner_phone}`) : 'Not provided')) : '🔒 Locked'}
               </strong>
             </div>
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
               <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">WhatsApp number</small>
               <strong className="mt-1 block text-sm font-black text-slate-800 truncate">
-                {unlocked ? (p.owner_whatsapp ? (String(p.owner_whatsapp).startsWith('+') ? p.owner_whatsapp : `+91 ${p.owner_whatsapp}`) : 'Not provided') : 'Locked'}
+                {unlockedForCurrentProperty ? (p.owner_whatsapp ? (String(p.owner_whatsapp).startsWith('+') ? p.owner_whatsapp : `+91 ${p.owner_whatsapp}`) : 'Not provided') : 'Locked'}
               </strong>
             </div>
-            {unlocked && p.owner_alt_phone && (
+            {unlockedForCurrentProperty && p.owner_alt_phone && (
               <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
                 <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Alternate number</small>
                 <strong className="mt-1 block text-sm font-black text-slate-800 truncate">{String(p.owner_alt_phone).startsWith('+') ? p.owner_alt_phone : `+91 ${p.owner_alt_phone}`}</strong>
@@ -1330,7 +1354,7 @@ export default function PropertyDetails() {
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
               <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Email ID</small>
               <strong className="mt-1 block text-sm font-black text-slate-800 truncate">
-                {unlocked ? (p.owner_email || 'Not provided') : '🔒 Locked'}
+                {unlockedForCurrentProperty ? (p.owner_email || 'Not provided') : '🔒 Locked'}
               </strong>
             </div>
           </div>
@@ -1342,7 +1366,7 @@ export default function PropertyDetails() {
             {hasDisplayValue(rentAmount) && <div className="mt-3 text-3xl font-black text-[#e08a1e]">{formatINR(rentAmount)}<span className="text-xs font-semibold text-slate-500"> /month</span></div>}
             {heroFacts.length > 0 && <div className="mt-4 grid grid-cols-2 gap-2">{heroFacts.map((fact) => <div key={fact.label} className="property-hover-card rounded-xl border border-[#ebe1c9] bg-[#fbf7f0] p-2.5"><small className="block text-[9px] font-semibold uppercase tracking-wider text-[#5b5547]">{fact.label}</small><b className="mt-0.5 block text-[11px] font-black text-slate-800">{fact.value}</b></div>)}</div>}
             <div className="mt-4">
-              {bookedByOther ? <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-center text-xs font-bold text-rose-800">Already booked by another tenant.</div> : !unlocked ? <div className="space-y-2"><button type="button" onClick={handlePayClick} className="w-full rounded-xl bg-gradient-to-r from-[#1f4d3f] via-[#e08a1e] to-[#1f2f6b] px-3 py-3 text-xs font-black text-white shadow-lg transition hover:opacity-95"><Lock size={14} className="mr-1 inline" />Unlock exact location + owner contact</button><p className="text-center text-[10px] font-semibold text-slate-400">100% refundable if your room is not confirmed</p></div> : <div>{renderVisitCard()}<p className="mt-2 text-center text-[10px] font-semibold text-slate-400">Choose a time to visit this property</p></div>}
+              {bookedByOtherForCurrentProperty ? <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-center text-xs font-bold text-rose-800">Already booked by another tenant.</div> : isOwnProperty ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center text-xs font-semibold text-slate-600">This is your listing. Visit requests are for interested tenants.</div> : !unlockedForCurrentProperty ? <div className="space-y-2"><button type="button" onClick={handlePayClick} className="w-full rounded-xl bg-gradient-to-r from-[#1f4d3f] via-[#e08a1e] to-[#1f2f6b] px-3 py-3 text-xs font-black text-white shadow-lg transition hover:opacity-95"><Lock size={14} className="mr-1 inline" />Pay ₹100 &amp; Unlock Location + Contact</button><p className="text-center text-[10px] font-semibold text-slate-400">100% refundable if your room is not confirmed</p></div> : <div>{renderVisitCard()}<p className="mt-2 text-center text-[10px] font-semibold text-slate-400">Choose a time to visit this property</p></div>}
             </div>
             {/* Rate and report controls directly below the unlock action */}
             <section className="mt-4 rounded-2xl bg-white border border-[#1f4d3f]/25 p-4 shadow-sm flex flex-col gap-3">

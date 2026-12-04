@@ -2,8 +2,8 @@ const db = require('../config/db');
 
 /**
  * Privacy guard: exact address + owner contact details are only sent to the
- * frontend when the tenant has a SUCCESS (or REFUND_REQUESTED) payment for
- * this property, or the requester is the owner/admin.
+ * frontend when the tenant has an active SUCCESS payment for this property,
+ * or the requester is the property owner/admin.
  * Attaches req.isPropertyUnlocked.
  */
 async function applyPropertyPrivacy(req, res, next) {
@@ -13,19 +13,23 @@ async function applyPropertyPrivacy(req, res, next) {
     const userRole = String(req.user ? req.user.role : 'GUEST').toUpperCase();
 
     let isUnlocked = false;
+    let canViewPrivate = false;
 
     if (userRole === 'ADMIN') {
-      isUnlocked = true;
+      canViewPrivate = true;
     } else if (userId && (userRole.includes('OWNER') || userRole.includes('BUILDER'))) {
       const [[prop]] = await db.query('SELECT owner_id FROM properties WHERE id = ?', [propertyId]);
       if (prop && prop.owner_id === userId) {
-        isUnlocked = true;
+        // Owners can inspect their own submitted details, but this is not a
+        // tenant unlock payment and must not enable tenant-only actions.
+        canViewPrivate = true;
       } else {
         const [payments] = await db.query(
           `SELECT id FROM payments
            WHERE payer_id = ? AND property_id = ?
              AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
-             AND status IN ('SUCCESS','REFUND_REQUESTED','REFUNDED')
+             AND status = 'SUCCESS'
+             AND owner_unbooked_at IS NULL
            LIMIT 1`,
           [userId, propertyId]
         );
@@ -36,7 +40,8 @@ async function applyPropertyPrivacy(req, res, next) {
         `SELECT id FROM payments
          WHERE payer_id = ? AND property_id = ?
            AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
-           AND status IN ('SUCCESS','REFUND_REQUESTED','REFUNDED')
+           AND status = 'SUCCESS'
+           AND owner_unbooked_at IS NULL
          LIMIT 1`,
         [userId, propertyId]
       );
@@ -44,6 +49,7 @@ async function applyPropertyPrivacy(req, res, next) {
     }
 
     req.isPropertyUnlocked = isUnlocked;
+    req.canViewPropertyPrivate = canViewPrivate || isUnlocked;
     next();
   } catch (error) {
     next(error);

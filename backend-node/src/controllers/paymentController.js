@@ -6,6 +6,7 @@ const { ensureSchemaReady } = require('../config/ensureSchema');
 const { dispatchUserStatusNotification } = require('./adminController');
 
 const OWNER_BOOKING_FEE_INR = 500;
+const TENANT_PROPERTY_UNLOCK_FEE_INR = 100;
 
 function normalizePaymentMethod(method) {
   const m = String(method || 'UPI').trim().toUpperCase();
@@ -80,8 +81,8 @@ async function checkout(req, res, next) {
       });
     }
 
-    // Server-authoritative advance/unlock amount (prevents client price tampering)
-    const amount = Number(property.advance_amount) > 0 ? Number(property.advance_amount) : 1000;
+    // Fixed fee per property for unlocking exact location and owner details.
+    const amount = TENANT_PROPERTY_UNLOCK_FEE_INR;
     let orderId;
     let sandbox = false;
 
@@ -258,6 +259,28 @@ async function ownerBookingCheckout(req, res, next) {
       return res.status(409).json({ message: 'This property is already marked as Booked.' });
     }
 
+    // Abandoned Razorpay orders should not block a later retry forever.
+    await db.query(
+      `UPDATE payments SET status = 'FAILED'
+       WHERE property_id = ? AND payment_type = 'OWNER_BOOKING_FEE'
+         AND status = 'PENDING' AND created_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)`,
+      [property_id]
+    );
+    const [[existingOwnerFee]] = await db.query(
+      `SELECT id, gateway_order_id, status FROM payments
+       WHERE property_id = ? AND payment_type = 'OWNER_BOOKING_FEE'
+         AND owner_unbooked_at IS NULL AND status IN ('PENDING', 'SUCCESS')
+       ORDER BY created_at DESC LIMIT 1`,
+      [property_id]
+    );
+    if (existingOwnerFee) {
+      return res.status(409).json({
+        message: existingOwnerFee.status === 'SUCCESS'
+          ? 'The owner booking fee for this property has already been paid.'
+          : 'A booking fee payment is already pending for this property. Complete or cancel that payment first.',
+      });
+    }
+
     if (visit_id) {
       const [[visit]] = await db.query('SELECT id, property_id FROM visit_bookings WHERE id = ?', [visit_id]);
       if (visit && String(visit.property_id) !== String(property_id)) {
@@ -353,6 +376,43 @@ async function ownerBookingVerify(req, res, next) {
       return res.status(403).json({ message: 'Forbidden' });
     }
 
+    if (payment.status === 'SUCCESS' && !payment.owner_unbooked_at && String(prop.booking_status || '').toUpperCase() === 'BOOKED') {
+      await conn.commit();
+      return res.json({
+        message: 'Booking fee already verified for this property.',
+        status: 'SUCCESS',
+        booking_status: 'BOOKED',
+        gateway_txn_id: payment.gateway_txn_id,
+        payment_id: payment.id,
+        amount: OWNER_BOOKING_FEE_INR,
+      });
+    }
+    if (payment.status !== 'PENDING') {
+      await conn.rollback();
+      return res.status(409).json({ message: 'This booking fee payment is no longer pending.' });
+    }
+
+    const [[alreadyBookedFee]] = await conn.query(
+      `SELECT id FROM payments
+       WHERE property_id = ? AND payment_type = 'OWNER_BOOKING_FEE'
+         AND status = 'SUCCESS' AND owner_unbooked_at IS NULL AND id <> ?
+       LIMIT 1`,
+      [payment.property_id, payment.id]
+    );
+    if (String(prop.booking_status || '').toUpperCase() === 'BOOKED' || alreadyBookedFee) {
+      const txnId = razorpay_payment_id || `txn_owner_conflict_${Date.now()}`;
+      await conn.query(
+        `UPDATE payments SET status = ?, gateway_txn_id = ?, refund_reason = ?, refund_requested_at = NOW()
+         WHERE id = ?`,
+        [isSandbox ? 'FAILED' : 'REFUND_REQUESTED', txnId, 'Property was already booked by another completed payment', payment.id]
+      );
+      await conn.commit();
+      return res.status(409).json({
+        message: 'This property has already been booked. The captured payment was sent for refund review.',
+        already_booked: true,
+      });
+    }
+
     const txnId = razorpay_payment_id || `txn_owner_sandbox_${Date.now()}`;
     await conn.query(
       "UPDATE payments SET status = 'SUCCESS', gateway_txn_id = ? WHERE id = ?",
@@ -432,8 +492,41 @@ async function webhook(req, res) {
       const [[payRow]] = await db.query('SELECT * FROM payments WHERE gateway_order_id = ?', [entity.order_id]);
       if (payRow) {
         if (payRow.payment_type === 'OWNER_BOOKING_FEE') {
-          await db.query("UPDATE payments SET status = 'SUCCESS', gateway_txn_id = ? WHERE id = ?", [entity.id, payRow.id]);
-          await db.query("UPDATE properties SET booking_status = 'BOOKED' WHERE id = ?", [payRow.property_id]);
+          const conn = await db.getConnection();
+          try {
+            await conn.beginTransaction();
+            const [[prop]] = await conn.query(
+              'SELECT booking_status FROM properties WHERE id = ? FOR UPDATE',
+              [payRow.property_id]
+            );
+            const [[otherFee]] = await conn.query(
+              `SELECT id FROM payments
+               WHERE property_id = ? AND payment_type = 'OWNER_BOOKING_FEE'
+                 AND status = 'SUCCESS' AND owner_unbooked_at IS NULL AND id <> ?
+               LIMIT 1`,
+              [payRow.property_id, payRow.id]
+            );
+            if (!prop || String(prop.booking_status || '').toUpperCase() === 'BOOKED' || otherFee) {
+              await conn.query(
+                `UPDATE payments SET status = 'REFUND_REQUESTED', gateway_txn_id = ?,
+                   refund_reason = 'Property was already booked by another completed payment', refund_requested_at = NOW()
+                 WHERE id = ? AND status = 'PENDING'`,
+                [entity.id, payRow.id]
+              );
+            } else {
+              await conn.query(
+                "UPDATE payments SET status = 'SUCCESS', gateway_txn_id = ? WHERE id = ? AND status = 'PENDING'",
+                [entity.id, payRow.id]
+              );
+              await conn.query("UPDATE properties SET booking_status = 'BOOKED' WHERE id = ?", [payRow.property_id]);
+            }
+            await conn.commit();
+          } catch (e) {
+            try { await conn.rollback(); } catch {}
+            throw e;
+          } finally {
+            conn.release();
+          }
           await cacheFlushPrefix('search:');
           await cacheFlushPrefix('prop:');
         } else {

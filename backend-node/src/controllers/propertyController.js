@@ -83,6 +83,7 @@ const PRIVATE_DOC_KEYS = [
   'electricity_bill_url',
 ];
 const PRIVATE_OWNER_CONTACT_KEYS = [
+  'owner_name',
   'owner_phone',
   'owner_whatsapp',
   'owner_email',
@@ -541,6 +542,13 @@ async function setBookingStatus(req, res, next) {
            AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
            AND status = 'SUCCESS'
            AND owner_unbooked_at IS NULL`,
+        [req.params.id]
+      );
+      await conn.query(
+        `UPDATE payments
+         SET owner_unbooked_at = NOW()
+         WHERE property_id = ? AND payment_type = 'OWNER_BOOKING_FEE'
+           AND status = 'SUCCESS' AND owner_unbooked_at IS NULL`,
         [req.params.id]
       );
       await conn.query(

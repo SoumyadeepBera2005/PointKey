@@ -288,8 +288,8 @@ export default function PaymentCheckout() {
               <p className="font-bold text-slate-800">{property.title}</p>
               <p className="text-xs text-slate-500">{property.locality}, {property.city} · {property.property_code}</p>
               <div className="mt-2 flex items-baseline justify-between border-t border-slate-200 pt-2">
-                <span className="text-xs text-slate-500">Unlock amount (advance)</span>
-                <span className="text-lg font-extrabold text-trust">{formatINR(property.advance_amount)}</span>
+                <span className="text-xs text-slate-500">Property details unlock fee</span>
+                <span className="text-lg font-extrabold text-trust">{formatINR(100)}</span>
               </div>
             </div>
           )}
@@ -335,7 +335,7 @@ export default function PaymentCheckout() {
             ))}
           </div>
           <Button className={`mt-5 w-full ${alreadyBooked || isSuspended || isBlocked ? '!bg-slate-400 !cursor-not-allowed hover:!bg-slate-400' : ''}`} onClick={pay} disabled={busy || alreadyBooked || isSuspended || isBlocked}>
-            {busy ? <Loader2 className="animate-spin" size={18} /> : alreadyBooked ? 'Already Booked' : isSuspended ? 'Payment Disabled (Account Suspended)' : isBlocked ? 'Permanently Blocked' : <>Pay {property ? formatINR(property.advance_amount) : ''} &amp; Unlock</>}
+            {busy ? <Loader2 className="animate-spin" size={18} /> : alreadyBooked ? 'Already Booked' : isSuspended ? 'Payment Disabled (Account Suspended)' : isBlocked ? 'Permanently Blocked' : <>Pay {formatINR(100)} &amp; Unlock</>}
           </Button>
           <p className="mt-2 text-center text-[10px] text-slate-400">Payments processed securely by Razorpay. Never share your OTP/PIN.</p>
         </div>

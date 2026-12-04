@@ -204,6 +204,29 @@ export default function Navbar({
   const [activityModalMode, setActivityModalMode] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeModal, setActiveModal] = useState(null); // 'addressBook' | 'payments' | 'refunds' | 'history' | 'support'
+  const [activeMega, setActiveMega] = useState(null);
+  const megaCloseTimerRef = useRef(null);
+
+  const openMegaMenu = (key) => {
+    if (megaCloseTimerRef.current) clearTimeout(megaCloseTimerRef.current);
+    setActiveMega(key);
+  };
+
+  const scheduleCloseMegaMenu = () => {
+    if (megaCloseTimerRef.current) clearTimeout(megaCloseTimerRef.current);
+    megaCloseTimerRef.current = setTimeout(() => {
+      setActiveMega(null);
+    }, 160);
+  };
+
+  const closeMegaMenuImmediately = () => {
+    if (megaCloseTimerRef.current) clearTimeout(megaCloseTimerRef.current);
+    setActiveMega(null);
+  };
+
+  useEffect(() => () => {
+    if (megaCloseTimerRef.current) clearTimeout(megaCloseTimerRef.current);
+  }, []);
 
   // Notifications
   const [notifications, setNotifications] = useState([]);
@@ -837,7 +860,7 @@ export default function Navbar({
         }
 
         .nav-trigger:hover,
-        .nav-group:hover .nav-trigger {
+        .nav-group.is-open .nav-trigger {
           color: #FFB347 !important;
           background: rgba(255, 255, 255, 0.15);
           text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
@@ -850,7 +873,7 @@ export default function Navbar({
           transition: transform 0.2s ease;
         }
 
-        .nav-group:hover .nav-trigger .chevron {
+        .nav-group.is-open .nav-trigger .chevron {
           transform: rotate(180deg);
         }
 
@@ -859,7 +882,8 @@ export default function Navbar({
           position: absolute;
           left: 50%;
           transform: translateX(-50%);
-          top: calc(100% - 2px);
+          top: calc(100% + 2px);
+          max-width: calc(100vw - 32px);
           background: #ffffff;
           color: #0b2545;
           border-radius: 20px;
@@ -870,12 +894,21 @@ export default function Navbar({
           z-index: 90;
         }
 
-        .nav-group:hover .nav-mega {
-          display: block;
+        .nav-mega::before {
+          content: '';
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: -18px;
+          height: 20px;
         }
 
-        /* Keep the tenant menu inside the viewport instead of centering its
-           wide panel on the first nav item (which can push it off the left). */
+        .nav-group.is-open .nav-mega {
+          display: block;
+          animation: popFade 0.14s ease-out;
+        }
+
+        /* Keep the first and last mega menus cleanly inside the viewport */
         @media (min-width: 1024px) {
           .pk-mega-nav > .nav-group:first-child > .nav-mega {
             left: 0;
@@ -883,6 +916,12 @@ export default function Navbar({
             width: min(820px, calc(100vw - 32px)) !important;
             max-height: calc(100vh - 100px);
             overflow-y: auto;
+          }
+          .pk-mega-nav > .nav-group:last-child > .nav-mega {
+            left: auto;
+            right: 0;
+            transform: none;
+            width: min(780px, calc(100vw - 32px)) !important;
           }
         }
 
@@ -1321,13 +1360,18 @@ export default function Navbar({
           </div>
 
           {/* Center: Mega Navigation Menus */}
-          <nav className="pk-mega-nav" aria-label="Primary navigation">
+          <nav className="pk-mega-nav" aria-label="Primary navigation" onMouseLeave={scheduleCloseMegaMenu}>
             {/* 1. For Tenants */}
-            <div className="nav-group">
+            <div
+              className={`nav-group ${activeMega === 'tenants' ? 'is-open' : ''}`}
+              onMouseEnter={() => openMegaMenu('tenants')}
+              onMouseLeave={scheduleCloseMegaMenu}
+            >
               <button
                 type="button"
                 className="nav-trigger"
                 onClick={() => {
+                  closeMegaMenuImmediately();
                   onSwitchPillar?.('SearchKart');
                   navigate('/');
                 }}
@@ -1335,7 +1379,7 @@ export default function Navbar({
                 <span>For Tenants</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '820px' }}>
+              <div className="nav-mega" style={{ width: '820px' }} onClick={closeMegaMenuImmediately}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.25fr 1.05fr', gap: '22px' }}>
                   <div>
                     <p className="nav-mega-title">Find a Home</p>
@@ -1422,11 +1466,16 @@ export default function Navbar({
             </div>
 
             {/* 2. For Owners (Separate Profile & Menu) */}
-            <div className="nav-group">
+            <div
+              className={`nav-group ${activeMega === 'owners' ? 'is-open' : ''}`}
+              onMouseEnter={() => openMegaMenu('owners')}
+              onMouseLeave={scheduleCloseMegaMenu}
+            >
               <button
                 type="button"
                 className="nav-trigger"
                 onClick={() => {
+                  closeMegaMenuImmediately();
                   if (!user) {
                     openAuthModal?.('input', 'owner', 'Please log in or sign up as an Owner to post or manage listings.');
                     return;
@@ -1441,7 +1490,7 @@ export default function Navbar({
                 <span>For Owners</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '620px' }}>
+              <div className="nav-mega" style={{ width: '620px' }} onClick={closeMegaMenuImmediately}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '24px' }}>
                   <div>
                     <p className="nav-mega-title">Website Features for Owners</p>
@@ -1488,11 +1537,16 @@ export default function Navbar({
             </div>
 
             {/* 3. For Builders (Separate Profile & Menu) */}
-            <div className="nav-group">
+            <div
+              className={`nav-group ${activeMega === 'builders' ? 'is-open' : ''}`}
+              onMouseEnter={() => openMegaMenu('builders')}
+              onMouseLeave={scheduleCloseMegaMenu}
+            >
               <button
                 type="button"
                 className="nav-trigger"
                 onClick={() => {
+                  closeMegaMenuImmediately();
                   if (!user) {
                     openAuthModal?.('input', 'builder', 'Please log in or sign up as a Builder / Developer.');
                     return;
@@ -1507,7 +1561,7 @@ export default function Navbar({
                 <span>For Builders</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '640px' }}>
+              <div className="nav-mega" style={{ width: '640px' }} onClick={closeMegaMenuImmediately}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '24px' }}>
                   <div>
                     <p className="nav-mega-title">Website Features for Builders</p>
@@ -1549,16 +1603,23 @@ export default function Navbar({
             </div>
 
             {/* 4. For Facilities */}
-            <div className="nav-group">
+            <div
+              className={`nav-group ${activeMega === 'facilities' ? 'is-open' : ''}`}
+              onMouseEnter={() => openMegaMenu('facilities')}
+              onMouseLeave={scheduleCloseMegaMenu}
+            >
               <button
                 type="button"
                 className="nav-trigger"
-                onClick={handleGoToFacilities}
+                onClick={() => {
+                  closeMegaMenuImmediately();
+                  handleGoToFacilities();
+                }}
               >
                 <span>For Facilities</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '820px' }}>
+              <div className="nav-mega" style={{ width: '820px' }} onClick={closeMegaMenuImmediately}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '22px' }}>
                   <div>
                     <p className="nav-mega-title">Delivery Essentials</p>
@@ -1599,16 +1660,23 @@ export default function Navbar({
             </div>
 
             {/* 5. For Locker */}
-            <div className="nav-group">
+            <div
+              className={`nav-group ${activeMega === 'locker' ? 'is-open' : ''}`}
+              onMouseEnter={() => openMegaMenu('locker')}
+              onMouseLeave={scheduleCloseMegaMenu}
+            >
               <button
                 type="button"
                 className="nav-trigger"
-                onClick={handleGoToLocker}
+                onClick={() => {
+                  closeMegaMenuImmediately();
+                  handleGoToLocker();
+                }}
               >
                 <span>For Locker</span>
                 <span className="chevron">▼</span>
               </button>
-              <div className="nav-mega" style={{ width: '780px' }}>
+              <div className="nav-mega" style={{ width: '780px' }} onClick={closeMegaMenuImmediately}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '24px' }}>
                   <div>
                     <p className="nav-mega-title">PickBills</p>

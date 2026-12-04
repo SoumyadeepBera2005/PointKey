@@ -98,8 +98,149 @@ const SUB_LOCALITIES = {
   ],
 };
 
-export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }) {
+const CHAT_I18N = {
+  en: {
+    subtitle: 'Smart Rental, Facility & Support AI',
+    restrictedSubtitle: 'Account & Rules Support AI',
+    welcome: "Hi! I'm HomeMate 👋 How can I help you today? You can choose an option below or type your question in English, বাংলা, or हिन्दी.",
+    menuPrompt: 'Please select an option below or type what you need:',
+    optLang: '🌐 Change Language',
+    optHome: '🏠 Search Homes',
+    optFacility: '🛠️ Search Facility',
+    optHelp: '💬 Help & Support',
+    optMainMenu: '🏠 Main Menu',
+    chooseLang: 'Select your preferred language:',
+    langSet: 'Language switched to English! How can I help you?',
+    askLoc: 'Where do you want to rent?',
+    askSubLoc: 'Kolkata is a large city! Which popular zone or area do you prefer?',
+    askPerson: 'Are you a student, working person, or family member?',
+    personOpts: ['Student', 'Working person', 'Family member'],
+    askGender: 'Are you male or female?',
+    genderOpts: ['Male', 'Female'],
+    askType: 'What type of rental do you need?',
+    typeOpts: ['PG', 'Room', 'Flat'],
+    askPgType: 'What type of PG do you want?',
+    pgOpts: ['Single room', 'Common room'],
+    askFood: 'Is food included?',
+    foodOpts: ['Yes — food included', 'No — food not included'],
+    askRoomType: 'What type of room do you want?',
+    roomOpts: ['Single private room', 'Double private room', 'Common room', 'Family room'],
+    askFlatSize: 'Which flat size do you want?',
+    flatOpts: ['1 BHK', '2 BHK', '3 BHK'],
+    askBathroom: 'What bathroom do you need?',
+    bathOpts: ['Private', 'Common', 'Any'],
+    askKitchen: 'Do you need a kitchen?',
+    kitchenOpts: ['Need', "Don't need", 'Any'],
+    askBudget: 'Set your maximum monthly rent.',
+    findBtn: 'Find matching homes',
+    facilityIntro: '🛠️ Here are our verified FacilityKart home services. Pick one or type what you need:',
+    facilityOpts: ['🧹 Maid & Cleaning', '🍱 Tiffin & Meals', '👕 Laundry & Ironing', '📦 Packers & Movers', '🔧 Plumber / Electrician', '✨ Open FacilityKart', '🏠 Main Menu'],
+    helpIntro: '💬 How can our Help & Support team assist you?',
+    helpOpts: ['💸 100% Refund Policy', '📅 How Booking Works', '🏠 How to Post Property', '🔐 Login & OTP Help', '📞 Contact Helpline', '🏠 Main Menu'],
+    placeholder: 'Type in English, বাংলা, or हिन्दी...',
+    restrictedPlaceholder: 'Ask about your suspension, rules, or unblock appeal...',
+    send: 'Send',
+    menuBtn: 'Menu',
+  },
+  bn: {
+    subtitle: 'স্মার্ট রেন্টাল, ফ্যাসিলিটি ও সাপোর্ট AI',
+    restrictedSubtitle: 'অ্যাকাউন্ট ও নিয়ম সাপোর্ট AI',
+    welcome: 'নমস্কার! আমি HomeMate 👋 আজ আপনাকে কীভাবে সাহায্য করতে পারি? নিচের অপশন বেছে নিন অথবা বাংলা, English বা हिन्दी-তে লিখুন।',
+    menuPrompt: 'নিচের যেকোনো একটি অপশন বেছে নিন অথবা সরাসরি চ্যাটে লিখুন:',
+    optLang: '🌐 ভাষা পরিবর্তন (Change Language)',
+    optHome: '🏠 ঘর খুঁজুন (Search Homes)',
+    optFacility: '🛠️ ফ্যাসিলিটি খুঁজুন (Search Facility)',
+    optHelp: '💬 হেল্প ও সাপোর্ট (Help & Support)',
+    optMainMenu: '🏠 মেইন মেনু',
+    chooseLang: 'আপনার পছন্দের ভাষা বেছে নিন:',
+    langSet: 'ভাষা বাংলায় সেট করা হয়েছে! বলুন কীভাবে সাহায্য করতে পারি?',
+    askLoc: 'আপনি কোথায় ঘর বা মেস ভাড়া নিতে চান?',
+    askSubLoc: 'কলকাতা অনেক বড় শহর! কোন এলাকা আপনার পছন্দ?',
+    askPerson: 'আপনি কি স্টুডেন্ট, চাকরিজীবী নাকি ফ্যামিলি?',
+    personOpts: ['Student', 'Working person', 'Family member'],
+    askGender: 'আপনি কি ছেলে (Male) নাকি মেয়ে (Female)?',
+    genderOpts: ['Male', 'Female'],
+    askType: 'আপনার কোন ধরনের থাকার জায়গা দরকার?',
+    typeOpts: ['PG', 'Room', 'Flat'],
+    askPgType: 'আপনি কোন ধরনের PG চাইছেন?',
+    pgOpts: ['Single room', 'Common room'],
+    askFood: 'খাবার কি অন্তর্ভুক্ত (Food included) থাকবে?',
+    foodOpts: ['Yes — food included', 'No — food not included'],
+    askRoomType: 'কোন ধরনের রুম আপনার পছন্দ?',
+    roomOpts: ['Single private room', 'Double private room', 'Common room', 'Family room'],
+    askFlatSize: 'কত বড় ফ্ল্যাট চাইছেন?',
+    flatOpts: ['1 BHK', '2 BHK', '3 BHK'],
+    askBathroom: 'বাথরুম কেমন হলে ভালো হয়?',
+    bathOpts: ['Private', 'Common', 'Any'],
+    askKitchen: 'আপনার কি রান্নাঘর (Kitchen) লাগবে?',
+    kitchenOpts: ['Need', "Don't need", 'Any'],
+    askBudget: 'আপনার সর্বোচ্চ মাসিক বাজেট কত?',
+    findBtn: 'ম্যাচিং ঘর দেখুন',
+    facilityIntro: '🛠️ আমাদের ভেরিফায়েড FacilityKart সার্ভিসগুলো দেখুন। যেকোনো একটি বেছে নিন বা লিখে জানান:',
+    facilityOpts: ['🧹 মেইড ও ক্লিনিং', '🍱 টিফিন ও খাবার', '👕 লন্ড্রি ও ইস্ত্রি', '📦 প্যাকার্স ও মুভার্স', '🔧 প্লাম্বার / ইলেকট্রিশিয়ান', '✨ FacilityKart খুলুন', '🏠 মেইন মেনু'],
+    helpIntro: '💬 হেল্প ও সাপোর্ট: আপনার কোন বিষয়ে সাহায্য দরকার?',
+    helpOpts: ['💸 ১০০% রিফান্ড পলিসি', '📅 বুকিং কীভাবে করবেন', '🏠 প্রপার্টি পোস্ট করার নিয়ম', '🔐 লগইন ও OTP সাহায্য', '📞 হেল্পলাইন নম্বর', '🏠 মেইন মেনু'],
+    placeholder: 'বাংলা, English বা हिन्दी-তে লিখুন...',
+    restrictedPlaceholder: 'সাসপেনশন, নিয়ম বা আনব্লক আপিল সম্পর্কে জিজ্ঞাসা করুন...',
+    send: 'পাঠান',
+    menuBtn: 'মেনু',
+  },
+  hi: {
+    subtitle: 'स्मार्ट रेंटल, फैसिलिटी और सपोर्ट AI',
+    restrictedSubtitle: 'अकाउंट और नियम सपोर्ट AI',
+    welcome: 'नमस्ते! मैं HomeMate हूँ 👋 आज मैं आपकी क्या मदद कर सकता हूँ? नीचे से चुनें या हिन्दी, বাংলা, या English में लिखें।',
+    menuPrompt: 'कृपया नीचे एक विकल्प चुनें या चैट में अपना सवाल लिखें:',
+    optLang: '🌐 भाषा बदलें (Change Language)',
+    optHome: '🏠 घर खोजें (Search Homes)',
+    optFacility: '🛠️ फैसिलिटी खोजें (Search Facility)',
+    optHelp: '💬 हेल्प और सपोर्ट (Help & Support)',
+    optMainMenu: '🏠 मुख्य मेनू',
+    chooseLang: 'अपनी पसंदीदा भाषा चुनें:',
+    langSet: 'भाषा हिन्दी में सेट हो गई है! बताइए मैं आपकी क्या मदद करूँ?',
+    askLoc: 'आप कहाँ किराए पर घर या PG ढूँढ रहे हैं?',
+    askSubLoc: 'कोलकाता बड़ा शहर है! आप कौन सा इलाका पसंद करेंगे?',
+    askPerson: 'आप स्टूडेंट हैं, वर्किंग प्रोफेशनल हैं, या फैमिली के लिए देख रहे हैं?',
+    personOpts: ['Student', 'Working person', 'Family member'],
+    askGender: 'आप Male हैं या Female?',
+    genderOpts: ['Male', 'Female'],
+    askType: 'आपको किस तरह का रेंटल चाहिए?',
+    typeOpts: ['PG', 'Room', 'Flat'],
+    askPgType: 'आपको किस तरह का PG चाहिए?',
+    pgOpts: ['Single room', 'Common room'],
+    askFood: 'क्या खाना (Food) शामिल होना चाहिए?',
+    foodOpts: ['Yes — food included', 'No — food not included'],
+    askRoomType: 'आपको किस तरह का कमरा (Room) चाहिए?',
+    roomOpts: ['Single private room', 'Double private room', 'Common room', 'Family room'],
+    askFlatSize: 'आपको कौन सा फ्लैट साइज चाहिए?',
+    flatOpts: ['1 BHK', '2 BHK', '3 BHK'],
+    askBathroom: 'आपको कैसा बाथरूम चाहिए?',
+    bathOpts: ['Private', 'Common', 'Any'],
+    askKitchen: 'क्या आपको किचन (Kitchen) चाहिए?',
+    kitchenOpts: ['Need', "Don't need", 'Any'],
+    askBudget: 'अपना अधिकतम मासिक बजट सेट करें।',
+    findBtn: 'मैचिंग घर देखें',
+    facilityIntro: '🛠️ हमारी वेरिफाइड FacilityKart होम सर्विसेज देखें। कोई विकल्प चुनें या लिखें:',
+    facilityOpts: ['🧹 मेड और क्लीनिंग', '🍱 टिफिन और खाना', '👕 लॉन्ड्री और आयरन', '📦 पैकर्स और मूवर्स', '🔧 प्लंबर / इलेक्ट्रीशियन', '✨ FacilityKart खोलें', '🏠 मुख्य मेनू'],
+    helpIntro: '💬 हेल्प और सपोर्ट: आपको किस विषय में मदद चाहिए?',
+    helpOpts: ['💸 100% रिफंड पॉलिसी', '📅 बुकिंग कैसे करें', '🏠 प्रॉपर्टी पोस्ट कैसे करें', '🔐 लॉगिन और OTP मदद', '📞 हेल्पलाइन संपर्क', '🏠 मुख्य मेनू'],
+    placeholder: 'हिन्दी, বাংলা, या English में लिखें...',
+    restrictedPlaceholder: 'सस्पेंशन, नियम या अनब्लॉक अपील के बारे में पूछें...',
+    send: 'भेजें',
+    menuBtn: 'मेनू',
+  },
+};
+
+export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, properties = [] }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [language, setLanguage] = useState(() => {
+    try {
+      const saved = localStorage.getItem('prent_chat_lang');
+      return ['en', 'bn', 'hi'].includes(saved) ? saved : 'en';
+    } catch {
+      return 'en';
+    }
+  });
+  const langRef = useRef(language);
   const [messages, setMessages] = useState([]);
   const [currentOptions, setCurrentOptions] = useState(null);
   const [showBudgetSlider, setShowBudgetSlider] = useState(false);
@@ -107,6 +248,17 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
   const [matchedResults, setMatchedResults] = useState([]);
   const [inputText, setInputText] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const setChatLanguage = useCallback((nextLang) => {
+    const valid = ['en', 'bn', 'hi'].includes(nextLang) ? nextLang : 'en';
+    langRef.current = valid;
+    setLanguage(valid);
+    try {
+      localStorage.setItem('prent_chat_lang', valid);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   const bodyRef = useRef(null);
   const navigate = useNavigate();
@@ -279,8 +431,9 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
   }, [allListings, onOpenSearchFilters]);
 
   const askBudget = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
     stateRef.current.step = 'budget';
-    addBotMessage('Set your maximum monthly rent.');
+    addBotMessage(t.askBudget);
     setShowBudgetSlider(true);
     setCurrentOptions({
       items: ['Under ₹8,000', 'Under ₹12,000', 'Under ₹18,000', 'Under ₹25,000'],
@@ -296,17 +449,18 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
   };
 
   const askCommonQuestions = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
     stateRef.current.step = 'bathroom';
-    addBotMessage('What bathroom do you need?');
+    addBotMessage(t.askBathroom);
     setCurrentOptions({
-      items: ['Private', 'Common', 'Any'],
+      items: t.bathOpts,
       callback: (bath) => {
         stateRef.current.bathroom = bath;
         stateRef.current.step = 'kitchen';
         addUserMessage(bath);
-        addBotMessage('Do you need a kitchen?');
+        addBotMessage(t.askKitchen);
         setCurrentOptions({
-          items: ['Need', "Don't need", 'Any'],
+          items: t.kitchenOpts,
           callback: (kit) => {
             stateRef.current.kitchen = kit;
             stateRef.current.step = 'budget';
@@ -319,19 +473,20 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
   };
 
   const askTypeSpecifics = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
     const s = stateRef.current;
     if (s.type === 'PG') {
       s.step = 'subtype';
-      addBotMessage('What type of PG do you want?');
+      addBotMessage(t.askPgType);
       setCurrentOptions({
-        items: ['Single room', 'Common room'],
+        items: t.pgOpts,
         callback: (sub) => {
           s.subtype = sub;
           s.step = 'food';
           addUserMessage(sub);
-          addBotMessage('Is food included?');
+          addBotMessage(t.askFood);
           setCurrentOptions({
-            items: ['Yes — food included', 'No — food not included'],
+            items: t.foodOpts,
             callback: (food) => {
               s.food = food;
               s.step = 'bathroom';
@@ -343,9 +498,9 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
       });
     } else if (s.type === 'Room') {
       s.step = 'subtype';
-      addBotMessage('What type of room do you want?');
+      addBotMessage(t.askRoomType);
       setCurrentOptions({
-        items: ['Single private room', 'Double private room', 'Common room', 'Family room'],
+        items: t.roomOpts,
         callback: (sub) => {
           s.subtype = sub;
           s.step = 'bathroom';
@@ -355,9 +510,9 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
       });
     } else {
       s.step = 'subtype';
-      addBotMessage('Which flat size do you want?');
+      addBotMessage(t.askFlatSize);
       setCurrentOptions({
-        items: ['1 BHK', '2 BHK', '3 BHK'],
+        items: t.flatOpts,
         callback: (sub) => {
           s.subtype = sub;
           s.step = 'bathroom';
@@ -369,10 +524,11 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
   };
 
   const askType = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
     stateRef.current.step = 'type';
-    addBotMessage('What type of rental do you need?');
+    addBotMessage(t.askType);
     setCurrentOptions({
-      items: ['PG', 'Room', 'Flat'],
+      items: t.typeOpts,
       callback: (typ) => {
         stateRef.current.type = typ;
         addUserMessage(typ);
@@ -382,10 +538,11 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
   };
 
   const askGender = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
     stateRef.current.step = 'gender';
-    addBotMessage('Are you male or female?');
+    addBotMessage(t.askGender);
     setCurrentOptions({
-      items: ['Male', 'Female'],
+      items: t.genderOpts,
       callback: (gender) => {
         stateRef.current.gender = gender;
         addUserMessage(gender);
@@ -395,10 +552,11 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
   };
 
   const askPerson = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
     stateRef.current.step = 'person';
-    addBotMessage('Are you a student, working person, or family member?');
+    addBotMessage(t.askPerson);
     setCurrentOptions({
-      items: ['Student', 'Working person', 'Family member'],
+      items: t.personOpts,
       callback: (person) => {
         stateRef.current.person = person;
         addUserMessage(person);
@@ -470,8 +628,9 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
   };
 
   const askLocation = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
     stateRef.current.step = 'location';
-    addBotMessage('Where do you want to rent?');
+    addBotMessage(t.askLoc);
     setCurrentOptions({
       items: [
         'Kolkata',
@@ -494,7 +653,178 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
     });
   };
 
+  const showMainMenu = (langOverride) => {
+    const activeLang = langOverride || langRef.current;
+    const t = CHAT_I18N[activeLang] || CHAT_I18N.en;
+    stateRef.current.step = 'menu';
+    setShowBudgetSlider(false);
+    setCurrentOptions({
+      items: [t.optLang, t.optHome, t.optFacility, t.optHelp],
+      callback: (choice) => {
+        addUserMessage(choice);
+        if (choice === t.optLang || /language|ভাষা|भाषा/i.test(choice)) {
+          askLanguage();
+        } else if (choice === t.optHome || /home|ঘর|घर/i.test(choice)) {
+          askLocation();
+        } else if (choice === t.optFacility || /facility|ফ্যাসিলিটি|फैसिलिटी/i.test(choice)) {
+          showFacilityMenu();
+        } else {
+          showHelpMenu();
+        }
+      },
+    });
+  };
+
+  const askLanguage = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
+    stateRef.current.step = 'language';
+    addBotMessage(t.chooseLang);
+    setCurrentOptions({
+      items: ['English', 'বাংলা (Bengali)', 'हिन्दी (Hindi)', t.optMainMenu],
+      callback: (choice) => {
+        addUserMessage(choice);
+        if (choice.includes('Main Menu') || choice.includes('মেইন মেনু') || choice.includes('मुख्य मेनू')) {
+          showMainMenu();
+          return;
+        }
+        const nextLang = choice.includes('বাংলা')
+          ? 'bn'
+          : choice.includes('हिन्दी')
+          ? 'hi'
+          : 'en';
+        setChatLanguage(nextLang);
+        const nextT = CHAT_I18N[nextLang];
+        addBotMessage(nextT.langSet);
+        showMainMenu(nextLang);
+      },
+    });
+  };
+
+  const openFacilityKartSection = () => {
+    if (typeof onOpenServices === 'function') {
+      setIsOpen(false);
+      onOpenServices();
+      window.setTimeout(() => {
+        document.getElementById('facilitykart-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    } else {
+      setIsOpen(false);
+      navigate('/tenant');
+    }
+  };
+
+  const showFacilityMenu = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
+    stateRef.current.step = 'facility';
+    addBotMessage(t.facilityIntro);
+    setCurrentOptions({
+      items: t.facilityOpts,
+      callback: (choice) => {
+        addUserMessage(choice);
+        if (choice.includes('Main Menu') || choice.includes('মেইন মেনু') || choice.includes('मुख्य मेनू')) {
+          showMainMenu();
+          return;
+        }
+        if (choice.includes('FacilityKart')) {
+          openFacilityKartSection();
+          return;
+        }
+        const activeLang = langRef.current;
+        const msgMap = {
+          en: `Great choice! "${choice}" is available on FacilityKart with verified professionals. Click below to browse & book:`,
+          bn: `দারুণ! "${choice}" আমাদের FacilityKart-এ ভেরিফায়েড প্রফেশনালসহ পাওয়া যাচ্ছে। বুক করতে নিচে ক্লিক করুন:`,
+          hi: `बढ़िया! "${choice}" हमारी FacilityKart पर वेरिफाइड प्रोफेशनल्स के साथ उपलब्ध है। बुक करने के लिए नीचे क्लिक करें:`,
+        };
+        addBotMessage(msgMap[activeLang] || msgMap.en);
+        setCurrentOptions({
+          items: [
+            activeLang === 'bn' ? '✨ FacilityKart খুলুন' : activeLang === 'hi' ? '✨ FacilityKart खोलें' : '✨ Open FacilityKart',
+            t.optMainMenu,
+          ],
+          callback: (next) => {
+            addUserMessage(next);
+            if (next.includes('FacilityKart')) {
+              openFacilityKartSection();
+            } else {
+              showMainMenu();
+            }
+          },
+        });
+      },
+    });
+  };
+
+  const answerHelpTopic = (topic) => {
+    const l = langRef.current;
+    const t = CHAT_I18N[l] || CHAT_I18N.en;
+    const lower = String(topic || '').toLowerCase();
+    let reply = '';
+
+    if (lower.includes('refund') || lower.includes('রিফান্ড') || lower.includes('रिफंड')) {
+      reply = l === 'bn'
+        ? '💸 ১০০% রিফান্ড গ্যারান্টি: যদি কোনো বুকিং ক্যানসেল হয় বা প্রপার্টি তালিকার সাথে না মেলে, ২৪ ঘণ্টার মধ্যে আপনার টাকা আপনার আসল পেমেন্ট মেথডে সম্পূর্ণ রিফান্ড হয়ে যাবে।'
+        : l === 'hi'
+        ? '💸 100% रिफंड पॉलिसी: यदि कोई बुकिंग कैंसिल होती है या प्रॉपर्टी लिस्टिंग से अलग निकलती है, तो 24 घंटे के भीतर पूरा पैसा आपके मूल पेमेंट मेथड में वापस आ जाता है।'
+        : '💸 100% Refund Guarantee: If a booking is cancelled or the property does not match the verified listing, your full advance is refunded within 24 hours to your original payment method.';
+    } else if (lower.includes('book') || lower.includes('বুকিং') || lower.includes('बुकिंग')) {
+      reply = l === 'bn'
+        ? '📅 কীভাবে বুকিং করবেন: ১) Search Homes থেকে পছন্দের ঘর বেছে নিন, ২) "Book Visit" বা "Book Now" ক্লিক করুন, ৩) নিরাপদে অ্যাডভান্স পেমেন্ট করে মালিকের সাথে সরাসরি কথা বলুন।'
+        : l === 'hi'
+        ? '📅 बुकिंग कैसे करें: 1) Search Homes से अपना पसंदीदा घर चुनें, 2) "Book Visit" या "Book Now" पर क्लिक करें, 3) सुरक्षित एडवांस पेमेंट करके सीधे मालिक से जुड़ें।'
+        : '📅 How Booking Works: 1) Pick a verified home from Search Homes, 2) Click "Book Visit" or "Book Now", 3) Complete the protected advance payment with zero brokerage.';
+    } else if (lower.includes('post') || lower.includes('প্রপার্টি') || lower.includes('प्रॉपर्टी')) {
+      reply = l === 'bn'
+        ? '🏠 কীভাবে প্রপার্টি পোস্ট করবেন: উপরে থাকা "Post Property" বাটনে ক্লিক করুন, ঘরের ছবি ও ইলেকট্রিক বিল আপলোড করুন। অ্যাডমিন ভেরিফিকেশনের পর আপনার লিস্টিং লাইভ হয়ে যাবে।'
+        : l === 'hi'
+        ? '🏠 प्रॉपर्टी पोस्ट कैसे करें: ऊपर "Post Property" बटन पर क्लिक करें, घर की फोटो और बिजली का बिल अपलोड करें। एडमिन वेरिफिकेशन के बाद आपकी लिस्टिंग लाइव हो जाएगी।'
+        : '🏠 How to Post Property: Click "Post Property" in the top bar, upload room photos and an electricity bill for verification. Once approved by Admin, it goes live immediately.';
+    } else if (lower.includes('otp') || lower.includes('login') || lower.includes('লগইন') || lower.includes('लॉगिन')) {
+      reply = l === 'bn'
+        ? '🔐 লগইন ও OTP সাহায্য: আপনার রেজিস্টার্ড মোবাইল নম্বর বা ইমেইল দিয়ে লগইন করুন। OTP না পেলে ৩০ সেকেন্ড পর "Resend OTP" চাপুন বা স্প্যাম ফোল্ডার চেক করুন।'
+        : l === 'hi'
+        ? '🔐 लॉगिन और OTP मदद: अपने रजिस्टर्ड मोबाइल नंबर या ईमेल से लॉगिन करें। अगर OTP न आए तो 30 सेकंड बाद "Resend OTP" पर क्लिक करें।'
+        : '🔐 Login & OTP Help: Sign in with your registered phone or email. If the OTP is delayed, wait 30 seconds and tap "Resend OTP" or check your email spam folder.';
+    } else {
+      reply = l === 'bn'
+        ? '📞 PointKey হেল্পলাইন: আমাদের সাপোর্ট টিম প্রতিদিন সকাল ৯টা থেকে রাত ৯টা পর্যন্ত আপনার পাশে আছে। ইমেইল: support@pointkey.in | যেকোনো সমস্যা এখানে লিখেও জানাতে পারেন।'
+        : l === 'hi'
+        ? '📞 PointKey हेल्पलाइन: हमारी सपोर्ट टीम रोज़ सुबह 9 बजे से रात 9 बजे तक उपलब्ध है। ईमेल: support@pointkey.in | आप अपनी समस्या यहाँ चैट में भी लिख सकते हैं।'
+        : '📞 PointKey Helpline: Our support team is available daily from 9 AM to 9 PM at support@pointkey.in. You can also describe your issue right here in chat!';
+    }
+
+    addBotMessage(reply);
+    setCurrentOptions({
+      items: t.helpOpts,
+      callback: (next) => {
+        addUserMessage(next);
+        if (next.includes('Main Menu') || next.includes('মেইন মেনু') || next.includes('मुख्य मेनू')) {
+          showMainMenu();
+        } else {
+          answerHelpTopic(next);
+        }
+      },
+    });
+  };
+
+  const showHelpMenu = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
+    stateRef.current.step = 'help';
+    addBotMessage(t.helpIntro);
+    setCurrentOptions({
+      items: t.helpOpts,
+      callback: (choice) => {
+        addUserMessage(choice);
+        if (choice.includes('Main Menu') || choice.includes('মেইন মেনু') || choice.includes('मुख्य मेनू')) {
+          showMainMenu();
+          return;
+        }
+        answerHelpTopic(choice);
+      },
+    });
+  };
+
   const startDialogue = () => {
+    const t = CHAT_I18N[langRef.current] || CHAT_I18N.en;
     setMessages([]);
     setMatchedResults([]);
     setShowBudgetSlider(false);
@@ -509,10 +839,10 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
       kitchen: '',
       budget: 15000,
       food: '',
-      step: 'location',
+      step: 'menu',
     };
-    addBotMessage("Hi! I'm HomeMate 👋 I'll help you find the right rental.");
-    askLocation();
+    addBotMessage(t.welcome);
+    showMainMenu();
   };
 
   const handleOpen = () => {
@@ -905,10 +1235,98 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
     }, 250);
   };
 
-  const handleSendTyped = (e) => {
+  const localFallbackNlu = (rawText, activeLang) => {
+    const q = rawText.toLowerCase().trim();
+    const hasBengaliScript = /[\u0980-\u09FF]/.test(rawText);
+    const hasDevanagari = /[\u0900-\u097F]/.test(rawText);
+    const detectedLang = hasBengaliScript
+      ? 'bn'
+      : hasDevanagari
+      ? 'hi'
+      : ['kothay', 'lagbe', 'taka', 'bhara', 'bari', 'ghor', 'khujchi', 'chai', 'kivabe', 'bhasha', 'bangla', 'kemon'].some((w) => q.includes(w))
+      ? 'bn'
+      : ['chahiye', 'chahie', 'kaise', 'kaha', 'kahan', 'kitna', 'bhasha', 'kiraya', 'kamra', 'paisa', 'milega', 'namaste'].some((w) => q.includes(w))
+      ? 'hi'
+      : activeLang || 'en';
+
+    if (['bangla', 'bengali', 'বাংলা'].some((w) => q.includes(w)) && ['language', 'bhasha', 'change', 'করো', 'বদল', 'set', 'switch', 'kor', 'in '].some((w) => q.includes(w))) {
+      return { intent: 'LANGUAGE_SET', language: 'bn', reply: CHAT_I18N.bn.langSet, extracted: {} };
+    }
+    if (['hindi', 'हिन्दी', 'हिंदी'].some((w) => q.includes(w)) && ['language', 'bhasha', 'change', 'করো', 'बदल', 'set', 'switch', 'mein'].some((w) => q.includes(w))) {
+      return { intent: 'LANGUAGE_SET', language: 'hi', reply: CHAT_I18N.hi.langSet, extracted: {} };
+    }
+    if (['english', 'ইংরেজি', 'अंग्रेजी'].some((w) => q.includes(w)) && ['language', 'bhasha', 'change', 'করো', 'बदल', 'set', 'switch', 'in '].some((w) => q.includes(w))) {
+      return { intent: 'LANGUAGE_SET', language: 'en', reply: CHAT_I18N.en.langSet, extracted: {} };
+    }
+    if (['change language', 'language', 'bhasha', 'ভাষা', 'भाषा'].some((w) => q.includes(w))) {
+      return { intent: 'CHANGE_LANGUAGE', language: detectedLang, reply: CHAT_I18N[detectedLang].chooseLang, extracted: {} };
+    }
+    if (['refund', 'cancel', 'otp', 'login', 'password', 'support', 'help', 'contact', 'helpline', 'complaint', 'issue', 'problem', 'scam', 'broker', 'payment', 'রিফান্ড', 'সাহায্য', 'হেল্প', 'লগইন', 'बुक', 'रिफंड', 'मदद', 'सपोर्ट', 'कैसे', 'kivabe', 'kaise'].some((w) => q.includes(w))) {
+      const reply = detectedLang === 'bn'
+        ? 'হেল্প ও সাপোর্ট: আপনার প্রশ্নটি বুঝতে পেরেছি। নিচে থেকে সংশ্লিষ্ট বিষয় বেছে নিন বা বিস্তারিত লিখুন:'
+        : detectedLang === 'hi'
+        ? 'हेल्प और सपोर्ट: मैं आपका सवाल समझ गया हूँ। कृपया नीचे से विषय चुनें या विस्तार से बताएं:'
+        : 'Help & Support: I understand your question. Please pick a topic below or tell me more details:';
+      return { intent: 'HELP_SUPPORT', language: detectedLang, reply, extracted: { help_topic: rawText } };
+    }
+    if (['maid', 'cleaning', 'tiffin', 'food', 'meal', 'laundry', 'iron', 'packer', 'mover', 'plumber', 'electrician', 'carpenter', 'ac ', 'facility', 'service', 'মেইড', 'টিফিন', 'লন্ড্রি', 'সার্ভিস', 'প্লাম্বার', 'मेड', 'टिफिन', 'लॉन्ड्री', 'सर्विस', 'फैसिलिटी'].some((w) => q.includes(w))) {
+      return { intent: 'SEARCH_FACILITY', language: detectedLang, reply: CHAT_I18N[detectedLang].facilityIntro, extracted: { facility_query: rawText } };
+    }
+
+    const extracted = {};
+    const locMap = [
+      ['Salt Lake', ['salt lake', 'saltlake', 'bidhannagar', 'সল্টলেক', 'साल्ट लेक']],
+      ['New Town', ['new town', 'newtown', 'নিউটাউন', 'न्यू टाउन']],
+      ['Garia', ['garia', 'goria', 'গড়িয়া', 'गरिया']],
+      ['Ballygunge', ['ballygunge', 'gariahat', 'বালিগঞ্জ']],
+      ['Jadavpur', ['jadavpur', 'jadabpur', 'যাদবপুর']],
+      ['Behala', ['behala', 'বেহালা']],
+      ['Dum Dum', ['dum dum', 'dumdum', 'দমদম']],
+      ['Park Street', ['park street', 'পার্ক স্ট্রিট']],
+      ['Rajarhat', ['rajarhat', 'রাজারহাট']],
+      ['Howrah', ['howrah', 'হাওড়া']],
+      ['Tollygunge', ['tollygunge', 'টালিগঞ্জ']],
+      ['Kasba', ['kasba', 'কসবা']],
+      ['Kolkata', ['kolkata', 'calcutta', 'কলকাতা', 'कोलकाता']],
+    ];
+    for (const [stdLoc, keys] of locMap) {
+      if (keys.some((k) => q.includes(k))) {
+        extracted.location = stdLoc;
+        break;
+      }
+    }
+    if (['1 bhk', '1bhk'].some((k) => q.includes(k))) { extracted.type = 'Flat'; extracted.subtype = '1 BHK'; }
+    else if (['2 bhk', '2bhk'].some((k) => q.includes(k))) { extracted.type = 'Flat'; extracted.subtype = '2 BHK'; }
+    else if (['3 bhk', '3bhk'].some((k) => q.includes(k))) { extracted.type = 'Flat'; extracted.subtype = '3 BHK'; }
+    else if (['flat', 'apartment', 'ফ্ল্যাট', 'फ्लैट'].some((k) => q.includes(k))) extracted.type = 'Flat';
+    else if (['pg', 'paying guest', 'hostel', 'mess', 'মেস', 'পিজি'].some((k) => q.includes(k))) extracted.type = 'PG';
+    else if (['room', 'রুম', 'ঘর', 'কমরা', 'कमरा', 'रूम'].some((k) => q.includes(k))) extracted.type = 'Room';
+
+    const numMatch = q.match(/(?:₹|rs\.?\s*)?(\d{3,6})/);
+    if (numMatch) extracted.budget = Number(numMatch[1]);
+
+    if (extracted.location || extracted.type || extracted.budget || ['rent', 'home', 'house', 'bhara', 'kiraya', 'ভাড়া', 'किराया', 'ghor', 'khujchi'].some((k) => q.includes(k))) {
+      return { intent: 'SEARCH_HOME', language: detectedLang, reply: '', extracted };
+    }
+    if (['hi', 'hello', 'hey', 'namaste', 'নমস্কার', 'হ্যালো', 'হাই', 'नमस्ते', 'हेलो'].some((k) => q === k || q.startsWith(k + ' '))) {
+      return { intent: 'GREETING', language: detectedLang, reply: CHAT_I18N[detectedLang].welcome, extracted: {} };
+    }
+    return {
+      intent: 'CLARIFY',
+      language: detectedLang,
+      reply: detectedLang === 'bn'
+        ? `"${rawText}" বুঝতে পেরেছি। আপনি কি ঘর খুঁজছেন, ফ্যাসিলিটি সার্ভিস চান নাকি হেল্প ও সাপোর্ট দরকার? নিচের অপশন থেকে বেছে নিন:`
+        : detectedLang === 'hi'
+        ? `"${rawText}" — कृपया बताएं कि आप घर खोजना चाहते हैं, फैसिलिटी सर्विस चाहते हैं या हेल्प व सपोर्ट? नीचे से चुनें:`
+        : `I received "${rawText}". Would you like to search homes, explore facility services, or get help & support? Please choose below:`,
+      extracted: {},
+    };
+  };
+
+  const handleSendTyped = async (e) => {
     if (e) e.preventDefault();
     const raw = inputText.trim();
-    if (!raw) return;
+    if (!raw || busy) return;
     setInputText('');
 
     if (isRestricted) {
@@ -932,240 +1350,140 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
       }
     }
 
-    // 2. If there are active options on screen, check if user's typed input matches one of them
+    // 2. If there are active options on screen, check if user's typed input closely matches one of them
     if (currentOptions && currentOptions.items && currentOptions.callback) {
       const matched = currentOptions.items.find((item) => {
         const itemLower = item.toLowerCase();
-        if (itemLower === q || q.includes(itemLower) || itemLower.includes(q)) return true;
-        const clean = itemLower.replace(/\s*\(.*?\)/, '').trim();
-        if (clean === q || q.includes(clean) || clean.includes(q)) return true;
-        return false;
+        const clean = itemLower.replace(/\s*\(.*?\)/, '').replace(/^[^\w\u0980-\u09FF\u0900-\u097F]+/, '').trim();
+        return itemLower === q || clean === q;
       });
       if (matched) {
-        currentOptions.callback(matched);
+        const cb = currentOptions.callback;
+        setCurrentOptions(null);
+        cb(matched);
         return;
       }
     }
 
-    // 3. Step-specific intelligent matching
-    const step = stateRef.current.step;
-
-    if (step === 'location') {
-      if (['kolkata', 'kplkata', 'kolkatta', 'calcutta', 'cal', 'kol'].some((k) => q.includes(k))) {
-        handleLocationSelect('Kolkata', raw);
-        return;
-      }
-      if (['salt lake', 'saltlake', 'solt lake', 'bidhannagar'].some((k) => q.includes(k))) {
-        handleLocationSelect('Salt Lake', raw);
-        return;
-      }
-      if (['garia', 'goria', 'gariya'].some((k) => q.includes(k))) {
-        handleLocationSelect('Garia', raw);
-        return;
-      }
-      if (['new town', 'newtown', 'action area'].some((k) => q.includes(k))) {
-        handleLocationSelect('New Town', raw);
-        return;
-      }
-      if (['dum dum', 'dumdum'].some((k) => q.includes(k))) {
-        handleLocationSelect('Dum Dum', raw);
-        return;
-      }
-      if (['ballygunge', 'ballygunj', 'gariahat'].some((k) => q.includes(k))) {
-        handleLocationSelect('Ballygunge', raw);
-        return;
-      }
-      if (['jadavpur', 'jadabpur'].some((k) => q.includes(k))) {
-        handleLocationSelect('Jadavpur', raw);
-        return;
-      }
-      if (['behala'].some((k) => q.includes(k))) {
-        handleLocationSelect('Behala', raw);
-        return;
-      }
-      if (['park street', 'parkstreet'].some((k) => q.includes(k))) {
-        handleLocationSelect('Park Street', raw);
-        return;
-      }
-      if (['howrah', 'haora'].some((k) => q.includes(k))) {
-        handleLocationSelect('Howrah', raw);
-        return;
-      }
-      if (['tollygunge', 'tolly'].some((k) => q.includes(k))) {
-        handleLocationSelect('Tollygunge', raw);
-        return;
-      }
-      if (['rajarhat'].some((k) => q.includes(k))) {
-        handleLocationSelect('Rajarhat', raw);
-        return;
-      }
-      if (['kasba'].some((k) => q.includes(k))) {
-        handleLocationSelect('Kasba', raw);
-        return;
-      }
-      // If user typed any other locality name
-      handleLocationSelect(raw, raw);
-      return;
-    }
-
-    if (step === 'sublocation') {
+    // 3. Sublocation direct reply when bot asked for a sublocation
+    if (stateRef.current.step === 'sublocation' && q.length <= 40 && !q.includes('?')) {
       handleSubLocationSelect(raw, raw);
       return;
     }
 
-    if (step === 'person') {
-      if (['student', 'study', 'college', 'school'].some((k) => q.includes(k))) {
-        stateRef.current.person = 'Student';
-        addUserMessage(raw);
-        askGender();
-        return;
-      }
-      if (['working', 'job', 'office', 'service', 'corporate', 'professional', 'bachelor'].some((k) => q.includes(k))) {
-        stateRef.current.person = 'Working person';
-        addUserMessage(raw);
-        askGender();
-        return;
-      }
-      if (['family', 'couple', 'parents', 'wife', 'husband', 'children'].some((k) => q.includes(k))) {
-        stateRef.current.person = 'Family member';
-        addUserMessage(raw);
-        askGender();
-        return;
-      }
-    }
-
-    if (step === 'gender') {
-      if (['female', 'girl', 'woman', 'lady', 'f'].some((k) => q === k || q.includes(k))) {
-        stateRef.current.gender = 'Female';
-        addUserMessage(raw);
-        askType();
-        return;
-      }
-      if (['male', 'boy', 'man', 'guy', 'gentleman', 'm'].some((k) => q === k || q.includes(k))) {
-        stateRef.current.gender = 'Male';
-        addUserMessage(raw);
-        askType();
-        return;
-      }
-    }
-
-    if (step === 'type') {
-      if (['flat', 'apartment'].some((k) => q.includes(k))) {
-        stateRef.current.type = 'Flat';
-        addUserMessage(raw);
-        askTypeSpecifics();
-        return;
-      }
-      if (['pg', 'paying guest', 'hostel'].some((k) => q.includes(k))) {
-        stateRef.current.type = 'PG';
-        addUserMessage(raw);
-        askTypeSpecifics();
-        return;
-      }
-      if (['room'].some((k) => q.includes(k))) {
-        stateRef.current.type = 'Room';
-        addUserMessage(raw);
-        askTypeSpecifics();
-        return;
-      }
-    }
-
-    // 4. Free-form / compound NLP query parsing
-    let parsedAny = false;
+    // 4. Call backend AI NLU (with fast local multilingual fallback)
     addUserMessage(raw);
-
-    const nums = q.match(/(?:₹|rs\.?\s*)?(\d{3,6})/);
-    if (nums) {
-      stateRef.current.budget = Number(nums[1]);
-      setBudgetVal(Number(nums[1]));
-      parsedAny = true;
+    setBusy(true);
+    let aiRes = null;
+    try {
+      const resp = await api.post('/ai/chat', {
+        message: raw,
+        language: langRef.current,
+        step: stateRef.current.step,
+      });
+      aiRes = resp?.data || null;
+    } catch {
+      aiRes = null;
+    } finally {
+      setBusy(false);
     }
 
-    // Check location
-    if (['kolkata', 'kplkata', 'calcutta'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Kolkata';
-      parsedAny = true;
-    } else if (['salt lake', 'saltlake', 'solt lake'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Salt Lake';
-      parsedAny = true;
-    } else if (['garia', 'goria'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Garia';
-      parsedAny = true;
-    } else if (['new town', 'newtown'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'New Town';
-      parsedAny = true;
-    } else if (['dum dum', 'dumdum'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Dum Dum';
-      parsedAny = true;
-    } else if (['ballygunge', 'gariahat'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Ballygunge';
-      parsedAny = true;
-    } else if (['jadavpur'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Jadavpur';
-      parsedAny = true;
-    } else if (['behala'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Behala';
-      parsedAny = true;
-    } else if (['park street'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Park Street';
-      parsedAny = true;
-    } else if (['howrah'].some((k) => q.includes(k))) {
-      stateRef.current.location = 'Howrah';
-      parsedAny = true;
+    if (!aiRes || !aiRes.intent) {
+      aiRes = localFallbackNlu(raw, langRef.current);
     }
 
-    // Check sublocation
-    if (['sector v', 'sec v', 'sector 5', 'karunamoyee', 'city centre'].some((k) => q.includes(k))) {
-      stateRef.current.sublocation = 'Sector V';
-      parsedAny = true;
-    } else if (['mahamayatala', 'station', 'kavi nazrul', 'patuli'].some((k) => q.includes(k))) {
-      stateRef.current.sublocation = q.includes('mahamayatala') ? 'Mahamayatala' : q.includes('patuli') ? 'Patuli' : 'Garia Station';
-      parsedAny = true;
+    const detectedLang = ['en', 'bn', 'hi'].includes(aiRes.language) ? aiRes.language : langRef.current;
+    if (detectedLang !== langRef.current) {
+      setChatLanguage(detectedLang);
     }
+    const t = CHAT_I18N[detectedLang] || CHAT_I18N.en;
+    const ext = aiRes.extracted || {};
 
-    // Check type
-    if (q.includes('1 bhk') || q.includes('1bhk')) {
-      stateRef.current.type = 'Flat';
-      stateRef.current.subtype = '1 BHK';
-      parsedAny = true;
-    } else if (q.includes('2 bhk') || q.includes('2bhk')) {
-      stateRef.current.type = 'Flat';
-      stateRef.current.subtype = '2 BHK';
-      parsedAny = true;
-    } else if (q.includes('3 bhk') || q.includes('3bhk')) {
-      stateRef.current.type = 'Flat';
-      stateRef.current.subtype = '3 BHK';
-      parsedAny = true;
-    } else if (q.includes('flat') || q.includes('apartment')) {
-      stateRef.current.type = 'Flat';
-      parsedAny = true;
-    } else if (q.includes('pg') || q.includes('paying guest')) {
-      stateRef.current.type = 'PG';
-      parsedAny = true;
-    } else if (q.includes('room')) {
-      stateRef.current.type = 'Room';
-      parsedAny = true;
-    }
-
-    if (parsedAny) {
-      addBotMessage(
-        `Got it! Searching rentals${
-          stateRef.current.location ? ' in ' + stateRef.current.location : ''
-        }${
-          stateRef.current.sublocation ? ' (' + stateRef.current.sublocation + ')' : ''
-        } under ₹${Number(stateRef.current.budget).toLocaleString('en-IN')}…`
-      );
-      setTimeout(matchProperties, 400);
+    if (aiRes.intent === 'LANGUAGE_SET') {
+      addBotMessage(aiRes.reply || t.langSet);
+      showMainMenu(detectedLang);
       return;
     }
 
-    // 5. Friendly guidance if not recognized
-    addBotMessage(
-      `I noticed your message: "${raw}". Let me know which area or budget you prefer, or select an option below:`
-    );
-    if (step === 'location' || !step) {
-      askLocation();
+    if (aiRes.intent === 'CHANGE_LANGUAGE') {
+      askLanguage();
+      return;
     }
+
+    if (aiRes.intent === 'HELP_SUPPORT') {
+      if (aiRes.reply) {
+        addBotMessage(aiRes.reply);
+      }
+      if (aiRes.help_topic) {
+        answerHelpTopic(aiRes.help_topic);
+      } else {
+        stateRef.current.step = 'help';
+        setCurrentOptions({
+          items: t.helpOpts,
+          callback: (choice) => {
+            addUserMessage(choice);
+            if (choice.includes('Main Menu') || choice.includes('মেইন মেনু') || choice.includes('मुख्य मेनू')) {
+              showMainMenu();
+            } else {
+              answerHelpTopic(choice);
+            }
+          },
+        });
+      }
+      return;
+    }
+
+    if (aiRes.intent === 'SEARCH_FACILITY') {
+      if (aiRes.reply) {
+        addBotMessage(aiRes.reply);
+      }
+      showFacilityMenu();
+      return;
+    }
+
+    if (aiRes.intent === 'SEARCH_HOME') {
+      if (ext.location) stateRef.current.location = ext.location;
+      if (ext.type) stateRef.current.type = ext.type;
+      if (ext.subtype) stateRef.current.subtype = ext.subtype;
+      if (ext.budget) {
+        stateRef.current.budget = Number(ext.budget);
+        setBudgetVal(Number(ext.budget));
+      }
+      if (ext.gender) stateRef.current.gender = ext.gender;
+      if (ext.person) stateRef.current.person = ext.person;
+
+      const hasEnough = Boolean(stateRef.current.location && (stateRef.current.type || ext.budget));
+      if (hasEnough) {
+        addBotMessage(
+          aiRes.reply ||
+            (detectedLang === 'bn'
+              ? `${stateRef.current.location}-এ ₹${Number(stateRef.current.budget).toLocaleString('en-IN')}-এর মধ্যে সেরা ঘর খুঁজছি…`
+              : detectedLang === 'hi'
+              ? `${stateRef.current.location} में ₹${Number(stateRef.current.budget).toLocaleString('en-IN')} के अंदर सबसे अच्छे घर ढूँढ रहे हैं…`
+              : `Searching rentals in ${stateRef.current.location} under ₹${Number(stateRef.current.budget).toLocaleString('en-IN')}…`)
+        );
+        setTimeout(matchProperties, 350);
+        return;
+      }
+
+      if (aiRes.reply) addBotMessage(aiRes.reply);
+      if (!stateRef.current.location) {
+        askLocation();
+      } else if (!stateRef.current.person) {
+        askPerson();
+      } else if (!stateRef.current.gender) {
+        askGender();
+      } else if (!stateRef.current.type) {
+        askType();
+      } else {
+        askBudget();
+      }
+      return;
+    }
+
+    // GREETING or CLARIFY -> never blindly treat text as a location
+    addBotMessage(aiRes.reply || t.menuPrompt);
+    showMainMenu(detectedLang);
   };
 
   return (
@@ -1768,12 +2086,38 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
             <div className="homemate-avatar">pR</div>
             <div>
               <strong>HomeMate</strong>
-              <small>{isRestricted ? 'Account & Rules Support AI' : 'Your Smart Rental Assistant'}</small>
+              <small>
+                {isRestricted
+                  ? (CHAT_I18N[language] || CHAT_I18N.en).restrictedSubtitle
+                  : (CHAT_I18N[language] || CHAT_I18N.en).subtitle}
+              </small>
             </div>
+            {!isRestricted && (
+              <button
+                type="button"
+                onClick={startDialogue}
+                style={{
+                  marginLeft: 'auto',
+                  marginRight: '6px',
+                  border: '1px solid rgba(255,255,255,0.28)',
+                  background: 'rgba(255,255,255,0.14)',
+                  color: '#fff',
+                  borderRadius: '999px',
+                  padding: '4px 10px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+                title="Main Menu"
+              >
+                ☰ {(CHAT_I18N[language] || CHAT_I18N.en).menuBtn}
+              </button>
+            )}
             <button
               className="homemate-close"
               onClick={() => setIsOpen(false)}
               aria-label="Close HomeMate"
+              style={isRestricted ? undefined : { marginLeft: 0 }}
             >
               ×
             </button>
@@ -1889,7 +2233,7 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
                     matchProperties();
                   }}
                 >
-                  Find matching homes
+                  {(CHAT_I18N[language] || CHAT_I18N.en).findBtn}
                 </button>
               </div>
             )}
@@ -1926,7 +2270,11 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
           <div className="homemate-typing">
             <input
               type="text"
-              placeholder={isRestricted ? "Ask about your suspension, rules, or unblock appeal..." : "Type your answer..."}
+              placeholder={
+                isRestricted
+                  ? (CHAT_I18N[language] || CHAT_I18N.en).restrictedPlaceholder
+                  : (CHAT_I18N[language] || CHAT_I18N.en).placeholder
+              }
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendTyped()}
@@ -1937,7 +2285,7 @@ export default function HomeMateChatbot({ onOpenSearchFilters, properties = [] }
               disabled={busy}
               className="homemate-send"
             >
-              {busy ? '…' : 'Send'}
+              {busy ? '…' : (CHAT_I18N[language] || CHAT_I18N.en).send}
             </button>
           </div>
 

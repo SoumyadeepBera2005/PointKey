@@ -11,6 +11,7 @@ const propertyRoutes = require('./routes/propertyRoutes');
 const visitRoutes = require('./routes/visitRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const aiRoutes = require('./routes/aiRoutes');
 const { registerChatHandler } = require('./sockets/chatHandler');
 const { uploadMiddleware, uploadDir } = require('./middlewares/uploadMiddleware');
 const { authMiddleware, requireActiveAccount } = require('./middlewares/authMiddleware');
@@ -130,6 +131,7 @@ app.use('/api/v1/notifications', (req, res, next) => {
 app.use('/api/v1/properties', propertyRoutes);
 app.use('/api/v1/visits', visitRoutes);
 app.use('/api/v1/payments', paymentRoutes);
+app.use('/api/v1/ai', aiRoutes);
 app.use('/api/v1', adminRoutes); // /ratings, /reports, /admin/*, /owner/face-verify
 
 // Central error handler (never expose internal stack/DB errors in production)

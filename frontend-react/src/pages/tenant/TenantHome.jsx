@@ -4056,6 +4056,7 @@ export default function TenantHome() {
       {/* FLOATING NESTAI / HOMEMATE CHATBOT (BOTTOM RIGHT) */}
       <HomeMateChatbot
         onOpenSearchFilters={handleChatbotSearchFilters}
+        onOpenServices={() => setActivePillar('FacilityKart')}
         properties={properties}
       />
 

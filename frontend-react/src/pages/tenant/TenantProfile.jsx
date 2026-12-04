@@ -40,19 +40,44 @@ export default function TenantProfile() {
 
   const open = async (key) => {
     setModal(key);
+    const cacheKey = user?.id ? `pk_tenant_finance:${user.id}` : 'pk_tenant_finance_guest';
     try {
-      if (key === 'refunds') setRefunds((await api.get('/payments/my-refunds')).data.payments || []);
+      const cachedRaw = sessionStorage.getItem(cacheKey);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (Array.isArray(cached.receipts)) setReceipts(cached.receipts);
+        if (Array.isArray(cached.refunds)) setRefunds(cached.refunds);
+        if (Array.isArray(cached.visits)) setVisits(cached.visits);
+      }
+    } catch {}
+
+    try {
+      if (key === 'refunds') {
+        const nextRefunds = (await api.get('/payments/my-refunds')).data.payments || [];
+        setRefunds(nextRefunds);
+      }
       if (key === 'visits') {
         const [visitRes, refundRes] = await Promise.all([api.get('/visits/mine'), api.get('/payments/my-refunds')]);
-        setVisits(visitRes.data.visits || []);
-        setRefunds(refundRes.data.payments || []);
+        const nextVisits = visitRes.data.visits || [];
+        const nextRefunds = refundRes.data.payments || [];
+        setVisits(nextVisits);
+        setRefunds(nextRefunds);
       }
-      if (key === 'receipts') setReceipts((await api.get('/payments/receipts')).data.receipts || []);
+      if (key === 'receipts') {
+        const nextReceipts = (await api.get('/payments/receipts')).data.receipts || [];
+        setReceipts(nextReceipts);
+      }
       if (key === 'payments') {
-        const [receiptRes, refundRes, visitRes] = await Promise.all([api.get('/payments/receipts'), api.get('/payments/my-refunds'), api.get('/visits/mine')]);
-        setReceipts(receiptRes.data.receipts || []);
-        setRefunds(refundRes.data.payments || []);
-        setVisits(visitRes.data.visits || []);
+        const [receiptRes, visitRes] = await Promise.all([api.get('/payments/receipts'), api.get('/visits/mine')]);
+        const nextReceipts = receiptRes.data.receipts || [];
+        const nextVisits = visitRes.data.visits || [];
+        const nextRefunds = nextReceipts.filter((r) => ['REFUND_REQUESTED', 'REFUNDED', 'SUCCESS'].includes(String(r.status).toUpperCase()));
+        setReceipts(nextReceipts);
+        setRefunds(nextRefunds);
+        setVisits(nextVisits);
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ receipts: nextReceipts, refunds: nextRefunds, visits: nextVisits }));
+        } catch {}
       }
     } catch { /* ignore */ }
   };

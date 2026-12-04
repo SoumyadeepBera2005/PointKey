@@ -23,11 +23,23 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
   useEffect(() => {
     if (!isOpen) return undefined;
     let cancelled = false;
-    setLoading(true);
+    const contactedCacheKey = user?.id ? `pk_contacted_cache:${user.id}` : 'pk_contacted_cache_guest';
 
     const load = async () => {
       try {
         if (mode === 'contacted') {
+          let hasInstantCache = false;
+          try {
+            const cachedRaw = sessionStorage.getItem(contactedCacheKey);
+            const cachedList = cachedRaw ? JSON.parse(cachedRaw) : null;
+            if (Array.isArray(cachedList)) {
+              setItems(cachedList);
+              setLoading(false);
+              hasInstantCache = true;
+            }
+          } catch {}
+          if (!hasInstantCache) setLoading(true);
+
           const [visitRes, receiptRes] = await Promise.all([
             api.get('/visits/mine'),
             api.get('/payments/receipts'),
@@ -90,7 +102,9 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
             }
           });
 
-          if (!cancelled) setItems(Array.from(byProperty.values()));
+          const contactedList = Array.from(byProperty.values());
+          try { sessionStorage.setItem(contactedCacheKey, JSON.stringify(contactedList)); } catch {}
+          if (!cancelled) setItems(contactedList);
           return;
         }
 
@@ -101,12 +115,16 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
           .filter((entry) => entry && typeof entry === 'object' && entry.id)
           .map((entry) => [String(entry.id), entry]));
         const ids = [...new Set(entries.map((entry) => String(typeof entry === 'object' ? entry?.id : entry)).filter((id) => id && id !== 'undefined'))];
-        const results = await Promise.all(ids.map(async (id) => {
+
+        const buildLocalCard = (id) => {
           const snapshot = savedSnapshots.get(id);
           const feedProp = availableProperties.find((property) => String(property?.id) === id);
           const cachedProp = getCachedProperty(id);
           const fallback = feedProp || cachedProp || snapshot;
-          const fromSavedData = () => fallback ? ({
+          if (!fallback) {
+            return { id, property_title: 'Saved Rental Property', locality: '', city: '', rent_amount: 0, cover_url: '' };
+          }
+          return {
             ...snapshot,
             ...fallback,
             id,
@@ -115,26 +133,47 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
             city: fallback.city || snapshot?.city || '',
             rent_amount: fallback.rent_amount || fallback.rent || fallback.price || snapshot?.rent || 0,
             cover_url: fallback.cover_url || fallback.image || snapshot?.cover_url || snapshot?.image || '',
-          }) : { id, property_title: 'Saved Rental Property', locality: '', city: '', rent_amount: 0, cover_url: '' };
-          try {
-            const { data } = await api.get(`/properties/${encodeURIComponent(id)}`);
-            const property = data?.property;
-            if (!property || String(property.verification_status || '').toUpperCase() !== 'VERIFIED') return fromSavedData();
-            if (String(property.booking_status || '').toUpperCase() === 'BOOKED' || data.booked_by_other) return fromSavedData();
-            return {
-              ...property,
-              cover_url: property.cover_url || fallback?.cover_url || fallback?.image || '',
-            };
-          } catch {
-            // Keep the saved card visible if the deployed API cannot resolve it.
-            return fromSavedData();
-          }
-        }));
-        const valid = results.filter(Boolean);
+          };
+        };
+
+        // Render cached/snapshot items instantaneously (0ms)
+        const instantItems = ids.map(buildLocalCard);
+        if (!cancelled) {
+          setItems(instantItems);
+          setLoading(false);
+        }
         if (mode === 'saved') {
           writeUserScopedStorage(baseKey, user?.id, entries);
         }
-        if (!cancelled) setItems(valid);
+
+        // Only refresh items missing from feed & cache silently in background
+        const idsToFetch = ids.filter((id) => {
+          const inFeed = availableProperties.some((p) => String(p?.id) === id);
+          const cached = getCachedProperty(id);
+          return !inFeed && (!cached || !cached.cover_url);
+        });
+        if (idsToFetch.length > 0) {
+          const refreshed = await Promise.all(
+            idsToFetch.slice(0, 8).map(async (id) => {
+              try {
+                const { data } = await api.get(`/properties/${encodeURIComponent(id)}`);
+                const property = data?.property;
+                if (!property || String(property.verification_status || '').toUpperCase() !== 'VERIFIED') return null;
+                if (String(property.booking_status || '').toUpperCase() === 'BOOKED' || data.booked_by_other) return null;
+                return [id, property];
+              } catch {
+                return null;
+              }
+            })
+          );
+          const refreshedMap = new Map(refreshed.filter(Boolean));
+          if (refreshedMap.size > 0 && !cancelled) {
+            setItems((prev) => prev.map((item) => {
+              const fresh = refreshedMap.get(String(item.id));
+              return fresh ? { ...item, ...fresh, cover_url: fresh.cover_url || item.cover_url } : item;
+            }));
+          }
+        }
       } catch {
         if (!cancelled) setItems([]);
       } finally {

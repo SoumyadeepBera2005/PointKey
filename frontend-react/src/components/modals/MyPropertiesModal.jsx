@@ -147,10 +147,22 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
   const [bookingFilter, setBookingFilter] = useState('ALL'); // 'ALL' | 'UNBOOKED' | 'BOOKED'
   const [viewFilter, setViewFilter] = useState('ALL');
 
-  // Sync properties posted by this user from localStorage & backend
+  // Sync properties posted by this user from instant session/localStorage & backend
   const loadUserProperties = async (isInitial = false) => {
     try {
-      if (isInitial) setLoading(true);
+      const cacheKey = user?.id ? `pk_my_listings:${user.id}` : 'pk_my_listings_guest';
+      let hasInstantData = false;
+      if (isInitial) {
+        try {
+          const cachedRaw = sessionStorage.getItem(cacheKey);
+          const cachedList = cachedRaw ? JSON.parse(cachedRaw) : null;
+          if (Array.isArray(cachedList) && cachedList.length > 0) {
+            setProperties(cachedList);
+            setLoading(false);
+            hasInstantData = true;
+          }
+        } catch {}
+      }
 
       // 1. Load user posted properties from local storage
       let localPosted = [];
@@ -217,7 +229,37 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
         }
       });
 
-      // 2. Try fetching from backend API if user is authenticated
+      const filterAndSortListings = (mapObj) => {
+        const list = Array.from(mapObj.values()).filter((p) => {
+          if (!p || typeof p !== 'object') return false;
+          if (!user) return true;
+          const uEmail = user.email ? String(user.email).toLowerCase().trim() : '';
+          const pEmail = p.owner_email ? String(p.owner_email).toLowerCase().trim() : '';
+          const uPhone = user.phone ? String(user.phone).replace(/\D/g, '') : '';
+          const pPhone = (p.owner_phone || p.phone) ? String(p.owner_phone || p.phone).replace(/\D/g, '') : '';
+          const uId = user.id ? String(user.id) : '';
+          const pOwnerId = p.owner_id ? String(p.owner_id) : '';
+
+          if (uId && pOwnerId && uId === pOwnerId) return true;
+          if (uEmail && pEmail && uEmail === pEmail) return true;
+          if (uPhone && pPhone && uPhone === pPhone) return true;
+          return false;
+        });
+        list.sort((a, b) => new Date(b.created_at || b.submitted_at || 0) - new Date(a.created_at || a.submitted_at || 0));
+        return list;
+      };
+
+      // Render local listings instantaneously (0ms) before waiting on backend network roundtrip
+      const instantLocal = filterAndSortListings(propMap);
+      if (instantLocal.length > 0) {
+        setProperties(instantLocal);
+        setLoading(false);
+        hasInstantData = true;
+      } else if (isInitial && !hasInstantData) {
+        setLoading(true);
+      }
+
+      // 2. Fetch fresh state from backend API
       try {
         const token = localStorage.getItem('prent_token');
         if (token) {
@@ -239,28 +281,9 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
         // quiet fallback
       }
 
-      const allList = Array.from(propMap.values());
-
-      // If user is logged in, prioritize listings that match user email, phone, or owner_id
-      const userListings = allList.filter((p) => {
-        if (!p || typeof p !== 'object') return false;
-        if (!user) return true;
-        const uEmail = user.email ? String(user.email).toLowerCase().trim() : '';
-        const pEmail = p.owner_email ? String(p.owner_email).toLowerCase().trim() : '';
-        const uPhone = user.phone ? String(user.phone).replace(/\D/g, '') : '';
-        const pPhone = (p.owner_phone || p.phone) ? String(p.owner_phone || p.phone).replace(/\D/g, '') : '';
-        const uId = user.id ? String(user.id) : '';
-        const pOwnerId = p.owner_id ? String(p.owner_id) : '';
-
-        if (uId && pOwnerId && uId === pOwnerId) return true;
-        if (uEmail && pEmail && uEmail === pEmail) return true;
-        if (uPhone && pPhone && uPhone === pPhone) return true;
-        return false;
-      });
-
-      // Sort newest first
-      userListings.sort((a, b) => new Date(b.created_at || b.submitted_at || 0) - new Date(a.created_at || a.submitted_at || 0));
+      const userListings = filterAndSortListings(propMap);
       setProperties(userListings);
+      try { sessionStorage.setItem(cacheKey, JSON.stringify(userListings)); } catch {}
     } catch (err) {
       console.warn('Failed to load user properties:', err);
       setProperties([]);

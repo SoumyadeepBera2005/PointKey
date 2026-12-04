@@ -133,7 +133,9 @@ async function myVisits(req, res, next) {
   try {
     await ensureSchemaReady();
     const [rows] = await db.query(
-      `SELECT v.*, p.title AS property_title, p.property_code, p.locality, p.city, p.rent_amount, p.cover_url, p.booking_status, p.owner_id,
+      `SELECT v.*, p.title AS property_title, p.property_code, p.locality, p.city, p.rent_amount,
+              CASE WHEN p.cover_url LIKE 'data:%' AND LENGTH(p.cover_url) > 32768 THEN NULL ELSE p.cover_url END AS cover_url,
+              p.booking_status, p.owner_id,
               COALESCE(v.payment_id, py.id) AS payment_id,
               py.status AS payment_status,
               py.amount AS payment_amount,

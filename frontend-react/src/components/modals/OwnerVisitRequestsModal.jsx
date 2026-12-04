@@ -159,6 +159,15 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         }
       } catch {}
 
+      // Render cached props & requests immediately (0ms) before waiting on backend APIs
+      const instantProps = Array.from(propMap.values());
+      const instantReqs = filterVisitsForOwner(Array.from(reqMap.values()), instantProps);
+      if (instantProps.length > 0 || instantReqs.length > 0) {
+        setProperties(instantProps);
+        setRequests(instantReqs);
+        setLoading(false);
+      }
+
       // C. Query backend APIs in parallel for properties owned by this user + requests received on them
       try {
         const [resListings, resOwnerVisits] = await Promise.allSettled([

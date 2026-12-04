@@ -258,27 +258,42 @@ async function getProperty(req, res, next) {
 // GET /api/v1/properties/owner/my-listings or /api/v1/properties/my
 async function myListings(req, res, next) {
   try {
+    const cacheKey = `mylistings:${req.user.id}`;
+    const cached = await cacheGet(cacheKey);
+    if (cached) return res.json(JSON.parse(cached));
+
     const [rows] = await db.query(
       `SELECT p.id, p.property_code, p.title, p.category, p.sub_type, p.rent_amount, p.advance_amount, p.booking_status,
               p.verification_status, p.average_rating, p.created_at, p.locality, p.city, p.exact_address,
-              p.photos, p.nearby_landmarks, p.video_name, ${LIGHT_MEDIA_SQL('video_url')}, p.electricity_bill_name, ${LIGHT_MEDIA_SQL('electricity_bill_url')},
-              p.rules_and_regulations, p.lister_type,
-              ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
-              (SELECT media_url FROM property_media m WHERE m.property_id = p.id ORDER BY m.is_cover DESC LIMIT 1) AS cover_url
+              CASE WHEN LENGTH(CAST(p.photos AS CHAR)) > 65536 THEN NULL ELSE p.photos END AS photos,
+              p.nearby_landmarks, p.video_name, ${LIGHT_MEDIA_SQL('video_url')},
+              (p.video_url IS NOT NULL AND p.video_url <> '') AS has_video,
+              p.electricity_bill_name, ${LIGHT_MEDIA_SQL('electricity_bill_url')},
+              (p.electricity_bill_url IS NOT NULL AND p.electricity_bill_url <> '') AS has_electricity_bill,
+              p.rules_and_regulations, p.lister_type, ${LIGHT_MEDIA_SQL('cover_url')},
+              ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat
        FROM properties p WHERE p.owner_id = ? ORDER BY p.created_at DESC`,
       [req.user.id]
     );
     const parsedRows = rows.map((r) => {
       let photos = parseJson(r.photos);
-      const propertyContact = parseJson(r.nearby_landmarks) || {};
+      const rawContact = parseJson(r.nearby_landmarks) || {};
+      const propertyContact = typeof rawContact === 'object' && rawContact !== null ? { ...rawContact } : {};
+      for (const k of ['ownership_doc_url', 'id_proof_url', 'tax_receipt_url', 'electricity_bill_url']) {
+        if (typeof propertyContact[k] === 'string' && propertyContact[k].startsWith('data:') && propertyContact[k].length > 4096) {
+          propertyContact[k] = '';
+        }
+      }
       if (Array.isArray(photos)) {
         photos = photos.map((ph) => {
-          if (typeof ph === 'string') return toAbsoluteMediaUrl(req, ph);
+          if (typeof ph === 'string') return ph.startsWith('data:') && ph.length > 8192 ? '' : toAbsoluteMediaUrl(req, ph);
           if (ph && typeof ph === 'object') {
+            const rawU = ph.url || ph.preview || '';
+            const huge = typeof rawU === 'string' && rawU.startsWith('data:') && rawU.length > 8192;
             return {
               ...ph,
-              url: toAbsoluteMediaUrl(req, ph.url || ph.preview),
-              preview: toAbsoluteMediaUrl(req, ph.preview || ph.url),
+              url: huge ? '' : toAbsoluteMediaUrl(req, ph.url || ph.preview),
+              preview: huge ? '' : toAbsoluteMediaUrl(req, ph.preview || ph.url),
             };
           }
           return ph;
@@ -295,14 +310,17 @@ async function myListings(req, res, next) {
         contact_time_preference: propertyContact.contact_time_preference || null,
         cover_url: toAbsoluteMediaUrl(req, r.cover_url),
         video_url: toAbsoluteMediaUrl(req, r.video_url),
+        has_video: Boolean(r.has_video || r.video_url || r.video_name),
         electricity_bill_url: toAbsoluteMediaUrl(req, r.electricity_bill_url),
         video_size_mb: '20',
-        electricity_bill_uploaded: Boolean(r.electricity_bill_name || r.electricity_bill_url),
+        electricity_bill_uploaded: Boolean(r.has_electricity_bill || r.electricity_bill_name || r.electricity_bill_url),
         location: [r.locality, r.city].filter(Boolean).join(', ') || 'Kolkata',
         photos,
       };
     });
-    res.json({ listings: parsedRows });
+    const payload = { listings: parsedRows };
+    await cacheSet(cacheKey, JSON.stringify(payload), 15);
+    res.json(payload);
   } catch (e) { next(e); }
 }
 
@@ -474,6 +492,7 @@ async function createProperty(req, res, next) {
     try {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('admin:');
+      await cacheFlushPrefix('mylistings:');
     } catch {}
     const newToken = updatedUser ? signToken(updatedUser) : null;
     res.status(201).json({ property: created, user: updatedUser, token: newToken });
@@ -537,6 +556,7 @@ async function setBookingStatus(req, res, next) {
     await cacheFlushPrefix('search:');
     await cacheFlushPrefix('prop:');
     await cacheFlushPrefix('admin:');
+    await cacheFlushPrefix('mylistings:');
 
     const io = req.app.get('io');
     if (io) {
@@ -599,6 +619,7 @@ async function deleteProperty(req, res, next) {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
       await cacheFlushPrefix('admin:');
+      await cacheFlushPrefix('mylistings:');
     } catch {}
 
     const io = req.app.get('io');

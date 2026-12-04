@@ -90,6 +90,7 @@ async function verifyProperty(req, res, next) {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
       await cacheFlushPrefix('admin:');
+      await cacheFlushPrefix('mylistings:');
     } catch {}
 
     // ওনার/লিস্টারকে স্ট্যাটাস আপডেট সম্পর্কে নোটিফিকেশন প্রদান
@@ -828,6 +829,7 @@ async function adminUpdateBookingStatus(req, res, next) {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
       await cacheFlushPrefix('admin:');
+      await cacheFlushPrefix('mylistings:');
     } catch {}
 
     const [[prop]] = await db.query('SELECT id, title, property_code, owner_id FROM properties WHERE id = ?', [req.params.id]);
@@ -894,6 +896,7 @@ async function adminUpdateProperty(req, res, next) {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
       await cacheFlushPrefix('admin:');
+      await cacheFlushPrefix('mylistings:');
     } catch {}
 
     const [[updated]] = await db.query(
@@ -959,6 +962,7 @@ async function adminDeleteProperty(req, res, next) {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
       await cacheFlushPrefix('admin:');
+      await cacheFlushPrefix('mylistings:');
     } catch {}
 
     // Emit realtime event
@@ -1034,6 +1038,7 @@ async function adminProcessRefund(req, res, next) {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
       await cacheFlushPrefix('admin:');
+      await cacheFlushPrefix('mylistings:');
     } catch {}
 
     const io = req.app.get('io');

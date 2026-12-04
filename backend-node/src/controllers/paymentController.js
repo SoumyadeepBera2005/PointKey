@@ -575,7 +575,9 @@ async function receipts(req, res, next) {
               p.gateway_txn_id, p.gateway_order_id, p.owner_unbooked_at, p.refund_requested_at,
               p.refunded_at, p.refund_reason, p.created_at,
               pr.title AS property_title, pr.property_code, pr.locality, pr.city,
-              pr.rent_amount, pr.cover_url, pr.booking_status, pr.owner_id,
+              pr.rent_amount,
+              CASE WHEN pr.cover_url LIKE 'data:%' AND LENGTH(pr.cover_url) > 32768 THEN NULL ELSE pr.cover_url END AS cover_url,
+              pr.booking_status, pr.owner_id,
               (p.owner_unbooked_at IS NOT NULL AND p.status = 'SUCCESS' AND pr.booking_status <> 'BOOKED') AS refund_eligible
        FROM payments p JOIN properties pr ON pr.id = p.property_id
        WHERE p.payer_id = ?

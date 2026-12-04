@@ -5,12 +5,21 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { subscribeRealtime } from '../../services/realtimeSync';
-const PostPropertyModal = lazy(() => import('../modals/PostPropertyModal'));
-const MyPropertiesModal = lazy(() => import('../modals/MyPropertiesModal'));
-const OwnerVisitRequestsModal = lazy(() => import('../modals/OwnerVisitRequestsModal'));
-const TenantBookedPropertiesModal = lazy(() => import('../modals/TenantBookedPropertiesModal'));
-const TenantActivityPropertiesModal = lazy(() => import('../modals/TenantActivityPropertiesModal'));
-const ServiceDrawer = lazy(() => import('../modals/ServiceDrawer'));
+import {
+  preloadPostPropertyModal,
+  preloadMyPropertiesModal,
+  preloadOwnerVisitRequestsModal,
+  preloadTenantBookedModal,
+  preloadTenantActivityModal,
+  preloadServiceDrawer,
+  warmProfileMenuAssets,
+} from '../../utils/routePreloaders';
+const PostPropertyModal = lazy(preloadPostPropertyModal);
+const MyPropertiesModal = lazy(preloadMyPropertiesModal);
+const OwnerVisitRequestsModal = lazy(preloadOwnerVisitRequestsModal);
+const TenantBookedPropertiesModal = lazy(preloadTenantBookedModal);
+const TenantActivityPropertiesModal = lazy(preloadTenantActivityModal);
+const ServiceDrawer = lazy(preloadServiceDrawer);
 
 function getRecentLocationsStorageKey(currentUser) {
   const uid = currentUser?.id || (currentUser?.email ? currentUser.email.toLowerCase().trim() : null);
@@ -159,6 +168,17 @@ export default function Navbar({
       window.removeEventListener('storage', handlePropsSync);
     };
   }, [user?.id, user?.email, user?.phone]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const warm = () => warmProfileMenuAssets();
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 600);
+    return () => window.clearTimeout(timer);
+  }, [user?.id]);
 
   const isOwnerOrHasPosted = Boolean(
     (user?.role || '').toUpperCase() === 'OWNER' ||
@@ -1808,7 +1828,12 @@ export default function Navbar({
               <div style={{ position: 'relative' }} ref={profileRef}>
                 <button
                   type="button"
-                  onClick={() => { setProfileOpen(!profileOpen); setProfileActivityOpen(false); }}
+                  onMouseEnter={warmProfileMenuAssets}
+                  onClick={() => {
+                    warmProfileMenuAssets();
+                    setProfileOpen(!profileOpen);
+                    setProfileActivityOpen(false);
+                  }}
                   className="pk-profile-avatar"
                   title="Open profile"
                 >

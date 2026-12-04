@@ -972,16 +972,6 @@ export default function PropertyDetails() {
           </p>
 
           {refundBlock}
-          {activeStatus !== 'BOOKED' && (
-            <button
-              type="button"
-              onClick={handleOpenVisitModal}
-              className="mt-3 w-full py-2 px-3 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <CalendarDays size={14} />
-              <span>Reschedule / Request Different Slot</span>
-            </button>
-          )}
         </div>
       );
     }

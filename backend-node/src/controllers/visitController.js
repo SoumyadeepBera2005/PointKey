@@ -231,6 +231,17 @@ async function updateVisitStatus(req, res, next) {
       return res.status(403).json({ message: 'Only the property owner or admin can confirm, reschedule, or unbook a visit' });
     }
 
+    // Once confirmed by Owner, tenant cannot reschedule
+    if (
+      isTenant &&
+      !isOwner &&
+      !isAdmin &&
+      status === 'REQUESTED' &&
+      ['CONFIRMED', 'COMPLETED', 'BOOKED'].includes(String(visit.status || '').toUpperCase())
+    ) {
+      return res.status(403).json({ message: 'Visit is already confirmed by the owner and cannot be rescheduled.' });
+    }
+
     if (status === 'RESCHEDULED' || status === 'REQUESTED') {
       const cleanSlot = time_slot ? String(time_slot).trim() : null;
       if (cleanSlot && cleanSlot.length > 64) {

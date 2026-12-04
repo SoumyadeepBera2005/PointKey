@@ -520,7 +520,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
                             </span>
                           </div>
 
-                          {!isEditing && vStatus !== 'BOOKED' && vStatus !== 'UNBOOKED' && (
+                          {!isEditing && !isConfirmed && vStatus !== 'BOOKED' && vStatus !== 'UNBOOKED' && (
                             <button
                               type="button"
                               onClick={() => startEditSchedule(item)}

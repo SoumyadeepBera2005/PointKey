@@ -264,7 +264,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     if (rulesAndRegulations.trim()) score += 5;
     if (photoBedroom && photoBathroom && photoKitchen && photoLiving && photoOutside) score += 18;
     if (videoFile || youtubeLink.trim()) score += 10;
-    if (ownershipDoc && idProof && taxReceipt && electricityBill) score += 8;
+    if (idProof && taxReceipt && electricityBill) score += 8;
     return Math.min(100, score);
   })();
 
@@ -526,27 +526,22 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       errors.video = 'Property walkthrough video is required (up to 100MB).';
     }
 
-    // 3. Ownership document is mandatory
-    if (!ownershipDoc) {
-      errors.ownershipDoc = 'Ownership document is required (Registered Sale Deed, Possession Letter, etc.).';
-    }
-
-    // 4. Electricity bill is mandatory
+    // 3. Electricity bill is mandatory
     if (!electricityBill) {
       errors.electricityBill = 'Previous month electricity bill is required.';
     }
 
-    // 5. Tax receipt is mandatory
+    // 4. Tax receipt is mandatory
     if (!taxReceipt) {
       errors.taxReceipt = 'Property tax receipt is required.';
     }
 
-    // 6. ID Proof is mandatory
+    // 5. ID Proof is mandatory
     if (!idProof) {
       errors.idProof = 'Owner / Lister Government ID proof is required (Aadhar, Voter, Pan, Ration Card).';
     }
 
-    // 7. All 4 declarations are mandatory
+    // 6. All 4 declarations are mandatory
     if (!declAccurate || !declPermission || !declTerms || !declNoFraud) {
       errors.declaration = 'All 4 declarations must be checked before submitting.';
     }
@@ -561,11 +556,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       if (!photoLiving) missingList.push('4. Balcony / Living Photo');
       if (!photoOutside) missingList.push('5. Outside of House Photo');
       if (!videoFile) missingList.push('6. Property Walkthrough Video');
-      if (!ownershipDoc) missingList.push('7. Ownership Document');
-      if (!electricityBill) missingList.push('8. Previous Month Electricity Bill');
-      if (!taxReceipt) missingList.push('9. Property Tax Receipt');
-      if (!idProof) missingList.push('10. Government ID Proof');
-      if (!declAccurate || !declPermission || !declTerms || !declNoFraud) missingList.push('11. All 4 Declarations');
+      if (!electricityBill) missingList.push('7. Previous Month Electricity Bill');
+      if (!taxReceipt) missingList.push('8. Property Tax Receipt');
+      if (!idProof) missingList.push('9. Government ID Proof');
+      if (!declAccurate || !declPermission || !declTerms || !declNoFraud) missingList.push('10. All 4 Declarations');
 
       alert(`⚠️ Please upload all required fields before submitting. Missing:\n\n${missingList.join('\n')}`);
       formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2415,68 +2409,11 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* 3. Ownership Document */}
-                  <div className={`p-3.5 rounded-2xl bg-white border space-y-2 transition ${
-                    stepErrors.ownershipDoc && !ownershipDoc ? 'border-rose-500 bg-rose-50/20 ring-1 ring-rose-400' : 'border-[#d8cba9]'
-                  }`}>
-                    <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
-                      <FileCheck size={15} className="text-[#1f4d3f]" />
-                      <span>3. Ownership Document <span className="text-rose-500">*</span></span>
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Select Document Type:</span>
-                        <select
-                          value={ownershipDocType}
-                          onChange={(e) => setOwnershipDocType(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
-                        >
-                          <option value="Registered Sale Deed">Registered Sale Deed</option>
-                          <option value="Gift / Partition Deed">Gift / Partition Deed</option>
-                          <option value="Allotment / Conveyance Letter">Allotment / Conveyance Letter</option>
-                          <option value="Inheritance / Succession Document">Inheritance / Succession Document</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Upload Document (PDF / Image) *</span>
-                        {ownershipDoc ? (
-                          <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200">
-                            <span className="font-bold text-emerald-900 truncate">{ownershipDoc.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => setOwnershipDoc(null)}
-                              className="text-rose-600 ml-2"
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                        ) : (
-                          <label className={`w-full py-2 px-3 rounded-xl border border-dashed flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
-                            stepErrors.ownershipDoc ? 'border-rose-400 bg-rose-50 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] text-slate-600'
-                          }`}>
-                            <Upload size={14} />
-                            <span>Choose Document File (Required)</span>
-                            <input
-                              type="file"
-                              accept="image/*,.pdf"
-                              onChange={(e) => handleDocSelect(e, setOwnershipDoc)}
-                              className="hidden"
-                            />
-                          </label>
-                        )}
-                      </div>
-                    </div>
-                    {stepErrors.ownershipDoc && !ownershipDoc && (
-                      <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownershipDoc}</p>
-                    )}
-                  </div>
-
-                  {/* 4. Supporting Documents (Electricity Bill & Tax Receipt) */}
+                  {/* 3. Supporting Documents (Electricity Bill & Tax Receipt) */}
                   <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
                     <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
                       <FileText size={15} className="text-[#FF9A1F]" />
-                      <span>4. Supporting Verification Documents <span className="text-rose-500">*</span></span>
+                      <span>3. Supporting Verification Documents <span className="text-rose-500">*</span></span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       {/* Electricity Bill */}

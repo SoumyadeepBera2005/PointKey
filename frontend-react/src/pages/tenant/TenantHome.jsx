@@ -1399,24 +1399,26 @@ export default function TenantHome() {
           top: 84px;
           left: 0;
           right: 0;
-          z-index: 1100;
+          z-index: 40;
           display: flex;
           justify-content: center;
           align-items: center;
           pointer-events: none;
+          visibility: hidden;
           transform: translateY(-90px);
           opacity: 0;
-          transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+          transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, visibility 0.22s ease;
           padding: 0 16px;
         }
 
         .pk-sticky-search-bar.is-sticky {
           transform: translateY(0);
           opacity: 1;
+          visibility: visible;
         }
 
         .pk-sticky-card {
-          pointer-events: auto;
+          pointer-events: none;
           width: min(896px, calc(100vw - 32px));
           margin: 0 auto;
           background: #ffffff;
@@ -1427,6 +1429,10 @@ export default function TenantHome() {
           gap: 0;
           box-shadow: 0 14px 40px rgba(15, 23, 42, 0.18), 0 2px 10px rgba(0, 0, 0, 0.08);
           border: 1px solid rgba(255, 255, 255, 0.9);
+        }
+
+        .pk-sticky-search-bar.is-sticky .pk-sticky-card {
+          pointer-events: auto;
         }
 
         @media (max-width: 640px) {

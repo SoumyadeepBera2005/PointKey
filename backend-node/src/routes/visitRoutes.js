@@ -10,5 +10,5 @@ router.post('/request', authMiddleware, requireRole('TENANT'), requireActiveAcco
 router.get('/mine', authMiddleware, myVisits);
 router.get('/owner-requests', authMiddleware, requireRole('OWNER', 'TENANT+OWNER', 'TENANT+BUILDER', 'ADMIN', 'TENANT'), ownerRequests);
 router.patch('/:id/status', authMiddleware, updateVisitStatus);
-router.get('/history/:propertyId', authMiddleware, requireRole('OWNER', 'ADMIN'), visitHistory);
+router.get('/history/:propertyId', authMiddleware, requireRole('OWNER', 'TENANT+OWNER', 'TENANT+BUILDER', 'ADMIN'), visitHistory);
 module.exports = router;

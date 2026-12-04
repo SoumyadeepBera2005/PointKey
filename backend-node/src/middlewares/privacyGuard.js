@@ -10,7 +10,7 @@ async function applyPropertyPrivacy(req, res, next) {
   try {
     const propertyId = req.params.id;
     const userId = req.user ? req.user.id : null;
-    const userRole = req.user ? req.user.role : 'GUEST';
+    const userRole = String(req.user ? req.user.role : 'GUEST').toUpperCase();
 
     let isUnlocked = false;
 
@@ -23,7 +23,9 @@ async function applyPropertyPrivacy(req, res, next) {
       } else {
         const [payments] = await db.query(
           `SELECT id FROM payments
-           WHERE payer_id = ? AND property_id = ? AND status IN ('SUCCESS','REFUND_REQUESTED','REFUNDED')
+           WHERE payer_id = ? AND property_id = ?
+             AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
+             AND status IN ('SUCCESS','REFUND_REQUESTED','REFUNDED')
            LIMIT 1`,
           [userId, propertyId]
         );
@@ -32,7 +34,9 @@ async function applyPropertyPrivacy(req, res, next) {
     } else if (userId) {
       const [payments] = await db.query(
         `SELECT id FROM payments
-         WHERE payer_id = ? AND property_id = ? AND status IN ('SUCCESS','REFUND_REQUESTED','REFUNDED')
+         WHERE payer_id = ? AND property_id = ?
+           AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
+           AND status IN ('SUCCESS','REFUND_REQUESTED','REFUNDED')
          LIMIT 1`,
         [userId, propertyId]
       );

@@ -350,10 +350,8 @@ async function signup(req, res, next) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmail)) {
       return res.status(400).json({ message: 'Enter a valid email address (e.g. you@example.com)' });
     }
-    const r = String(role).toUpperCase();
-    if (!['TENANT', 'OWNER'].includes(r)) {
-      return res.status(403).json({ message: 'Self-registration is limited to TENANT and OWNER. Admins are provisioned separately.' });
-    }
+    // Everyone starts as TENANT on self-registration; posting a property promotes them to TENANT+OWNER / TENANT+BUILDER
+    const r = 'TENANT';
     if (String(password).length < 6) return res.status(400).json({ message: 'Password must be at least 6 characters' });
     const normalizedPhone = normalizePhone(phone);
     if (normalizedPhone.length !== 10) return res.status(400).json({ message: 'Enter a valid 10-digit mobile number' });
@@ -492,7 +490,7 @@ async function verifyLoginOtp(req, res, next) {
       const randomPassword = `otp_${Date.now()}_${Math.random()}`;
       const hash = await bcrypt.hash(randomPassword, 10);
       const defaultName = `User ${normalizedPhone.slice(-4)}`;
-      const targetRole = (role && String(role).toUpperCase() === 'OWNER') ? 'OWNER' : 'TENANT';
+      const targetRole = 'TENANT';
       
       await db.query(
         `INSERT INTO users (full_name, email, phone, password_hash, role)
@@ -651,7 +649,7 @@ async function verifyOtp(req, res, next) {
       const hash = await bcrypt.hash(`otp-${normalizedPhone}-${Date.now()}`, 10);
       await db.query(
         "INSERT INTO users (full_name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?)",
-        [full_name || `User ${normalizedPhone.slice(-4)}`, `${normalizedPhone}@otp.prent.local`, normalizedPhone, hash, String(role).toUpperCase() === 'OWNER' ? 'OWNER' : 'TENANT']
+        [full_name || `User ${normalizedPhone.slice(-4)}`, `${normalizedPhone}@otp.prent.local`, normalizedPhone, hash, 'TENANT']
       );
       const [[created]] = await db.query('SELECT * FROM users WHERE phone = ?', [phone]);
       user = created;

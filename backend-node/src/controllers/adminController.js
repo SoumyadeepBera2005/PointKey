@@ -1,6 +1,8 @@
 const axios = require('axios');
 const db = require('../config/db');
+const razorpay = require('../config/razorpay');
 const { cacheFlushPrefix } = require('../config/redis');
+const { ensureSchemaReady } = require('../config/ensureSchema');
 
 // POST /api/v1/owner/face-verify  (multipart: id_card_image, live_selfie; id_card_type)
 // Forwards to the Python AI microservice; records the verification request.
@@ -304,11 +306,14 @@ async function getUserActivity(req, res, next) {
       [userId]
     );
 
-    // ৪. টেন্যান্ট হিসেবে এই ইউজারের করা সমস্ত পেমেন্ট (কতো বার পেমেন্ট করেছে ও বিস্তারিত)
+    // ৪. টেন্যান্ট বা ওনার হিসেবে এই ইউজারের করা সমস্ত পেমেন্ট (টেন্যান্ট আনলক + ওনার ₹৫০০ বুকিং ফি)
+    await ensureSchemaReady();
     const [paymentsMade] = await db.query(
-      `SELECT py.id, py.property_id, py.amount, py.payment_method, py.gateway_order_id,
-              py.gateway_txn_id, py.status, py.created_at,
-              p.title AS property_title, p.property_code, p.category,
+      `SELECT py.id, py.property_id, py.amount, py.payment_method,
+              COALESCE(py.payment_type, 'TENANT_UNLOCK') AS payment_type,
+              py.gateway_order_id, py.gateway_txn_id, py.status, py.refund_reason,
+              py.owner_unbooked_at, py.refund_requested_at, py.refunded_at, py.created_at,
+              p.title AS property_title, p.property_code, p.category, p.booking_status,
               o.full_name AS owner_name, o.phone AS owner_phone
        FROM payments py
        JOIN properties p ON p.id = py.property_id
@@ -318,16 +323,19 @@ async function getUserActivity(req, res, next) {
       [userId]
     );
 
-    // ৫. ওনার হিসেবে প্রপার্টির বিপরীতে গৃহীত সমস্ত পেমেন্ট ট্রানজ্যাকশন
+    // ৫. ওনার হিসেবে প্রপার্টির বিপরীতে টেন্যান্টদের কাছ থেকে গৃহীত সমস্ত পেমেন্ট ট্রানজ্যাকশন
     const [paymentsReceived] = await db.query(
-      `SELECT py.id, py.property_id, py.amount, py.payment_method, py.gateway_order_id,
-              py.gateway_txn_id, py.status, py.created_at,
-              p.title AS property_title, p.property_code,
+      `SELECT py.id, py.property_id, py.amount, py.payment_method,
+              COALESCE(py.payment_type, 'TENANT_UNLOCK') AS payment_type,
+              py.gateway_order_id, py.gateway_txn_id, py.status, py.refund_reason,
+              py.owner_unbooked_at, py.refund_requested_at, py.refunded_at, py.created_at,
+              p.title AS property_title, p.property_code, p.booking_status,
               t.full_name AS tenant_name, t.phone AS tenant_phone, t.email AS tenant_email
        FROM payments py
        JOIN properties p ON p.id = py.property_id
        JOIN users t ON t.id = py.payer_id
        WHERE p.owner_id = ?
+         AND COALESCE(py.payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
        ORDER BY py.created_at DESC`,
       [userId]
     );
@@ -683,12 +691,29 @@ async function listAllProperties(req, res, next) {
 // PATCH /api/v1/admin/properties/:id/booking  { booking_status: 'BOOKED'|'UNBOOKED' }
 async function adminUpdateBookingStatus(req, res, next) {
   try {
+    await ensureSchemaReady();
     const { booking_status } = req.body;
     if (!['BOOKED', 'UNBOOKED'].includes(booking_status)) {
       return res.status(400).json({ message: 'booking_status must be BOOKED or UNBOOKED' });
     }
 
     await db.query('UPDATE properties SET booking_status = ? WHERE id = ?', [booking_status, req.params.id]);
+    if (booking_status === 'UNBOOKED') {
+      await db.query(
+        `UPDATE payments SET owner_unbooked_at = COALESCE(owner_unbooked_at, NOW())
+         WHERE property_id = ? AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK' AND status = 'SUCCESS'`,
+        [req.params.id]
+      );
+      await db.query(
+        `UPDATE visit_bookings SET status = 'UNBOOKED'
+         WHERE property_id = ? AND status IN ('REQUESTED','CONFIRMED','RESCHEDULED','COMPLETED','BOOKED')`,
+        [req.params.id]
+      );
+    }
+    try {
+      await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('prop:');
+    } catch {}
 
     const [[prop]] = await db.query('SELECT id, title, property_code, owner_id FROM properties WHERE id = ?', [req.params.id]);
     if (prop && prop.owner_id) {
@@ -838,8 +863,87 @@ async function adminDeleteProperty(req, res, next) {
   } catch (e) { next(e); }
 }
 
+// POST /api/v1/admin/payments/:id/refund  { reason? }
+async function adminProcessRefund(req, res, next) {
+  try {
+    await ensureSchemaReady();
+    const [[payment]] = await db.query(
+      `SELECT py.*, p.title AS property_title, p.property_code, p.booking_status
+       FROM payments py
+       JOIN properties p ON p.id = py.property_id
+       WHERE py.id = ?`,
+      [req.params.id]
+    );
+    if (!payment) return res.status(404).json({ message: 'Payment not found' });
+    if (String(payment.payment_type || 'TENANT_UNLOCK').toUpperCase() !== 'TENANT_UNLOCK') {
+      return res.status(400).json({ message: 'Only tenant unlock payments can be refunded here' });
+    }
+    if (payment.status === 'REFUNDED') {
+      return res.status(400).json({ message: 'This payment has already been refunded' });
+    }
+    if (payment.status !== 'REFUND_REQUESTED' && !(payment.status === 'SUCCESS' && payment.owner_unbooked_at)) {
+      return res.status(400).json({
+        message: 'Refund can only be processed after the tenant submits a refund request (or after owner marks the property Unbooked).',
+      });
+    }
+
+    if (razorpay.isConfigured && payment.gateway_txn_id && String(payment.gateway_txn_id).startsWith('pay_')) {
+      await razorpay.instance.payments.refund(payment.gateway_txn_id, {
+        amount: Math.round(Number(payment.amount) * 100),
+      });
+    }
+
+    const finalReason = (req.body?.reason || payment.refund_reason || 'Refund approved by PointKey Admin').trim();
+    await db.query(
+      `UPDATE payments
+       SET status = 'REFUNDED',
+           refunded_at = NOW(),
+           refunded_by = ?,
+           refund_reason = ?
+       WHERE id = ?`,
+      [req.user.id, finalReason, payment.id]
+    );
+
+    await db.query(
+      "INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, details) VALUES (?, 'PROCESS_REFUND', 'PAYMENT', ?, ?)",
+      [req.user.id, payment.id, JSON.stringify({ payer_id: payment.payer_id, amount: payment.amount, reason: finalReason })]
+    );
+
+    try {
+      await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('prop:');
+    } catch {}
+
+    const io = req.app.get('io');
+    await dispatchUserStatusNotification(
+      io,
+      payment.payer_id,
+      'ACTIVE',
+      0,
+      null,
+      'REFUND_PROCESSED',
+      '✅ 100% Refund Processed',
+      `Your refund of ₹${Number(payment.amount || 0).toLocaleString('en-IN')} for "${payment.property_title}" (${payment.property_code}) has been approved and processed by Admin.`
+    );
+    if (io) {
+      io.to(`user:${payment.payer_id}`).emit('refund_processed', {
+        payment_id: payment.id,
+        property_id: payment.property_id,
+        status: 'REFUNDED',
+      });
+    }
+
+    res.json({
+      message: 'Refund approved & processed successfully',
+      status: 'REFUNDED',
+      payment_id: payment.id,
+    });
+  } catch (e) { next(e); }
+}
+
 module.exports = {
   faceVerify, verificationQueue, reviewOwnerVerification, verifyProperty, pendingProperties,
   listUsers, getUserActivity, setUserStatus, permanentDeleteUser, revenue, createReport, reportQueue, resolveReport,
   listAllProperties, adminUpdateBookingStatus, adminUpdateProperty, adminDeleteProperty,
+  adminProcessRefund, dispatchUserStatusNotification,
 };

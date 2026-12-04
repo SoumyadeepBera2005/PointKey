@@ -30,12 +30,24 @@ import { getOwnerBedroomCoverUrl } from '../../utils/mediaStorage';
 import api from '../../services/api';
 
 const TIME_SLOT_OPTIONS = [
-  '09:00 AM - 11:00 AM (Morning)',
-  '11:00 AM - 01:00 PM (Noon)',
-  '02:00 PM - 04:00 PM (Afternoon)',
-  '04:00 PM - 06:00 PM (Late Afternoon)',
-  '06:00 PM - 08:00 PM (Evening)',
+  '10:00-11:00 AM',
+  '11:00-12:00 PM',
+  '3:00-4:00 PM',
+  '4:00-5:00 PM',
+  '7:00-8:00 PM',
+  '8:00-9:00 PM',
 ];
+
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
   const { user } = useAuth();
@@ -67,19 +79,23 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Helper filter that NEVER drops valid visits for the current owner/user
+  // Filter strictly to visit requests belonging to properties owned by the current user
   const filterVisitsForOwner = (reqList, propList) => {
-    const vIds = new Set(propList.map((p) => String(p.id)));
-    const vCodes = new Set(propList.map((p) => String(p.property_code || '').trim().toLowerCase()).filter(Boolean));
-    const vTitles = new Set(propList.map((p) => String(p.title || '').trim().toLowerCase()).filter(Boolean));
+    const ownedPropList = propList.filter(
+      (p) => !user?.id || !p.owner_id || String(p.owner_id) === String(user.id)
+    );
+    const vIds = new Set(ownedPropList.map((p) => String(p.id)));
+    const vCodes = new Set(ownedPropList.map((p) => String(p.property_code || '').trim().toLowerCase()).filter(Boolean));
+    const vTitles = new Set(ownedPropList.map((p) => String(p.title || '').trim().toLowerCase()).filter(Boolean));
 
     return reqList.filter((r) => {
+      if (user?.id && r.tenant_id && String(r.tenant_id) === String(user.id) && r.owner_id && String(r.owner_id) !== String(user.id)) {
+        return false;
+      }
       if (vIds.has(String(r.property_id))) return true;
       if (r.property_code && vCodes.has(String(r.property_code).trim().toLowerCase())) return true;
       if (r.property_title && vTitles.has(String(r.property_title).trim().toLowerCase())) return true;
       if (user?.id && r.owner_id && String(r.owner_id) === String(user.id)) return true;
-      // Never drop local guest/session visits or visits from recent sessions
-      if (!r.owner_id || r.owner_id === 'owner-guest' || r.is_current_session || String(r.id).startsWith('visit-')) return true;
       return false;
     });
   };
@@ -143,12 +159,11 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         }
       } catch {}
 
-      // C. Query backend APIs in parallel and merge without ever dropping existing items
+      // C. Query backend APIs in parallel for properties owned by this user + requests received on them
       try {
-        const [resListings, resOwnerVisits, resMyVisits] = await Promise.allSettled([
+        const [resListings, resOwnerVisits] = await Promise.allSettled([
           api.get('/properties/owner/my-listings'),
           api.get('/visits/owner-requests'),
-          api.get('/visits/mine'),
         ]);
 
         if (resListings.status === 'fulfilled' && Array.isArray(resListings.value.data?.listings)) {
@@ -160,18 +175,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         if (resOwnerVisits.status === 'fulfilled' && Array.isArray(resOwnerVisits.value.data?.requests)) {
           resOwnerVisits.value.data.requests.forEach((av) => {
             if (av?.id) {
-              const existing = reqMap.get(String(av.id));
-              // Preserve local status if it was just updated locally (e.g. CONFIRMED/BOOKED) while backend still has older status
-              reqMap.set(String(av.id), existing ? { ...av, ...existing } : av);
-            }
-          });
-        }
-
-        if (resMyVisits.status === 'fulfilled' && Array.isArray(resMyVisits.value.data?.visits)) {
-          resMyVisits.value.data.visits.forEach((av) => {
-            if (av?.id) {
-              const existing = reqMap.get(String(av.id));
-              reqMap.set(String(av.id), existing ? { ...av, ...existing } : av);
+              reqMap.set(String(av.id), av);
             }
           });
         }
@@ -423,118 +427,144 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     setPaymentReceipt(null);
   };
 
-  // 6. Complete Payment of ₹500 & Mark Property as BOOKED
+  // 6. Complete Razorpay Payment of ₹500 & Mark Property as BOOKED
+  const finalizeBookedSuccess = (req, prop, txnId) => {
+    const receipt = {
+      txnId,
+      amount: 500,
+      propertyTitle: prop.title,
+      propertyCode: prop.property_code || 'PROP',
+      tenantName: req.tenant_name || 'Confirmed Tenant',
+      date: new Date().toLocaleString(),
+      paymentMethod,
+    };
+
+    try {
+      const userProps = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
+      const updatedProps = userProps.map((p) => {
+        if (p.id === prop.id || p.property_code === prop.property_code) {
+          return {
+            ...p,
+            booking_status: 'BOOKED',
+            booked_by: req.tenant_name,
+            booked_at: new Date().toISOString(),
+            platform_fee_paid: 500,
+            platform_fee_txn: txnId,
+          };
+        }
+        return p;
+      });
+      localStorage.setItem('prent_user_posted_properties', JSON.stringify(updatedProps));
+      setProperties(updatedProps);
+    } catch {}
+
+    try {
+      const bookedList = JSON.parse(localStorage.getItem('prent_booked_properties') || '[]');
+      const bookedEntry = {
+        ...prop,
+        booking_status: 'BOOKED',
+        booked_by_name: req.tenant_name,
+        booked_by_phone: req.tenant_phone,
+        booked_at: new Date().toISOString(),
+        platform_fee_paid: 500,
+        txn_id: txnId,
+      };
+      const filtered = bookedList.filter((b) => b.id !== prop.id);
+      filtered.unshift(bookedEntry);
+      localStorage.setItem('prent_booked_properties', JSON.stringify(filtered));
+    } catch {}
+
+    const updatedRequests = requests.map((r) =>
+      r.id === req.id
+        ? { ...r, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() }
+        : r
+    );
+    persistentRequestsRef.current = persistentRequestsRef.current.map((r) =>
+      r.id === req.id
+        ? { ...r, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() }
+        : r
+    );
+    setRequests(updatedRequests);
+    try {
+      const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+      const idx = raw.findIndex((r) => r.id === req.id);
+      const mergedAll = idx >= 0
+        ? raw.map((r) => (r.id === req.id ? { ...r, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() } : r))
+        : [{ ...req, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() }, ...raw];
+      localStorage.setItem('prent_visit_requests', JSON.stringify(mergedAll));
+    } catch {}
+
+    window.dispatchEvent(
+      new CustomEvent('prent_property_status_changed', {
+        detail: { id: prop.id, booking_status: 'BOOKED', property: prop },
+      })
+    );
+    window.dispatchEvent(new CustomEvent('prent_user_updated'));
+    window.dispatchEvent(new Event('storage'));
+
+    setPaymentReceipt(receipt);
+    setPaymentStep('SUCCESS');
+  };
+
   const handlePayAndConfirmBooked = async () => {
     if (!paymentModalData) return;
     const { request: req, property: prop } = paymentModalData;
 
     setPaymentStep('PROCESSING');
+    try {
+      const { data: order } = await api.post('/payments/owner-booking-checkout', {
+        property_id: prop.id,
+        visit_id: req.id,
+        payment_method: paymentMethod,
+      });
 
-    // Simulate payment transaction
-    setTimeout(async () => {
-      const txnId = `PAY-PK-${Date.now().toString().slice(-6)}`;
-      const receipt = {
-        txnId,
-        amount: 500,
-        propertyTitle: prop.title,
-        propertyCode: prop.property_code || 'PROP',
-        tenantName: req.tenant_name || 'Confirmed Tenant',
-        date: new Date().toLocaleString(),
-        paymentMethod,
-      };
-
-      try {
-        // A. Update backend property booking status
-        try {
-          await api.patch(`/properties/${prop.id}/booking-status`, { booking_status: 'BOOKED' });
-        } catch {}
-
-        // B. Update backend visit status
-        try {
-          await api.patch(`/visits/${req.id}/status`, { status: 'COMPLETED' });
-        } catch {}
-
-        // C. Update prent_user_posted_properties in localStorage
-        try {
-          const userProps = JSON.parse(localStorage.getItem('prent_user_posted_properties') || '[]');
-          const updatedProps = userProps.map((p) => {
-            if (p.id === prop.id || p.property_code === prop.property_code) {
-              return {
-                ...p,
-                booking_status: 'BOOKED',
-                booked_by: req.tenant_name,
-                booked_at: new Date().toISOString(),
-                platform_fee_paid: 500,
-                platform_fee_txn: txnId,
-              };
-            }
-            return p;
-          });
-          localStorage.setItem('prent_user_posted_properties', JSON.stringify(updatedProps));
-          setProperties(updatedProps);
-        } catch {}
-
-        // D. Add to prent_booked_properties list
-        try {
-          const bookedList = JSON.parse(localStorage.getItem('prent_booked_properties') || '[]');
-          const bookedEntry = {
-            ...prop,
-            booking_status: 'BOOKED',
-            booked_by_name: req.tenant_name,
-            booked_by_phone: req.tenant_phone,
-            booked_at: new Date().toISOString(),
-            platform_fee_paid: 500,
-            txn_id: txnId,
-          };
-          const filtered = bookedList.filter((b) => b.id !== prop.id);
-          filtered.unshift(bookedEntry);
-          localStorage.setItem('prent_booked_properties', JSON.stringify(filtered));
-        } catch {}
-
-        // E. Update local requests state & localStorage
-        const updatedRequests = requests.map((r) => {
-          if (r.id === req.id) {
-            return {
-              ...r,
-              status: 'BOOKED',
-              booking_fee_paid: 500,
-              payment_txn_id: txnId,
-              booked_at: new Date().toISOString(),
-            };
-          }
-          return r;
+      if (order.sandbox) {
+        const { data: verified } = await api.post('/payments/owner-booking-verify', {
+          order_id: order.order_id,
+          visit_id: req.id,
         });
-        persistentRequestsRef.current = persistentRequestsRef.current.map((r) =>
-          r.id === req.id
-            ? { ...r, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() }
-            : r
-        );
-        setRequests(updatedRequests);
-        try {
-          const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
-          const idx = raw.findIndex((r) => r.id === req.id);
-          const mergedAll = idx >= 0
-            ? raw.map((r) => (r.id === req.id ? { ...r, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() } : r))
-            : [{ ...req, status: 'BOOKED', booking_fee_paid: 500, payment_txn_id: txnId, booked_at: new Date().toISOString() }, ...raw];
-          localStorage.setItem('prent_visit_requests', JSON.stringify(mergedAll));
-        } catch {}
-
-        // F. Dispatch global events so main page immediately reflects booked status
-        window.dispatchEvent(
-          new CustomEvent('prent_property_status_changed', {
-            detail: { id: prop.id, booking_status: 'BOOKED', property: prop },
-          })
-        );
-        window.dispatchEvent(new CustomEvent('prent_user_updated'));
-        window.dispatchEvent(new Event('storage'));
-
-        setPaymentReceipt(receipt);
-        setPaymentStep('SUCCESS');
-      } catch (err) {
-        alert('Payment processing error. Please try again.');
-        setPaymentStep('CHECKOUT');
+        finalizeBookedSuccess(req, prop, verified?.gateway_txn_id || order.order_id);
+        return;
       }
-    }, 1200);
+
+      const scriptOk = await loadRazorpayScript();
+      if (!scriptOk) {
+        throw new Error('Could not load Razorpay Checkout. Please retry.');
+      }
+
+      const rzp = new window.Razorpay({
+        key: order.razorpay_key_id,
+        amount: Math.round(Number(order.amount || 500) * 100),
+        currency: order.currency || 'INR',
+        name: 'PointKey',
+        description: `₹500 Booking Fee · ${prop.title || 'Property'}`,
+        order_id: order.order_id,
+        theme: { color: '#1f4d3f' },
+        handler: async (rzpResponse) => {
+          try {
+            const { data: verified } = await api.post('/payments/owner-booking-verify', {
+              order_id: order.order_id,
+              razorpay_payment_id: rzpResponse.razorpay_payment_id,
+              razorpay_signature: rzpResponse.razorpay_signature,
+              visit_id: req.id,
+            });
+            finalizeBookedSuccess(req, prop, verified?.gateway_txn_id || rzpResponse.razorpay_payment_id);
+          } catch (verifyErr) {
+            alert(verifyErr?.response?.data?.message || 'Payment verification failed. Please contact support.');
+            setPaymentStep('CHECKOUT');
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPaymentStep('CHECKOUT');
+          },
+        },
+      });
+      rzp.open();
+    } catch (err) {
+      alert(err?.response?.data?.message || err.message || 'Could not initiate ₹500 booking fee payment.');
+      setPaymentStep('CHECKOUT');
+    }
   };
 
   // 7. Click "Unbooked" -> Mark as Unbooked & Keep Live for other tenants
@@ -546,10 +576,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
     setActionBusyId(visitItem.id);
     try {
-      // A. Call backend API
-      try {
-        await api.patch(`/properties/${prop.id}/booking-status`, { booking_status: 'UNBOOKED' });
-      } catch {}
+      // A. Call backend API (marks property UNBOOKED, unlocks for tenants, & enables tenant refund)
+      await api.patch(`/properties/${prop.id}/booking-status`, { booking_status: 'UNBOOKED' });
 
       // B. Update prent_user_posted_properties in localStorage
       try {
@@ -1091,8 +1119,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                                 </span>
 
                                 <div className="flex flex-wrap items-center gap-2">
-                                  {/* 1. BEFORE CONFIRMATION: Show Confirm Visit & Reschedule */}
-                                  {canManageRequest && req.status === 'REQUESTED' && (
+                                  {/* 1. BEFORE CONFIRMATION (REQUESTED or RESCHEDULED): Show Confirm Visit & Reschedule */}
+                                  {canManageRequest && (req.status === 'REQUESTED' || req.status === 'RESCHEDULED') && (
                                     <>
                                       <button
                                         type="button"
@@ -1115,39 +1143,31 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                                     </>
                                   )}
 
-                                  {/* 2. AFTER CONFIRMATION: Show the 2 requested buttons: "Booked" & "Unbooked" */}
+                                  {/* 2. AFTER CONFIRMATION: Show ONLY the 2 requested buttons: "Booked" & "Unbooked" */}
                                   {canManageRequest && isConfirmed && (
                                     <>
-                                      {/* Booked Button -> Opens ₹500 Platform Fee Checkout Modal */}
+                                      {/* Booked Button -> Opens ₹500 Razorpay Booking Fee Checkout Modal */}
                                       <button
                                         type="button"
                                         disabled={isBusy}
                                         onClick={() => handleOpenBookedPayment(req, property)}
                                         className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md transition flex items-center gap-1.5"
-                                        title="Tenant confirmed room! Pay ₹500 platform fee to mark as Booked."
+                                        title="Tenant confirmed room! Pay ₹500 platform fee via Razorpay to mark as Booked."
                                       >
                                         <Sparkles size={13} className="text-amber-300" />
-                                        🎉 Booked (Pay ₹500 Fee)
+                                        Booked (Pay ₹500 Fee)
                                       </button>
 
-                                      {/* Unbooked Button -> Keeps property live and available on site */}
+                                      {/* Unbooked Button -> Keeps property live and enables tenant refund */}
                                       <button
                                         type="button"
                                         disabled={isBusy}
                                         onClick={() => handleMarkUnbooked(req, property)}
                                         className="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center gap-1.5"
-                                        title="Tenant visited but did not confirm. Keep property live for other tenants."
+                                        title="Tenant did not confirm. Restore property for all tenants and enable tenant refund."
                                       >
                                         <RotateCcw size={12} />
                                         Unbooked (Keep Available)
-                                      </button>
-
-                                      <button
-                                        type="button"
-                                        onClick={() => handleStartReschedule(req)}
-                                        className="text-xs text-blue-600 hover:underline px-2 py-1"
-                                      >
-                                        Reschedule
                                       </button>
                                     </>
                                   )}

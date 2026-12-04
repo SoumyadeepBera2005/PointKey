@@ -429,7 +429,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
               properties
                 .filter((p) => {
                   const verification = String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase();
-                  if (viewFilter === 'PENDING') return ['PENDING', 'UNDER_REVIEW'].includes(verification);
+                  if (viewFilter === 'PENDING') return ['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(verification);
                   if (viewFilter === 'UNBOOKED') return verification === 'VERIFIED' && String(p.booking_status || '').toUpperCase() !== 'BOOKED';
                   if (viewFilter === 'BOOKED') return String(p.booking_status || '').toUpperCase() === 'BOOKED';
                   if (bookingFilter === 'BOOKED') return p.booking_status === 'BOOKED';

@@ -207,17 +207,24 @@ export default function PropertyDetails() {
       setProperty(null);
       setLoading(true);
     }
-    const unlockedLocal = (() => {
+    const unlockKey = user?.id ? `prent_unlocked_properties:${user.id}` : null;
+    const isLocallyUnlocked = (() => {
+      if (!unlockKey) return false;
       try {
-        return JSON.parse(localStorage.getItem('prent_unlocked_properties') || '[]');
+        const unlockedLocal = JSON.parse(localStorage.getItem(unlockKey) || '[]');
+        return unlockedLocal.includes(String(id));
       } catch {
-        return [];
+        return false;
       }
     })();
-    const isLocallyUnlocked = unlockedLocal.includes(String(id));
 
     api.get(`/properties/${id}`)
       .then(({ data }) => {
+        if (data?.booked_by_other && !data?.unlocked) {
+          setProperty(null);
+          setBookedByOther(true);
+          return;
+        }
         let prop = data.property;
         if (String(prop?.verification_status || '').toUpperCase() !== 'VERIFIED') {
           setProperty(null);
@@ -276,10 +283,16 @@ export default function PropertyDetails() {
           cacheProperty(prop);
         }
         setProperty(prop);
-        setUnlocked(Boolean(data.unlocked || isLocallyUnlocked));
+        setUnlocked(Boolean(data.unlocked));
         setBookedByOther(Boolean(data.booked_by_other));
       })
-      .catch(() => {
+      .catch((err) => {
+        if (err?.response?.status === 403 || err?.response?.data?.booked_by_other || err?.response?.data?.property_unavailable) {
+          setProperty(null);
+          setUnlocked(false);
+          setBookedByOther(true);
+          return;
+        }
         // Locally cached pending listings must never bypass the public verification gate.
         // 1. Check local storage first for user-posted or admin-verified property!
         try {
@@ -315,7 +328,7 @@ export default function PropertyDetails() {
               city: matched.city,
               media: mediaList,
             });
-            setUnlocked(isLocallyUnlocked);
+            setUnlocked(Boolean(isLocallyUnlocked));
             return;
           }
         } catch { }
@@ -530,6 +543,7 @@ export default function PropertyDetails() {
     setSubmittingVisit(true);
     try {
       let backendId = null;
+      let backendPaymentId = null;
       try {
         const res = await api.post('/visits/request', {
           property_id: id,
@@ -537,8 +551,13 @@ export default function PropertyDetails() {
           time_slot: visitSlot,
         });
         if (res.data?.id) backendId = res.data.id;
+        if (res.data?.payment_id) backendPaymentId = res.data.payment_id;
       } catch (backendErr) {
-        console.warn('Backend API notification:', backendErr?.response?.data?.message || backendErr.message);
+        if (backendErr?.response) {
+          setToast({ type: 'error', message: backendErr.response.data?.message || 'Could not schedule visit.' });
+          return;
+        }
+        console.warn('Backend API notification:', backendErr.message);
       }
 
       const newVisit = {
@@ -547,6 +566,8 @@ export default function PropertyDetails() {
         property_code: property?.property_code || '',
         property_title: property?.title || property?.name || 'PointKey Property',
         owner_id: property?.owner_id || property?.ownerId || '',
+        payment_id: backendPaymentId,
+        payment_status: 'SUCCESS',
         tenant_id: user?.id || `tenant-${Date.now()}`,
         tenant_name: user?.full_name || user?.name || 'Interested Tenant',
         tenant_phone: tenantContact || user?.phone || '+91 98765 43210',
@@ -621,13 +642,16 @@ export default function PropertyDetails() {
   const requestRefund = async () => {
     try {
       const receipts = await api.get('/payments/receipts');
-      const match = (receipts.data.receipts || []).find((r) => r.property_id === id && r.status === 'SUCCESS');
-      if (!match) return setToast({ type: 'info', message: 'No successful payment found for this property.' });
-      const reason = window.prompt('Why are you requesting a 100% refund?') || 'Room not confirmed';
+      const match = (receipts.data.receipts || []).find(
+        (r) => String(r.property_id) === String(id) && r.payment_type !== 'OWNER_BOOKING_FEE' && r.status === 'SUCCESS'
+      );
+      if (!match) return setToast({ type: 'info', message: 'No eligible payment found for this property.' });
+      const reason = window.prompt('Why are you requesting a 100% refund?') || 'Owner marked property as Unbooked — refund requested';
       await api.post(`/payments/${match.id}/refund`, { reason });
-      setToast({ type: 'success', message: '100% refund requested. Track it under My Refunds.' });
-    } catch {
-      setToast({ type: 'error', message: 'Could not process refund request' });
+      setToast({ type: 'success', message: '100% refund requested — Admin will review and process it.' });
+      checkActiveVisit();
+    } catch (err) {
+      setToast({ type: 'error', message: err?.response?.data?.message || 'Could not process refund request' });
     }
   };
 
@@ -638,6 +662,32 @@ export default function PropertyDetails() {
         <div className="mx-auto max-w-4xl space-y-4 p-6">
           <Skeleton className="h-80" />
           <Skeleton className="h-40" />
+        </div>
+      </div>
+    );
+  }
+
+  if (bookedByOther && !property) {
+    return (
+      <div className="min-h-screen bg-[#f6efdf] text-[#141414]">
+        <Navbar />
+        <div className="mx-auto max-w-lg px-4 py-16 text-center space-y-4">
+          <div className="rounded-3xl border border-rose-200 bg-white p-8 shadow-lg space-y-3">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+              <Lock size={28} />
+            </div>
+            <h1 className="text-xl font-black text-slate-800">Property Currently Unavailable</h1>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Another tenant has already completed payment and locked/booked this property. It cannot be viewed or booked right now.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/tenant')}
+              className="mt-2 inline-flex items-center justify-center rounded-xl bg-[#1f4d3f] px-5 py-2.5 text-xs font-black text-white hover:bg-[#173a2f] transition cursor-pointer"
+            >
+              Browse Available Homes
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -809,6 +859,62 @@ export default function PropertyDetails() {
     }
 
     const activeStatus = String(activeVisit.status || '').toUpperCase();
+    const payStatus = String(activeVisit.payment_status || '').toUpperCase();
+    const isUnbookedByOwner = activeStatus === 'UNBOOKED' || Boolean(activeVisit.owner_unbooked_at) || Boolean(activeVisit.refund_eligible);
+    const refundBlock = isUnbookedByOwner || payStatus === 'REFUND_REQUESTED' || payStatus === 'REFUNDED' ? (
+      <div className="mt-3 pt-3 border-t border-slate-200/80 space-y-2">
+        {payStatus === 'REFUNDED' ? (
+          <div className="rounded-xl bg-emerald-100 border border-emerald-300 px-3 py-2 text-xs font-black text-emerald-900 text-center">
+            ✅ 100% Refund Processed by Admin
+          </div>
+        ) : payStatus === 'REFUND_REQUESTED' ? (
+          <div className="rounded-xl bg-amber-100 border border-amber-300 px-3 py-2 text-xs font-black text-amber-900 text-center">
+            ⏳ Refund Requested · Pending Admin Approval
+          </div>
+        ) : (
+          <>
+            <p className="text-[11px] font-semibold text-rose-700">
+              Owner marked this property as Unbooked. Your 100% refund option is now enabled:
+            </p>
+            <button
+              type="button"
+              onClick={requestRefund}
+              className="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow transition cursor-pointer"
+            >
+              Request 100% Refund
+            </button>
+          </>
+        )}
+      </div>
+    ) : null;
+
+    if (activeStatus === 'UNBOOKED') {
+      return (
+        <div className="w-full rounded-2xl p-4 bg-gradient-to-br from-rose-50 via-amber-50 to-white border-2 border-rose-300 shadow-md">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-rose-950 font-black text-sm">
+              <Clock size={18} className="text-rose-600 shrink-0" />
+              <span>Property Marked Unbooked</span>
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-wider text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-300">
+              Unbooked
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-left">
+            <div className="rounded-xl bg-white border border-rose-200 p-2.5 shadow-2xs">
+              <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">📅 Visit Date</span>
+              <strong className="block text-xs font-black text-slate-800 mt-1">{formatDate(activeVisit.visit_date)}</strong>
+            </div>
+            <div className="rounded-xl bg-white border border-rose-200 p-2.5 shadow-2xs">
+              <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">⏰ Time Slot</span>
+              <strong className="block text-xs font-black text-slate-800 mt-1">{activeVisit.time_slot}</strong>
+            </div>
+          </div>
+          {refundBlock}
+        </div>
+      );
+    }
+
     if (activeStatus === 'CONFIRMED' || activeStatus === 'BOOKED' || activeStatus === 'COMPLETED') {
       return (
         <div className="w-full rounded-2xl p-4 bg-gradient-to-br from-emerald-50 via-teal-50 to-[#edf7f2] border-2 border-emerald-500 shadow-md">
@@ -841,14 +947,17 @@ export default function PropertyDetails() {
             ✅ The landlord confirmed your appointment for this date &amp; time. You may visit at this scheduled time.
           </p>
 
-          <button
-            type="button"
-            onClick={handleOpenVisitModal}
-            className="mt-3 w-full py-2 px-3 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            <CalendarDays size={14} />
-            <span>Reschedule / Request Different Slot</span>
-          </button>
+          {refundBlock}
+          {activeStatus !== 'BOOKED' && (
+            <button
+              type="button"
+              onClick={handleOpenVisitModal}
+              className="mt-3 w-full py-2 px-3 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <CalendarDays size={14} />
+              <span>Reschedule / Request Different Slot</span>
+            </button>
+          )}
         </div>
       );
     }
@@ -895,6 +1004,7 @@ export default function PropertyDetails() {
             <CalendarDays size={14} />
             <span>Select Another Slot</span>
           </button>
+          {refundBlock}
         </div>
       );
     }
@@ -939,6 +1049,7 @@ export default function PropertyDetails() {
           <CalendarDays size={14} />
           <span>Change Date or Time Slot</span>
         </button>
+        {refundBlock}
       </div>
     );
   };

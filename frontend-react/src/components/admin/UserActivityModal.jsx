@@ -132,8 +132,32 @@ export default function UserActivityModal({
     }
   };
 
+  // Approve & Process Tenant Refund directly inside Admin modal
+  const handleProcessRefund = async (paymentId) => {
+    try {
+      setActionMessage('Processing 100% refund...');
+      await api.post(`/admin/payments/${paymentId}/refund`, {
+        reason: 'Approved by Admin after owner marked property Unbooked',
+      });
+      setActionMessage('100% refund processed successfully!');
+      setTimeout(() => setActionMessage(''), 3500);
+      loadData();
+      if (onRefresh) onRefresh();
+    } catch (err) {
+      setActionMessage(err?.response?.data?.message || 'Failed to process refund');
+      setTimeout(() => setActionMessage(''), 3500);
+    }
+  };
+
   const visitsList = mode === 'OWNER' ? activity.visitsReceived : activity.visitsBooked;
-  const paymentsList = mode === 'OWNER' ? activity.paymentsReceived : activity.paymentsMade;
+  const ownerBookingFeePayments = (activity.paymentsMade || []).filter(
+    (p) => String(p.payment_type || '').toUpperCase() === 'OWNER_BOOKING_FEE'
+  );
+  const paymentsList = mode === 'OWNER'
+    ? [...ownerBookingFeePayments, ...(activity.paymentsReceived || [])].sort(
+        (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      )
+    : (activity.paymentsMade || []);
   const propertiesList = activity.properties || [];
 
   // Calculate total payment amount
@@ -521,18 +545,35 @@ export default function UserActivityModal({
                       </p>
                     </div>
                   ) : (
-                    paymentsList.map((pm) => (
+                    paymentsList.map((pm) => {
+                      const pmStatus = String(pm.status || 'SUCCESS').toUpperCase();
+                      const isOwnerFee = String(pm.payment_type || '').toUpperCase() === 'OWNER_BOOKING_FEE';
+                      const canAdminRefund = !isOwnerFee && (pmStatus === 'REFUND_REQUESTED' || (pmStatus === 'SUCCESS' && Boolean(pm.owner_unbooked_at)));
+                      return (
                       <div
                         key={pm.id}
                         className="bg-white border border-[#ebdcc0] rounded-2xl p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3"
                       >
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-black text-[#17324D]">
                               {formatINR(pm.amount)}
                             </span>
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-100 text-emerald-800">
-                              {pm.status || 'SUCCESS'}
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                                pmStatus === 'REFUNDED'
+                                  ? 'bg-sky-100 text-sky-800'
+                                  : pmStatus === 'REFUND_REQUESTED'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : pmStatus === 'FAILED'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {pmStatus}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">
+                              {isOwnerFee ? 'Owner ₹500 Booking Fee' : 'Tenant Unlock Payment'}
                             </span>
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">
                               Method: {pm.payment_method || 'UPI'}
@@ -545,20 +586,40 @@ export default function UserActivityModal({
                           </p>
 
                           <p className="text-[11px] text-slate-500">
-                            {mode === 'OWNER' ? (
+                            {isOwnerFee ? (
+                              <span>Owner paid ₹500 platform fee upon property booking</span>
+                            ) : mode === 'OWNER' ? (
                               <span>Paid by Tenant: {pm.tenant_name || 'Tenant'} · 📞 {pm.tenant_phone || 'N/A'}</span>
                             ) : (
                               <span>To Owner: {pm.owner_name || 'Owner'} · 📞 {pm.owner_phone || 'N/A'}</span>
                             )}
                           </p>
+                          {pm.refund_reason && (
+                            <p className="text-[11px] text-amber-800 font-semibold">
+                              Refund note: {pm.refund_reason}
+                            </p>
+                          )}
                         </div>
 
-                        <div className="text-right text-[11px] text-slate-500 space-y-0.5">
+                        <div className="text-right text-[11px] text-slate-500 space-y-1">
                           <p className="font-mono text-[10px] text-slate-400">Order: {pm.gateway_order_id || pm.id}</p>
+                          {pm.gateway_txn_id && (
+                            <p className="font-mono text-[10px] text-slate-400">Txn: {pm.gateway_txn_id}</p>
+                          )}
                           <p>{new Date(pm.created_at).toLocaleString()}</p>
+                          {canAdminRefund && (
+                            <button
+                              type="button"
+                              onClick={() => handleProcessRefund(pm.id)}
+                              className="mt-1 inline-flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-[11px] font-black text-white shadow-xs transition cursor-pointer"
+                            >
+                              <RotateCcw size={12} /> Approve &amp; Process Refund
+                            </button>
+                          )}
                         </div>
                       </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               )}

@@ -3,7 +3,7 @@ const { authMiddleware, requireRole } = require('../middlewares/authMiddleware')
 const { uploadMiddleware } = require('../middlewares/uploadMiddleware');
 const { createReport, reportQueue, resolveReport, reviewOwnerVerification,
   revenue, listUsers, getUserActivity, setUserStatus, permanentDeleteUser, verificationQueue, verifyProperty, pendingProperties,
-  faceVerify, listAllProperties, adminUpdateBookingStatus, adminUpdateProperty, adminDeleteProperty } = require('../controllers/adminController');
+  faceVerify, listAllProperties, adminUpdateBookingStatus, adminUpdateProperty, adminDeleteProperty, adminProcessRefund } = require('../controllers/adminController');
 const { rate, myReceivedRatings } = require('../controllers/ratingController');
 
 const router = express.Router();
@@ -38,11 +38,12 @@ router.patch('/admin/properties/:id/booking', authMiddleware, requireRole('ADMIN
 router.put('/admin/properties/:id', authMiddleware, requireRole('ADMIN'), adminUpdateProperty);
 router.delete('/admin/properties/:id', authMiddleware, requireRole('ADMIN'), adminDeleteProperty);
 
-// Admin: users + revenue
+// Admin: users, refunds + revenue
 router.get('/admin/users', authMiddleware, requireRole('ADMIN'), listUsers);
 router.get('/admin/users/:id/activity', authMiddleware, requireRole('ADMIN'), getUserActivity);
 router.patch('/admin/users/:id/status', authMiddleware, requireRole('ADMIN'), setUserStatus);
 router.delete('/admin/users/:id/permanent', authMiddleware, requireRole('ADMIN'), permanentDeleteUser);
+router.post('/admin/payments/:id/refund', authMiddleware, requireRole('ADMIN'), adminProcessRefund);
 router.get('/admin/revenue', authMiddleware, requireRole('ADMIN'), revenue);
 
 module.exports = router;

@@ -71,7 +71,16 @@ async function searchProperties(req, res, next) {
     const cached = await cacheGet(cacheKey);
     if (cached) return res.json(JSON.parse(cached));
 
-    const where = ['p.booking_status = ?'];
+    const where = [
+      'p.booking_status = ?',
+      `NOT EXISTS (
+        SELECT 1 FROM payments py
+        WHERE py.property_id = p.id
+          AND COALESCE(py.payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
+          AND py.status IN ('SUCCESS', 'REFUND_REQUESTED')
+          AND py.owner_unbooked_at IS NULL
+      )`,
+    ];
     const params = ['UNBOOKED'];
 
     // By default, only admin-verified properties are visible to tenants/browsing users

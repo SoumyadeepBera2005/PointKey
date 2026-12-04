@@ -9,7 +9,7 @@ import { getCachedProperty } from '../../utils/propertyCache';
 const MODES = {
   saved: { title: 'Saved Properties', empty: 'No saved properties are available right now.' },
   recent: { title: 'Recent Searches', empty: 'No recent property views yet.' },
-  contacted: { title: 'Contacted Properties', empty: 'No visit requests are waiting for an owner response.' },
+  contacted: { title: 'Contacted Properties', empty: 'No paid or booked properties yet.' },
 };
 
 export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 'saved', availableProperties = [] }) {
@@ -28,10 +28,69 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
     const load = async () => {
       try {
         if (mode === 'contacted') {
-          const [visitRes, refundRes] = await Promise.all([api.get('/visits/mine'), api.get('/payments/my-refunds')]);
-          const refundedPaymentIds = new Set((refundRes.data?.payments || []).filter((payment) => ['REFUND_REQUESTED', 'REFUNDED'].includes(String(payment.status).toUpperCase())).map((payment) => String(payment.id)));
-          const pending = (visitRes.data?.visits || []).filter((visit) => String(visit.status).toUpperCase() === 'REQUESTED' && !refundedPaymentIds.has(String(visit.payment_id)));
-          if (!cancelled) setItems(pending.map((visit) => ({ ...visit, id: visit.property_id })));
+          const [visitRes, receiptRes] = await Promise.all([
+            api.get('/visits/mine'),
+            api.get('/payments/receipts'),
+          ]);
+          const visits = Array.isArray(visitRes.data?.visits) ? visitRes.data.visits : [];
+          const receipts = (Array.isArray(receiptRes.data?.receipts) ? receiptRes.data.receipts : []).filter(
+            (r) => String(r.payment_type || 'TENANT_UNLOCK').toUpperCase() !== 'OWNER_BOOKING_FEE' && ['SUCCESS', 'REFUND_REQUESTED', 'REFUNDED'].includes(String(r.status).toUpperCase())
+          );
+
+          const byProperty = new Map();
+          receipts.forEach((rec) => {
+            const propId = String(rec.property_id);
+            if (!byProperty.has(propId)) {
+              byProperty.set(propId, {
+                id: propId,
+                property_id: propId,
+                property_title: rec.property_title,
+                property_code: rec.property_code,
+                locality: rec.locality,
+                city: rec.city,
+                rent_amount: rec.rent_amount,
+                cover_url: rec.cover_url,
+                booking_status: rec.booking_status,
+                payment_id: rec.id,
+                payment_status: rec.status,
+                payment_amount: rec.amount,
+                owner_unbooked_at: rec.owner_unbooked_at,
+                refund_eligible: Boolean(rec.refund_eligible),
+                visit_date: null,
+                time_slot: null,
+                status: String(rec.booking_status || '').toUpperCase() === 'BOOKED' ? 'BOOKED' : 'UNLOCKED',
+              });
+            }
+          });
+
+          const priority = { BOOKED: 6, COMPLETED: 5, CONFIRMED: 4, RESCHEDULED: 3, REQUESTED: 2, UNBOOKED: 1, CANCELLED: 0 };
+          visits.forEach((visit) => {
+            const propId = String(visit.property_id);
+            const prev = byProperty.get(propId);
+            const nextPriority = priority[String(visit.status || '').toUpperCase()] ?? 0;
+            const prevPriority = prev?.visit_id ? (priority[String(prev.status || '').toUpperCase()] ?? 0) : -1;
+            if (!prev || nextPriority >= prevPriority) {
+              byProperty.set(propId, {
+                ...(prev || {}),
+                ...visit,
+                id: propId,
+                visit_id: visit.id,
+                payment_id: visit.payment_id || prev?.payment_id || null,
+                payment_status: visit.payment_status || prev?.payment_status || 'SUCCESS',
+                payment_amount: visit.payment_amount || prev?.payment_amount || 0,
+                owner_unbooked_at: visit.owner_unbooked_at || prev?.owner_unbooked_at || null,
+                refund_eligible: Boolean(
+                  visit.refund_eligible ||
+                  prev?.refund_eligible ||
+                  ((String(visit.status || '').toUpperCase() === 'UNBOOKED' || visit.owner_unbooked_at) &&
+                    String(visit.payment_status || prev?.payment_status || '').toUpperCase() === 'SUCCESS' &&
+                    String(visit.booking_status || prev?.booking_status || '').toUpperCase() !== 'BOOKED')
+                ),
+              });
+            }
+          });
+
+          if (!cancelled) setItems(Array.from(byProperty.values()));
           return;
         }
 
@@ -109,12 +168,18 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
     navigate(`/tenant/property/${id}`);
   };
 
-  const requestRefund = async (visit) => {
-    if (!visit.payment_id) return;
-    setRefundBusyId(String(visit.id));
+  const requestRefund = async (item) => {
+    if (!item.payment_id) return;
+    setRefundBusyId(String(item.id));
     try {
-      await api.post(`/payments/${visit.payment_id}/refund`, { reason: 'Tenant did not like the room after the visit' });
-      setItems((current) => current.filter((item) => String(item.id) !== String(visit.id)));
+      await api.post(`/payments/${item.payment_id}/refund`, { reason: 'Owner marked property Unbooked — tenant refund requested' });
+      setItems((current) =>
+        current.map((entry) =>
+          String(entry.id) === String(item.id)
+            ? { ...entry, payment_status: 'REFUND_REQUESTED', refund_eligible: false }
+            : entry
+        )
+      );
     } catch (error) {
       window.alert(error.response?.data?.message || 'Could not submit the refund request.');
     } finally {
@@ -142,10 +207,28 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
                   <button type="button" onClick={() => openProperty(item.id)} className="min-w-0 flex-1 text-left">
                     <span className="block truncate text-sm font-bold text-slate-800">{item.property_title || item.title || 'Rental property'}</span>
                     <span className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500"><MapPin size={12} />{item.locality || item.city || 'Location'}{item.locality && item.city ? `, ${item.city}` : ''}</span>
-                    {mode === 'contacted' && <span className="mt-1 block text-xs font-semibold text-amber-700">Visit request: {item.visit_date ? new Date(item.visit_date).toLocaleDateString() : 'Awaiting owner response'} · {item.status}</span>}
+                    {mode === 'contacted' && (
+                      <span className="mt-1 block text-xs font-semibold text-amber-800">
+                        {String(item.booking_status || '').toUpperCase() === 'BOOKED' || String(item.status || '').toUpperCase() === 'BOOKED'
+                          ? 'Booked Property'
+                          : item.visit_date
+                          ? `Visit: ${new Date(item.visit_date).toLocaleDateString()}${item.time_slot ? ` (${item.time_slot})` : ''} · ${item.status}`
+                          : `Unlocked · Paid ₹${Number(item.payment_amount || 0).toLocaleString('en-IN')}`}
+                      </span>
+                    )}
                   </button>
                   {mode !== 'contacted' && <span className="shrink-0 text-xs font-bold text-emerald-700">₹{Number(item.rent_amount || 0).toLocaleString('en-IN')}/mo</span>}
-                  {mode === 'contacted' && item.payment_id && <button type="button" disabled={refundBusyId === String(item.id)} onClick={() => requestRefund(item)} className="shrink-0 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">{refundBusyId === String(item.id) ? 'Sending…' : 'Request refund'}</button>}
+                  {mode === 'contacted' && item.payment_id && (
+                    String(item.payment_status || '').toUpperCase() === 'REFUNDED' ? (
+                      <span className="shrink-0 rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800">Refunded</span>
+                    ) : String(item.payment_status || '').toUpperCase() === 'REFUND_REQUESTED' ? (
+                      <span className="shrink-0 rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">Refund Requested</span>
+                    ) : item.refund_eligible ? (
+                      <button type="button" disabled={refundBusyId === String(item.id)} onClick={() => requestRefund(item)} className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">
+                        {refundBusyId === String(item.id) ? 'Sending…' : 'Request Refund'}
+                      </button>
+                    ) : null
+                  )}
                 </li>
               ))}
             </ul>

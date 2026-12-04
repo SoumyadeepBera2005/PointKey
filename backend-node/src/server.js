@@ -15,6 +15,9 @@ const { registerChatHandler } = require('./sockets/chatHandler');
 const { uploadMiddleware, uploadDir } = require('./middlewares/uploadMiddleware');
 const { authMiddleware, requireActiveAccount } = require('./middlewares/authMiddleware');
 const { securityHeaders, createRateLimiter } = require('./middlewares/securityMiddleware');
+const { ensureSchemaReady } = require('./config/ensureSchema');
+
+ensureSchemaReady();
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN || '')
   .split(',')

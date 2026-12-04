@@ -2,6 +2,8 @@ const db = require('../config/db');
 const { maskProperty } = require('../middlewares/privacyGuard');
 const { signToken } = require('../middlewares/authMiddleware');
 const { cacheGet, cacheSet, cacheFlushPrefix } = require('../config/redis');
+const { ensureSchemaReady } = require('../config/ensureSchema');
+const { dispatchUserStatusNotification } = require('./adminController');
 
 const PROPERTY_SELECT = `
   SELECT p.id, p.property_code, p.owner_id, p.title, p.category, p.sub_type, p.allowed_gender,
@@ -88,25 +90,60 @@ const PRIVATE_OWNER_CONTACT_KEYS = [
 // GET /api/v1/properties/:id  (optionalAuth + applyPropertyPrivacy applied in route)
 async function getProperty(req, res, next) {
   try {
+    await ensureSchemaReady();
     const propId = req.params.id;
-    const isAdminOrOwnerCheck = req.user && req.user.role === 'ADMIN';
-    if (!req.isPropertyUnlocked && !isAdminOrOwnerCheck) {
-      const cached = await cacheGet(`prop:public:${propId}`);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed?.property && (!req.user || parsed.property.owner_id !== req.user.id)) {
-          return res.json(parsed);
+    const isAdminCheck = req.user && req.user.role === 'ADMIN';
+    if (!req.isPropertyUnlocked && !isAdminCheck) {
+      const [[activeLockQuick]] = await db.query(
+        `SELECT payer_id FROM payments
+         WHERE property_id = ?
+           AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
+           AND status IN ('SUCCESS', 'REFUND_REQUESTED')
+           AND owner_unbooked_at IS NULL
+         LIMIT 1`,
+        [propId]
+      );
+      if (!activeLockQuick) {
+        const cached = await cacheGet(`prop:public:${propId}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (
+            parsed?.property &&
+            String(parsed.property.booking_status || '').toUpperCase() !== 'BOOKED' &&
+            (!req.user || parsed.property.owner_id !== req.user.id)
+          ) {
+            return res.json(parsed);
+          }
         }
       }
     }
 
     const [[raw]] = await db.query(`${PROPERTY_SELECT} WHERE p.id = ?`, [propId]);
     if (!raw) return res.status(404).json({ message: 'Property not found' });
-    if (String(raw.verification_status || '').toUpperCase() !== 'VERIFIED') {
+    const isOwnerOrAdmin = Boolean(req.user && (raw.owner_id === req.user.id || req.user.role === 'ADMIN'));
+    if (String(raw.verification_status || '').toUpperCase() !== 'VERIFIED' && !isOwnerOrAdmin) {
       return res.status(404).json({ message: 'Property not found' });
     }
-    const isOwnerOrAdmin = Boolean(req.user && (raw.owner_id === req.user.id || req.user.role === 'ADMIN'));
-    const property = maskProperty({ ...raw }, req.isPropertyUnlocked, req.user);
+
+    const [[activeLock]] = await db.query(
+      `SELECT payer_id FROM payments
+       WHERE property_id = ?
+         AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
+         AND status IN ('SUCCESS', 'REFUND_REQUESTED')
+         AND owner_unbooked_at IS NULL
+       LIMIT 1`,
+      [propId]
+    );
+    const isBookedOrLocked = String(raw.booking_status || '').toUpperCase() === 'BOOKED' || Boolean(activeLock);
+    if (isBookedOrLocked && !req.isPropertyUnlocked && !isOwnerOrAdmin) {
+      return res.status(403).json({
+        message: 'This property is currently locked or booked by another tenant and cannot be viewed or booked.',
+        booked_by_other: true,
+        property_unavailable: true,
+      });
+    }
+
+    const property = maskProperty({ ...raw }, req.isPropertyUnlocked || isOwnerOrAdmin, req.user);
     property.nearby_landmarks = parseJson(raw.nearby_landmarks);
     if (property.nearby_landmarks && typeof property.nearby_landmarks === 'object' && !Array.isArray(property.nearby_landmarks)) {
       const safeLandmarks = { ...property.nearby_landmarks };
@@ -122,13 +159,13 @@ async function getProperty(req, res, next) {
     property.room_materials = parseJson(raw.room_materials);
 
     const [coordsRows, mediaRows] = await Promise.all([
-      req.isPropertyUnlocked
+      (req.isPropertyUnlocked || isOwnerOrAdmin)
         ? db.query('SELECT ST_Longitude(location) AS lng, ST_Latitude(location) AS lat FROM properties WHERE id = ?', [propId])
         : Promise.resolve([[]]),
       db.query('SELECT * FROM property_media WHERE property_id = ? ORDER BY (room_tag = \'BEDROOM\') DESC, is_cover DESC, captured_date DESC', [propId]),
     ]);
 
-    if (req.isPropertyUnlocked) {
+    if (req.isPropertyUnlocked || isOwnerOrAdmin) {
       const coords = coordsRows?.[0]?.[0];
       property.location = coords ? { lat: Number(coords.lat), lng: Number(coords.lng) } : null;
     }
@@ -192,13 +229,9 @@ async function getProperty(req, res, next) {
       }
     }
     property.automated_tour_available = true;
-    const bookedByOther = Boolean(
-      String(raw.booking_status || '').toUpperCase() === 'BOOKED' &&
-      !req.isPropertyUnlocked &&
-      !isOwnerOrAdmin
-    );
+    const bookedByOther = Boolean(isBookedOrLocked && !req.isPropertyUnlocked && !isOwnerOrAdmin);
     const responsePayload = { property, unlocked: Boolean(req.isPropertyUnlocked), booked_by_other: bookedByOther };
-    if (!req.isPropertyUnlocked && !isOwnerOrAdmin) {
+    if (!isBookedOrLocked && !req.isPropertyUnlocked && !isOwnerOrAdmin) {
       await cacheSet(`prop:public:${propId}`, JSON.stringify(responsePayload), 60);
     }
     res.json(responsePayload);
@@ -251,6 +284,7 @@ async function myListings(req, res, next) {
 // POST /api/v1/properties (টেন্যান্ট বা ওনার যে কেউ প্রপার্টি পোস্ট করতে পারবে)
 async function createProperty(req, res, next) {
   try {
+    await ensureSchemaReady();
     const b = req.body;
     const title = (b.title || '').trim();
     const rent_amount = Number(b.rent_amount || b.price || 0);
@@ -420,17 +454,94 @@ async function createProperty(req, res, next) {
 
 // PATCH /api/v1/properties/:id/booking-status  (owner of the listing or admin)
 async function setBookingStatus(req, res, next) {
+  const conn = await db.getConnection();
   try {
+    await ensureSchemaReady();
     const { booking_status } = req.body;
     if (!['BOOKED', 'UNBOOKED'].includes(booking_status)) return res.status(400).json({ message: 'Invalid booking_status' });
-    const [[prop]] = await db.query('SELECT owner_id FROM properties WHERE id = ?', [req.params.id]);
+    const [[prop]] = await conn.query('SELECT id, owner_id, title, property_code FROM properties WHERE id = ?', [req.params.id]);
     if (!prop) return res.status(404).json({ message: 'Not found' });
     if (prop.owner_id !== req.user.id && req.user.role !== 'ADMIN') return res.status(403).json({ message: 'Forbidden' });
-    await db.query('UPDATE properties SET booking_status = ? WHERE id = ?', [booking_status, req.params.id]);
+
+    if (booking_status === 'BOOKED' && req.user.role !== 'ADMIN') {
+      return res.status(402).json({
+        message: 'Owners must complete the ₹500 Razorpay platform fee checkout before marking a property as Booked.',
+        requires_payment: true,
+      });
+    }
+
+    await conn.beginTransaction();
+    await conn.query('UPDATE properties SET booking_status = ? WHERE id = ?', [booking_status, req.params.id]);
+
+    let affectedTenantIds = [];
+    if (booking_status === 'UNBOOKED') {
+      const [lockedPayments] = await conn.query(
+        `SELECT DISTINCT payer_id FROM payments
+         WHERE property_id = ?
+           AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
+           AND status = 'SUCCESS'
+           AND owner_unbooked_at IS NULL`,
+        [req.params.id]
+      );
+      affectedTenantIds = lockedPayments.map((row) => row.payer_id).filter(Boolean);
+
+      await conn.query(
+        `UPDATE payments
+         SET owner_unbooked_at = NOW()
+         WHERE property_id = ?
+           AND COALESCE(payment_type, 'TENANT_UNLOCK') = 'TENANT_UNLOCK'
+           AND status = 'SUCCESS'
+           AND owner_unbooked_at IS NULL`,
+        [req.params.id]
+      );
+      await conn.query(
+        `UPDATE visit_bookings
+         SET status = 'UNBOOKED'
+         WHERE property_id = ?
+           AND status IN ('REQUESTED', 'CONFIRMED', 'RESCHEDULED', 'COMPLETED', 'BOOKED')`,
+        [req.params.id]
+      );
+    }
+    await conn.commit();
+
     await cacheFlushPrefix('search:');
     await cacheFlushPrefix('prop:');
-    res.json({ message: 'Updated', booking_status });
-  } catch (e) { next(e); }
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('property_status_changed', { id: req.params.id, booking_status });
+      io.emit('property_sync', { action: 'BOOKING_UPDATED', id: req.params.id, booking_status });
+    }
+
+    if (booking_status === 'UNBOOKED') {
+      for (const tenantId of affectedTenantIds) {
+        await dispatchUserStatusNotification(
+          io,
+          tenantId,
+          'ACTIVE',
+          0,
+          null,
+          'PROPERTY_UNBOOKED_REFUND_ELIGIBLE',
+          '💸 Property Marked Unbooked — Refund Enabled',
+          `The owner marked "${prop.title}" (${prop.property_code}) as Unbooked. You can now click Request Refund under your visit schedule.`
+        );
+        if (io) {
+          io.to(`user:${tenantId}`).emit('visit_status_updated', {
+            property_id: req.params.id,
+            status: 'UNBOOKED',
+            refund_eligible: true,
+          });
+        }
+      }
+    }
+
+    res.json({ message: 'Updated', booking_status, refund_unlocked_tenants: affectedTenantIds.length });
+  } catch (e) {
+    try { await conn.rollback(); } catch {}
+    next(e);
+  } finally {
+    conn.release();
+  }
 }
 
 // DELETE /api/v1/properties/:id  (owner cannot delete VERIFIED listings; admin can, with audit log)

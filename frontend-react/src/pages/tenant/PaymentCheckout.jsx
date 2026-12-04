@@ -66,18 +66,18 @@ export default function PaymentCheckout() {
       updateList('prent_pending_admin_properties');
 
       const bookedList = JSON.parse(localStorage.getItem('prent_booked_properties') || '[]');
-      if (!bookedList.some((b) => String(b.id) === String(id))) {
+      if (!bookedByMe && !bookedList.some((b) => String(b.id) === String(id))) {
         bookedList.unshift({
           ...(property || { id }),
           id: String(id),
           booking_status: 'BOOKED',
-          booked_by_id: bookedByMe ? user?.id : 'other',
+          booked_by_id: 'other',
           booked_at: new Date().toISOString(),
         });
         localStorage.setItem('prent_booked_properties', JSON.stringify(bookedList));
       }
-      window.dispatchEvent(new CustomEvent('prent_property_status_changed', { detail: { id, booking_status: 'BOOKED' } }));
-      publishRealtime('PROPERTY_BOOKED', { id: String(id), property_id: String(id), booking_status: 'BOOKED', booked_by_id: bookedByMe ? user?.id : 'other' });
+      window.dispatchEvent(new CustomEvent('prent_property_status_changed', { detail: { id, locked_by_tenant: bookedByMe } }));
+      publishRealtime('PROPERTY_LOCKED', { id: String(id), property_id: String(id), locked_by_id: bookedByMe ? user?.id : 'other' });
     } catch {}
   };
 
@@ -124,7 +124,11 @@ export default function PaymentCheckout() {
           setAlreadyBooked(true);
         }
       })
-      .catch(() => {
+      .catch((err) => {
+        if (err?.response?.status === 403 || err?.response?.data?.booked_by_other || err?.response?.data?.property_unavailable) {
+          setAlreadyBooked(true);
+          return;
+        }
         // Fallback for sample demo properties
         const sample = SAMPLE_PROPERTIES.find((s) => String(s.id) === String(id));
         if (sample) {
@@ -170,31 +174,33 @@ export default function PaymentCheckout() {
         });
         return;
       }
-      console.warn('Verify notice:', e.message);
+      setToast({
+        type: 'error',
+        message: e.response?.data?.message || 'Payment verification failed. Please try again.',
+      });
+      return;
     }
 
-    // Persist unlocked property locally so PropertyDetails immediately shows it unlocked
+    // Persist unlocked property locally scoped to current user
     try {
-      const unlockedList = JSON.parse(localStorage.getItem('prent_unlocked_properties') || '[]');
+      const unlockKey = user?.id ? `prent_unlocked_properties:${user.id}` : 'prent_unlocked_properties';
+      const unlockedList = JSON.parse(localStorage.getItem(unlockKey) || '[]');
       if (!unlockedList.includes(String(id))) {
-        localStorage.setItem('prent_unlocked_properties', JSON.stringify([...unlockedList, String(id)]));
+        localStorage.setItem(unlockKey, JSON.stringify([...unlockedList, String(id)]));
       }
     } catch {}
-
-    // Mark property as BOOKED so other tenants cannot see or book it
-    markPropertyBookedLocally(true);
 
     // Real-time broadcast so PropertyDetails tab instantly unlocks
     publishRealtime('PROPERTY_UNLOCKED', { property_id: id });
     window.dispatchEvent(new CustomEvent('prent_property_unlocked', { detail: { id } }));
 
     if (property) {
-      cacheProperty({ ...property, booking_status: 'BOOKED' });
+      cacheProperty({ ...property });
     }
-    setToast({ type: 'success', message: 'Payment successful — property booked & unlocked!' });
+    setToast({ type: 'success', message: 'Payment successful — property unlocked & reserved for your visit!' });
     navigate(`/tenant/property/${id}`, {
       replace: true,
-      state: property ? { property: { ...property, booking_status: 'BOOKED' } } : undefined,
+      state: property ? { property: { ...property } } : undefined,
     });
   };
 
@@ -227,13 +233,14 @@ export default function PaymentCheckout() {
           });
           return;
         }
-        console.warn('Checkout API notice, falling back to sandbox order:', checkoutErr.message);
-        order = {
-          order_id: `order_sandbox_${Date.now()}`,
-          amount: property?.advance_amount || 1000,
-          currency: 'INR',
-          sandbox: true,
-        };
+        if (checkoutErr.response) {
+          setToast({
+            type: 'error',
+            message: checkoutErr.response.data?.message || 'Could not initiate payment checkout.',
+          });
+          return;
+        }
+        throw checkoutErr;
       }
 
       if (order.sandbox) {

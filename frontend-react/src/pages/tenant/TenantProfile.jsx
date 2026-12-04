@@ -252,7 +252,7 @@ export default function TenantProfile() {
                 <li key={receipt.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-3 text-sm">
                   <span className="min-w-0"><b className="block truncate">{receipt.property_title || 'Property payment'}</b><span className="block text-xs text-slate-500">{formatDate(receipt.created_at)} · {receipt.payment_method || 'Payment'} · {receipt.gateway_txn_id || receipt.id}</span></span>
                   <span className="text-right"><b className="block">{formatINR(receipt.amount)}</b><span className="text-xs font-bold text-slate-500">{refund?.status || receipt.status}</span></span>
-                  {visit && ['REQUESTED', 'CONFIRMED', 'RESCHEDULED'].includes(String(visit.status).toUpperCase()) && receipt.status === 'SUCCESS' && !['REFUND_REQUESTED', 'REFUNDED'].includes(refund?.status) && (
+                  {visit && (Boolean(visit.refund_eligible) || String(visit.status).toUpperCase() === 'UNBOOKED' || Boolean(receipt.refund_eligible)) && receipt.status === 'SUCCESS' && !['REFUND_REQUESTED', 'REFUNDED'].includes(refund?.status) && (
                     <button type="button" disabled={busy} onClick={() => requestVisitRefund(visit)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 disabled:opacity-50">Request Refund</button>
                   )}
                 </li>
@@ -280,8 +280,8 @@ export default function TenantProfile() {
               <li key={v.id} className="rounded-xl border border-slate-100 p-3 text-sm">
                 <div className="flex items-center justify-between"><b>{v.property_title}</b><Badge tone={v.status === 'CONFIRMED' ? 'green' : v.status === 'CANCELLED' ? 'red' : 'amber'}>{v.status}</Badge></div>
                 <p className="mt-1 text-xs text-slate-500">{formatDate(v.visit_date)} · {v.time_slot}</p>
-                {v.payment_id && ['REQUESTED', 'CONFIRMED', 'RESCHEDULED'].includes(String(v.status).toUpperCase()) && !['REFUND_REQUESTED', 'REFUNDED'].includes(refunds.find((refund) => String(refund.id) === String(v.payment_id))?.status) && (
-                  <button type="button" disabled={busy} onClick={() => requestVisitRefund(v)} className="mt-2 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 disabled:opacity-50">Room not suitable? Request refund</button>
+                {v.payment_id && (Boolean(v.refund_eligible) || String(v.status).toUpperCase() === 'UNBOOKED') && !['REFUND_REQUESTED', 'REFUNDED'].includes(refunds.find((refund) => String(refund.id) === String(v.payment_id))?.status) && (
+                  <button type="button" disabled={busy} onClick={() => requestVisitRefund(v)} className="mt-2 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 disabled:opacity-50">Owner Unbooked? Request Refund</button>
                 )}
               </li>
             ))}</ul>

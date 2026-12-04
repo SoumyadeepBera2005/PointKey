@@ -158,20 +158,24 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
 
       if (resReceipts.status === 'fulfilled' && Array.isArray(resReceipts.value.data?.receipts)) {
         resReceipts.value.data.receipts.forEach((rec) => {
-          if (rec.status !== 'SUCCESS' && rec.status !== 'REFUND_REQUESTED') return;
+          if (String(rec.payment_type || 'TENANT_UNLOCK').toUpperCase() === 'OWNER_BOOKING_FEE') return;
+          if (!['SUCCESS', 'REFUND_REQUESTED', 'REFUNDED'].includes(String(rec.status).toUpperCase())) return;
           const strId = String(rec.property_id);
           const meta = localPropLookup.get(strId) || {};
           const existing = propMap.get(strId) || {
             property_id: strId,
             title: rec.property_title || meta.title || 'Booked Property',
-            property_code: meta.property_code || '',
-            locality: meta.locality || 'Kolkata',
-            city: meta.city || 'Kolkata',
-            rent_amount: meta.rent_amount || 0,
-            cover_url: meta.cover_url || '',
-            owner_id: meta.owner_id || '',
+            property_code: meta.property_code || rec.property_code || '',
+            locality: meta.locality || rec.locality || 'Kolkata',
+            city: meta.city || rec.city || 'Kolkata',
+            rent_amount: meta.rent_amount || rec.rent_amount || 0,
+            cover_url: meta.cover_url || rec.cover_url || '',
+            owner_id: meta.owner_id || rec.owner_id || '',
             visit: null,
           };
+          existing.payment_id = rec.id;
+          existing.payment_status = rec.status;
+          existing.refund_eligible = Boolean(rec.refund_eligible);
           propMap.set(strId, existing);
         });
       }
@@ -516,7 +520,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
                             </span>
                           </div>
 
-                          {!isEditing && (
+                          {!isEditing && vStatus !== 'BOOKED' && vStatus !== 'UNBOOKED' && (
                             <button
                               type="button"
                               onClick={() => startEditSchedule(item)}
@@ -527,6 +531,36 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
                             </button>
                           )}
                         </div>
+                        {(vStatus === 'UNBOOKED' || item.refund_eligible || visit.refund_eligible || ['REFUND_REQUESTED', 'REFUNDED'].includes(String(item.payment_status || visit.payment_status || '').toUpperCase())) && (
+                          <div className="mt-3 pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                            {String(item.payment_status || visit.payment_status || '').toUpperCase() === 'REFUNDED' ? (
+                              <span className="text-xs font-black text-emerald-700">✅ 100% Refund Processed</span>
+                            ) : String(item.payment_status || visit.payment_status || '').toUpperCase() === 'REFUND_REQUESTED' ? (
+                              <span className="text-xs font-black text-amber-700">⏳ Refund Requested · Pending Admin Approval</span>
+                            ) : (item.payment_id || visit.payment_id) ? (
+                              <>
+                                <span className="text-[11px] font-semibold text-rose-700">Owner marked Unbooked — Refund Enabled</span>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await api.post(`/payments/${item.payment_id || visit.payment_id}/refund`, {
+                                        reason: 'Owner marked property Unbooked — tenant refund requested',
+                                      });
+                                      showToast('✅ Refund request submitted — track under My Refunds.');
+                                      loadBookedAndScheduled(false);
+                                    } catch (err) {
+                                      showToast(err?.response?.data?.message || 'Could not request refund.');
+                                    }
+                                  }}
+                                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition cursor-pointer"
+                                >
+                                  Request 100% Refund
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
+                        )}
                       </div>
                     )}
 

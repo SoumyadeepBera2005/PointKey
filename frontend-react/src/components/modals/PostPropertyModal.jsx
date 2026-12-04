@@ -804,7 +804,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
           ...res.data.property,
           id: res.data.property.id,
           property_code: res.data.property.property_code || propertyPayload.property_code,
-          photos: propertyPayload.photos, // Preserve all 5 uploaded photos with labels
+          photos: propertyPayload.photos, // Preserve all uploaded photos with labels
           id_proof_url: propertyPayload.id_proof_url,
           id_proof_type: propertyPayload.id_proof_type,
           id_proof_name: propertyPayload.id_proof_name,
@@ -824,17 +824,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         localStorage.setItem('prent_user', JSON.stringify(res.data.user));
         window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: res.data.user }));
         if (refreshUser) refreshUser();
-      } else {
-        // Fallback user role upgrade to OWNER upon posting
-        const currentUser = JSON.parse(localStorage.getItem('prent_user') || 'null');
-        if (currentUser) {
-          const upgraded = { ...currentUser, role: 'OWNER', is_owner: true };
-          localStorage.setItem('prent_user', JSON.stringify(upgraded));
-          window.dispatchEvent(new CustomEvent('prent_user_updated', { detail: upgraded }));
-          if (refreshUser) refreshUser();
-        }
       }
     } catch (err) {
+      if (err?.response) {
+        const msg = err.response.data?.message || 'Could not submit property. Please check your details and try again.';
+        setStepError(msg);
+        setIsSubmitting(false);
+        return;
+      }
       console.warn('Backend API submission saved to local queue:', err);
     }
 
@@ -878,6 +875,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     } catch {}
 
     setCreatedProperty(result);
+    setShowSubmittedSummary(true);
     setIsSubmitting(false);
     setSubmitted(true);
   };

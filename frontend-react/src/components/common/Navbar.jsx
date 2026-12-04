@@ -1236,7 +1236,7 @@ export default function Navbar({
                 <img
                   src="/assets/images/pointkey-brand-logo.png"
                   alt="PointKey"
-                  style={{ height: '145%', width: '145%', maxWidth: 'none', flexShrink: 0, objectFit: 'contain' }}
+                  style={{ height: '100%', width: '100%', maxWidth: 'none', flexShrink: 0, objectFit: 'contain' }}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                   }}

@@ -652,12 +652,25 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     }
   };
 
-  // Group requests strictly under the owner's posted properties
+  const getRequestTimestamp = (r) => {
+    const raw = r?.created_at || r?.updated_at || r?.requested_at || r?.visit_date || 0;
+    const ts = typeof raw === 'number' ? raw : Date.parse(raw);
+    if (Number.isFinite(ts) && ts > 0) return ts;
+    const idNum = Number(String(r?.id || '').replace(/\D/g, ''));
+    return Number.isFinite(idNum) ? idNum : 0;
+  };
+
+  // Group requests strictly under the owner's posted properties (newest first)
   const propertyWiseData = useMemo(() => {
-    const filteredRequests = requests.filter((r) => {
-      if (statusFilter === 'ALL') return true;
-      return r.status === statusFilter;
-    });
+    const sortNewestFirst = (list) =>
+      [...list].sort((a, b) => getRequestTimestamp(b) - getRequestTimestamp(a));
+
+    const filteredRequests = sortNewestFirst(
+      requests.filter((r) => {
+        if (statusFilter === 'ALL') return true;
+        return r.status === statusFilter;
+      })
+    );
 
     const targetProperties =
       selectedPropertyId === 'ALL'
@@ -666,11 +679,13 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
     const matchedPropIds = new Set();
     const result = targetProperties.map((prop) => {
-      const propRequests = filteredRequests.filter(
-        (r) =>
-          String(r.property_id) === String(prop.id) ||
-          (prop.property_code && String(r.property_code) === String(prop.property_code)) ||
-          (prop.title && r.property_title && prop.title.trim().toLowerCase() === r.property_title.trim().toLowerCase())
+      const propRequests = sortNewestFirst(
+        filteredRequests.filter(
+          (r) =>
+            String(r.property_id) === String(prop.id) ||
+            (prop.property_code && String(r.property_code) === String(prop.property_code)) ||
+            (prop.title && r.property_title && prop.title.trim().toLowerCase() === r.property_title.trim().toLowerCase())
+        )
       );
       propRequests.forEach((pr) => matchedPropIds.add(pr.id));
       return {
@@ -689,26 +704,30 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         byProp[key].push(req);
       });
       Object.entries(byProp).forEach(([key, reqs]) => {
+        const sortedReqs = sortNewestFirst(reqs);
         result.push({
           property: {
-            id: reqs[0].property_id || key,
-            title: reqs[0].property_title || 'Direct Tenant Visit Request',
-            property_code: reqs[0].property_code || 'PROP',
+            id: sortedReqs[0].property_id || key,
+            title: sortedReqs[0].property_title || 'Direct Tenant Visit Request',
+            property_code: sortedReqs[0].property_code || 'PROP',
             locality: 'PointKey Verified Listing',
             city: 'Kolkata',
           },
-          requests: reqs,
+          requests: sortedReqs,
         });
       });
     }
 
-    // Always sort properties that have requests to the top so owner sees actionable cards first!
+    // Sort property groups so the property with the latest tenant response appears at the top
     if (selectedPropertyId === 'ALL') {
       result.sort((a, b) => {
-        if (b.requests.length !== a.requests.length) {
-          return b.requests.length - a.requests.length;
-        }
-        return 0;
+        const hasA = a.requests.length > 0 ? 1 : 0;
+        const hasB = b.requests.length > 0 ? 1 : 0;
+        if (hasB !== hasA) return hasB - hasA;
+        const latestA = a.requests.length ? getRequestTimestamp(a.requests[0]) : 0;
+        const latestB = b.requests.length ? getRequestTimestamp(b.requests[0]) : 0;
+        if (latestB !== latestA) return latestB - latestA;
+        return b.requests.length - a.requests.length;
       });
     }
 

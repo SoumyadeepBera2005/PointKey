@@ -926,144 +926,190 @@ export default function TenantHome() {
   // Every selected chip (including More, Bazaar, School, College, and Locality) filters properties
   const selectedAreaFilters = selectedSearchAreas;
 
-  // Filter properties (memoized so hero slideshow ticks / scroll / toast don't re-filter)
-  const filteredListings = useMemo(() => allProperties.filter((prop) => {
-    // City filter
-    if (selectedCity && selectedCity !== 'All Cities' && selectedCity !== 'All Locations' && selectedCity !== 'All') {
-      const cityLower = selectedCity.toLowerCase().trim();
-      const pCity = (prop.city || 'Kolkata').toLowerCase();
-      const pLoc = `${prop.locality || ''} ${prop.location || ''}`.toLowerCase();
-      const pKeywords = (prop.keywords || '').toLowerCase();
-      const pTitle = (prop.title || '').toLowerCase();
-      const cityAreaMatch = (CITY_LOCATION_SUGGESTIONS[selectedCity] || []).some((area) =>
-        pLoc.includes(area.toLowerCase()) || pTitle.includes(area.toLowerCase()) || pKeywords.includes(area.toLowerCase())
-      );
-      const selectedLocationMatch = selectedAreaFilters.some((area) =>
-        pLoc.includes(area.toLowerCase()) || pTitle.includes(area.toLowerCase()) || pKeywords.includes(area.toLowerCase())
-      );
+  const getPropRent = (prop) => {
+    const raw = prop?.price ?? prop?.monthly_rent ?? prop?.rent_amount ?? prop?.rent ?? 0;
+    const num = Number(String(raw).replace(/[^\d.]/g, ''));
+    return Number.isFinite(num) ? num : 0;
+  };
 
-      // If selectedCity is 'Purba Medinipur' or contains 'medinipur'
-      const isMedinipurQuery = cityLower.includes('medinipur') || cityLower.includes('midnapore');
-      const isMedinipurLocality = [
-        'tamluk', 'haldia', 'digha', 'contai', 'kolaghat', 'mecheda', 'mahishadal', 'panskura', 'medinipur', 'midnapore'
-      ].some((area) => pLoc.includes(area) || pTitle.includes(area) || pKeywords.includes(area));
+  // Filter & rank properties by keyword match count (most matched first -> fewer matched) + strict budget
+  const filteredListings = useMemo(() => {
+    const activeTypedTokens = locationInput
+      .trim()
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter((t) => t.length >= 2);
+    const activeSearchTokens = searchQuery
+      .trim()
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter((t) => t.length >= 2);
 
-      // If selectedCity is 'Kolkata', all properties in Kolkata localities match
-      const isKolkataQuery = cityLower === 'kolkata';
-      const isKolkataLocality = [
-        'salt lake',
-        'new town',
-        'garia',
-        'ballygunge',
-        'jadavpur',
-        'behala',
-        'park street',
-        'howrah',
-        'dum dum',
-        'tollygunge',
-        'kasba',
-        'rajarhat',
-        'kolkata',
-      ].some((area) => pLoc.includes(area) || pTitle.includes(area) || pKeywords.includes(area));
+    const ranked = [];
 
-      const matchesCity =
-        (isMedinipurQuery && (pCity.includes('medinipur') || isMedinipurLocality || pKeywords.includes('medinipur'))) ||
-        (isKolkataQuery && (pCity.includes('kolkata') || isKolkataLocality || pKeywords.includes('kolkata'))) ||
-        cityAreaMatch ||
-        selectedLocationMatch ||
-        pCity.includes(cityLower) ||
-        cityLower.includes(pCity) ||
-        pLoc.includes(cityLower) ||
-        cityLower.includes(pLoc) ||
-        pTitle.includes(cityLower) ||
-        pKeywords.includes(cityLower);
+    for (const prop of allProperties) {
+      const searchableText = [
+        prop.title,
+        prop.locality,
+        prop.location,
+        prop.address,
+        prop.city,
+        prop.nearby_places,
+        prop.keywords,
+        prop.type,
+        prop.subtype,
+        prop.category,
+        prop.property_type,
+        prop.sub_type,
+        prop.description,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
 
-      if (!matchesCity) return false;
-    }
-
-    if (selectedAreaFilters.length) {
-      const locationText = `${prop.locality || ''} ${prop.location || ''} ${prop.address || ''} ${prop.nearby_places || ''} ${prop.title || ''} ${prop.keywords || ''}`.toLowerCase();
       const propLat = Number(prop.lat ?? prop.latitude);
       const propLng = Number(prop.lng ?? prop.longitude);
       const hasPropCoords = Number.isFinite(propLat) && Number.isFinite(propLng) && propLat !== 0 && propLng !== 0;
 
-      const matchesAnySelectedArea = selectedAreaFilters.some((area) => {
-        const areaLower = area.toLowerCase().trim();
-        if (locationText.includes(areaLower)) return true;
+      // City filter
+      if (selectedCity && selectedCity !== 'All Cities' && selectedCity !== 'All Locations' && selectedCity !== 'All') {
+        const cityLower = selectedCity.toLowerCase().trim();
+        const pCity = (prop.city || 'Kolkata').toLowerCase();
+        const pLoc = `${prop.locality || ''} ${prop.location || ''}`.toLowerCase();
+        const pKeywords = (prop.keywords || '').toLowerCase();
+        const pTitle = (prop.title || '').toLowerCase();
+        const cityAreaMatch = (CITY_LOCATION_SUGGESTIONS[selectedCity] || []).some((area) =>
+          pLoc.includes(area.toLowerCase()) || pTitle.includes(area.toLowerCase()) || pKeywords.includes(area.toLowerCase())
+        );
+        const selectedLocationMatch = selectedAreaFilters.some((area) =>
+          searchableText.includes(area.toLowerCase())
+        );
 
-        // Also match significant words (e.g. "Kamalgazi" from "Kamalgazi More", "Sonarpur" from "Sonarpur Bazar")
-        const tokens = areaLower
-          .split(/[\s,.-]+/)
-          .filter((w) => w.length >= 4 && !['more', 'bazar', 'bazaar', 'school', 'college', 'high', 'station', 'road', 'near', 'area'].includes(w));
-        if (tokens.some((tok) => locationText.includes(tok))) return true;
+        const isMedinipurQuery = cityLower.includes('medinipur') || cityLower.includes('midnapore');
+        const isMedinipurLocality = [
+          'tamluk', 'haldia', 'digha', 'contai', 'kolaghat', 'mecheda', 'mahishadal', 'panskura', 'medinipur', 'midnapore'
+        ].some((area) => pLoc.includes(area) || pTitle.includes(area) || pKeywords.includes(area));
 
-        // OpenStreetMap coordinate proximity match (within 3.5 km for landmarks, 4.5 km for areas)
-        const areaCoords = selectedAreaPoints[area];
-        if (hasPropCoords && areaCoords && Number.isFinite(areaCoords.lat) && Number.isFinite(areaCoords.lng)) {
-          const maxKm = selectedAreaKinds[area] ? 3.5 : 4.5;
-          if (haversineKm(propLat, propLng, areaCoords.lat, areaCoords.lng) <= maxKm) return true;
+        const isKolkataQuery = cityLower === 'kolkata';
+        const isKolkataLocality = [
+          'salt lake', 'new town', 'garia', 'ballygunge', 'jadavpur', 'behala',
+          'park street', 'howrah', 'dum dum', 'tollygunge', 'kasba', 'rajarhat', 'kolkata',
+        ].some((area) => pLoc.includes(area) || pTitle.includes(area) || pKeywords.includes(area));
+
+        const matchesCity =
+          (isMedinipurQuery && (pCity.includes('medinipur') || isMedinipurLocality || pKeywords.includes('medinipur'))) ||
+          (isKolkataQuery && (pCity.includes('kolkata') || isKolkataLocality || pKeywords.includes('kolkata'))) ||
+          cityAreaMatch ||
+          selectedLocationMatch ||
+          pCity.includes(cityLower) ||
+          cityLower.includes(pCity) ||
+          pLoc.includes(cityLower) ||
+          cityLower.includes(pLoc) ||
+          pTitle.includes(cityLower) ||
+          pKeywords.includes(cityLower);
+
+        if (!matchesCity) continue;
+      }
+
+      // Score all selected area/landmark chips (Rakshiter More, Boral, Room, Flat, Mess, etc.)
+      let matchScore = 0;
+      if (selectedAreaFilters.length) {
+        let matchedChipCount = 0;
+        for (const area of selectedAreaFilters) {
+          const areaLower = area.toLowerCase().trim();
+          let chipScore = 0;
+
+          if (searchableText.includes(areaLower)) {
+            chipScore += 3;
+          }
+
+          const tokens = areaLower
+            .split(/[\s,.-]+/)
+            .filter((w) => w.length >= 3 && !['more', 'bazar', 'bazaar', 'school', 'college', 'high', 'station', 'road', 'near', 'area'].includes(w));
+          for (const tok of tokens) {
+            if (searchableText.includes(tok)) chipScore += 1;
+          }
+
+          const areaCoords = selectedAreaPoints[area];
+          if (hasPropCoords && areaCoords && Number.isFinite(areaCoords.lat) && Number.isFinite(areaCoords.lng)) {
+            const maxKm = selectedAreaKinds[area] ? 3.5 : 4.5;
+            if (haversineKm(propLat, propLng, areaCoords.lat, areaCoords.lng) <= maxKm) {
+              chipScore += 2;
+            }
+          }
+
+          if (chipScore > 0) {
+            matchedChipCount += 1;
+            matchScore += chipScore;
+          }
         }
-        return false;
-      });
-      if (!matchesAnySelectedArea) return false;
+        if (matchedChipCount === 0) continue;
+        // Bonus so listings matching MORE selected chips always rank ahead of fewer-chip matches
+        matchScore += matchedChipCount * 10;
+      }
+
+      // Score typed keywords in the search bar (even before pressing Enter)
+      if (activeTypedTokens.length) {
+        for (const tok of activeTypedTokens) {
+          if (searchableText.includes(tok)) matchScore += 2;
+        }
+      }
+
+      // Category filter
+      if (selectedCategory !== 'All') {
+        const pType = (prop.type || '').toLowerCase();
+        const categoryText = [prop.category, prop.property_type, prop.sub_type, prop.subtype]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (selectedCategory === 'Flats' && !pType.includes('flat')) continue;
+        if (selectedCategory === 'Rooms' && !pType.includes('room')) continue;
+        if (selectedCategory === 'PG' && !pType.includes('pg') && !pType.includes('co-living') && !pType.includes('shared')) continue;
+        if (selectedCategory === 'Mess' && !pType.includes('mess') && !categoryText.includes('mess')) continue;
+      }
+
+      // Strict Budget filter — never show properties outside the selected budget
+      if (budgetFilter !== 'ALL') {
+        const price = getPropRent(prop);
+        if (budgetFilter === 'under_5k' && (price <= 0 || price > 5000)) continue;
+        if (budgetFilter === '5k_10k' && (price < 5000 || price > 10000)) continue;
+        if (budgetFilter === '10k_20k' && (price < 10000 || price > 20000)) continue;
+        if (budgetFilter === '20k_plus' && price < 20000) continue;
+      }
+
+      // Facility filter
+      if (facilityFilter !== 'ALL') {
+        const text = `${prop.furnishing || ''} ${prop.bathroom || ''} ${prop.food || ''} ${prop.subtype || ''} ${prop.keywords || ''}`.toLowerCase();
+        if (facilityFilter === 'furnished' && !text.includes('furnished')) continue;
+        if (facilityFilter === 'food' && !text.includes('included') && !text.includes('food')) continue;
+        if (facilityFilter === 'attached_bath' && !text.includes('private') && !text.includes('attached')) continue;
+        if (facilityFilter === 'wifi' && !text.includes('wifi') && !text.includes('wi-fi')) continue;
+        if (facilityFilter === 'ac' && !text.includes('ac')) continue;
+      }
+
+      // Search query filter + keyword match scoring
+      if (activeSearchTokens.length) {
+        let queryHits = 0;
+        for (const tok of activeSearchTokens) {
+          if (searchableText.includes(tok)) queryHits += 1;
+        }
+        if (queryHits === 0) continue;
+        matchScore += queryHits * 5;
+      }
+
+      ranked.push({ ...prop, _matchScore: matchScore });
     }
 
-    // Category filter
-    if (selectedCategory !== 'All') {
-      const pType = (prop.type || '').toLowerCase();
-      const categoryText = [prop.category, prop.property_type, prop.sub_type, prop.subtype]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      if (selectedCategory === 'Flats' && !pType.includes('flat')) return false;
-      if (selectedCategory === 'Rooms' && !pType.includes('room')) return false;
-      if (selectedCategory === 'PG' && !pType.includes('pg') && !pType.includes('co-living') && !pType.includes('shared'))
-        return false;
-      if (selectedCategory === 'Mess' && !pType.includes('mess') && !categoryText.includes('mess')) return false;
-    }
+    return ranked;
+  }, [allProperties, selectedCity, selectedAreaFilters, selectedAreaPoints, selectedAreaKinds, locationInput, selectedCategory, budgetFilter, facilityFilter, searchQuery]);
 
-    // Budget filter
-    if (budgetFilter !== 'ALL') {
-      const price = Number(prop.price || prop.rent_amount || 0);
-      if (budgetFilter === 'under_5k' && price > 5000) return false;
-      if (budgetFilter === '5k_10k' && (price < 5000 || price > 10000)) return false;
-      if (budgetFilter === '10k_20k' && (price < 10000 || price > 20000)) return false;
-      if (budgetFilter === '20k_plus' && price < 20000) return false;
-    }
-
-    // Facility filter
-    if (facilityFilter !== 'ALL') {
-      const text = `${prop.furnishing || ''} ${prop.bathroom || ''} ${prop.food || ''} ${prop.subtype || ''} ${prop.keywords || ''}`.toLowerCase();
-      if (facilityFilter === 'furnished' && !text.includes('furnished')) return false;
-      if (facilityFilter === 'food' && !text.includes('included') && !text.includes('food')) return false;
-      if (facilityFilter === 'attached_bath' && !text.includes('private') && !text.includes('attached')) return false;
-      if (facilityFilter === 'wifi' && !text.includes('wifi') && !text.includes('wi-fi')) return false;
-      if (facilityFilter === 'ac' && !text.includes('ac')) return false;
-    }
-
-    // Search query filter
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      const match =
-        prop.title?.toLowerCase().includes(q) ||
-        prop.location?.toLowerCase().includes(q) ||
-        prop.type?.toLowerCase().includes(q) ||
-        prop.subtype?.toLowerCase().includes(q) ||
-        prop.keywords?.toLowerCase().includes(q) ||
-        prop.city?.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-
-    return true;
-  }), [allProperties, selectedCity, selectedAreaFilters, selectedCategory, budgetFilter, facilityFilter, searchQuery]);
-
-  // Sort properties
+  // Sort properties (highest keyword match count first by default, then price options)
   const sortedListings = useMemo(() => [...filteredListings].sort((a, b) => {
-    const priceA = Number(a.price || a.monthly_rent || 0);
-    const priceB = Number(b.price || b.monthly_rent || 0);
-    if (sortOption === 'priceLow') return priceA - priceB;
-    if (sortOption === 'priceHigh') return priceB - priceA;
-    return 0; // featured default
+    const priceA = getPropRent(a);
+    const priceB = getPropRent(b);
+    if (sortOption === 'priceLow') return priceA - priceB || (b._matchScore || 0) - (a._matchScore || 0);
+    if (sortOption === 'priceHigh') return priceB - priceA || (b._matchScore || 0) - (a._matchScore || 0);
+    return (b._matchScore || 0) - (a._matchScore || 0);
   }), [filteredListings, sortOption]);
 
   // Only show actual matching verified properties

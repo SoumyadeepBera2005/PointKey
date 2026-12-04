@@ -18,6 +18,7 @@ import ServiceDrawer from '../../components/modals/ServiceDrawer';
 import OwnerPhotoTour from '../../components/property/OwnerPhotoTour';
 import { preloadPropertyDetails } from '../../utils/routePreloaders';
 import { getUserScopedStorageKey, readUserScopedStorage, writeUserScopedStorage } from '../../utils/userScopedLocalStorage';
+import { resolveLocationBounds, fetchOsmAreaLandmarks, searchOsmBoundedPlaces, haversineKm } from '../../utils/osmLocationService';
 import { getOwnerBedroomCoverUrl } from '../../utils/mediaStorage';
 import { cacheProperty, cacheProperties } from '../../utils/propertyCache';
 import { ArrowUp, BadgeCheck, Facebook, Home, Instagram, Percent, UserRound, Youtube } from 'lucide-react';
@@ -247,6 +248,8 @@ export default function TenantHome() {
   const [selectedAreaKinds, setSelectedAreaKinds] = useState({});
   const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
   const [remoteLocationOptions, setRemoteLocationOptions] = useState([]);
+  const [osmAreaLandmarks, setOsmAreaLandmarks] = useState([]);
+  const [activeLocationBounds, setActiveLocationBounds] = useState(null);
   const [isSearchingLocations, setIsSearchingLocations] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All'); // 'All' | 'Flats' | 'Rooms' | 'PG' | 'Mess'
   const [budgetFilter, setBudgetFilter] = useState('ALL');
@@ -776,6 +779,37 @@ export default function TenantHome() {
     return deduped;
   }, [properties, getDeletedPropertyIds, isApprovedAndVerified]);
 
+  // Resolve bounding box & fetch local More, Bazaar, School & College landmarks from OpenStreetMap
+  useEffect(() => {
+    const parentArea = selectedSearchAreas[selectedSearchAreas.length - 1];
+    const activeCity = selectedCity && !['All Cities', 'All Locations', 'All'].includes(selectedCity) ? selectedCity : '';
+    const targetName = parentArea || activeCity;
+    if (!targetName) {
+      setActiveLocationBounds(null);
+      setOsmAreaLandmarks([]);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const knownCenter = selectedAreaPoints[parentArea] || CITY_SEARCH_BIASES[parentArea] || CITY_SEARCH_BIASES[activeCity] || null;
+
+    (async () => {
+      const bounds = await resolveLocationBounds(targetName, knownCenter, controller.signal);
+      if (controller.signal.aborted) return;
+      setActiveLocationBounds(bounds);
+      if (bounds) {
+        const landmarks = await fetchOsmAreaLandmarks(targetName, bounds, controller.signal);
+        if (!controller.signal.aborted) {
+          setOsmAreaLandmarks(landmarks);
+        }
+      } else {
+        setOsmAreaLandmarks([]);
+      }
+    })();
+
+    return () => controller.abort();
+  }, [selectedCity, selectedSearchAreas, selectedAreaPoints]);
+
   useEffect(() => {
     const typed = locationInput.trim();
     if (!showLocationSuggestions || typed.length < 2) {
@@ -787,79 +821,83 @@ export default function TenantHome() {
     const controller = new AbortController();
     const parentArea = selectedSearchAreas[selectedSearchAreas.length - 1];
     const activeCity = selectedCity && !['All Cities', 'All Locations', 'All'].includes(selectedCity) ? selectedCity : '';
-    const bias = selectedAreaPoints[parentArea] || CITY_SEARCH_BIASES[parentArea] || CITY_SEARCH_BIASES[selectedCity];
-    const query = bias ? `${typed}, India` : `${typed}, ${[parentArea, activeCity, 'India'].filter(Boolean).join(', ')}`;
-    const params = new URLSearchParams({ q: query, countrycode: 'IN', limit: '50', lang: 'en' });
-    if (bias) {
-      params.set('lat', String(bias.lat));
-      params.set('lon', String(bias.lng));
-      params.set('zoom', '13');
-      params.set('location_bias_scale', '0.2');
-    }
+    const targetName = parentArea || activeCity;
+
     const timer = window.setTimeout(async () => {
       setIsSearchingLocations(true);
       try {
-        const response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, { signal: controller.signal });
-        if (!response.ok) throw new Error('Location search failed');
-        const result = await response.json();
-        const options = (result.features || []).map((feature) => {
-          const place = feature.properties || {};
-          const name = place.name || place.street || place.locality || place.district || place.city;
-          const contextParts = [...new Set([place.district, place.city, place.state, place.country].filter((part) => part && part !== name))];
-          const coordinates = feature.geometry?.coordinates;
-          const isPointOfInterest = ['amenity', 'shop', 'office', 'tourism', 'leisure'].includes(String(place.osm_key || '').toLowerCase());
-          return name ? {
-            name,
-            label: [name, ...contextParts].join(', '),
-            coordinates: Array.isArray(coordinates) ? { lng: Number(coordinates[0]), lat: Number(coordinates[1]) } : null,
-            kind: isPointOfInterest ? (place.osm_value || place.osm_key) : 'locality',
-            isPointOfInterest,
-          } : null;
-        }).filter(Boolean);
-        setRemoteLocationOptions(options);
+        let bounds = activeLocationBounds;
+        if (!bounds && targetName) {
+          const knownCenter = selectedAreaPoints[parentArea] || CITY_SEARCH_BIASES[parentArea] || CITY_SEARCH_BIASES[activeCity] || null;
+          bounds = await resolveLocationBounds(targetName, knownCenter, controller.signal);
+        }
+        const options = await searchOsmBoundedPlaces(typed, targetName, bounds, controller.signal);
+        if (!controller.signal.aborted) {
+          setRemoteLocationOptions(options);
+        }
       } catch (error) {
         if (error.name !== 'AbortError') setRemoteLocationOptions([]);
       } finally {
         if (!controller.signal.aborted) setIsSearchingLocations(false);
       }
-    }, 500);
+    }, 350);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [locationInput, selectedCity, selectedSearchAreas, showLocationSuggestions]);
+  }, [locationInput, selectedCity, selectedSearchAreas, selectedAreaPoints, activeLocationBounds, showLocationSuggestions]);
 
   const locationSuggestionOptions = useMemo(() => {
     const city = String(selectedCity || '').trim();
     const cityLower = city.toLowerCase();
     const typed = locationInput.trim().toLowerCase();
+    const hasSpecificCity = Boolean(city && !['All Cities', 'All Locations', 'All'].includes(city));
     const curated = CITY_LOCATION_SUGGESTIONS[city] || [];
     const selectedArea = selectedSearchAreas[selectedSearchAreas.length - 1];
     const curatedEducation = [...(CITY_EDUCATION_SUGGESTIONS[city] || []), ...(CITY_EDUCATION_SUGGESTIONS[selectedArea] || [])];
     const curatedEducationByName = new Map(curatedEducation.map((option) => [option.name.toLowerCase(), option]));
-    const parentCity = ['Rajpur Sonarpur', 'Jadavpur', 'Garia', 'Salt Lake', 'New Town', 'Ballygunge', 'Behala'].includes(city)
-      ? 'Kolkata'
-      : city;
-    const isKolkataLocality = parentCity !== city;
+
+    // Only include live property localities that strictly belong to the selected city/sub-area
     const zoneAreas = CITY_LOCATION_SUGGESTIONS[city] || [];
     const live = allProperties
       .filter((property) => {
-        const belongsToCity = !parentCity || ['All Cities', 'All Locations', 'All'].includes(parentCity) || String(property.city || '').toLowerCase().includes(parentCity.toLowerCase());
-        if (!belongsToCity || !isKolkataLocality) return belongsToCity;
-        const propertyLocation = `${property.locality || ''} ${property.location || ''} ${property.title || ''}`.toLowerCase();
-        return propertyLocation.includes(cityLower) || zoneAreas.some((area) => propertyLocation.includes(area.toLowerCase()));
+        if (!hasSpecificCity) return true;
+        const propText = `${property.city || ''} ${property.locality || ''} ${property.location || ''} ${property.title || ''}`.toLowerCase();
+        return propText.includes(cityLower) || zoneAreas.some((area) => propText.includes(area.toLowerCase()));
       })
       .map((property) => property.locality || property.location)
       .filter(Boolean)
       .map((location) => String(location).split(',')[0].trim());
-    const remoteNames = remoteLocationOptions.map((option) => option.name);
+
+    const osmByName = new Map(osmAreaLandmarks.map((option) => [option.name.toLowerCase(), option]));
     const remoteByName = new Map(remoteLocationOptions.map((option) => [option.name.toLowerCase(), option]));
-    return [...new Set([...remoteNames, ...curatedEducation.map((option) => option.name), ...curated, ...live])]
+
+    const combinedNames = [
+      ...remoteLocationOptions.map((option) => option.name),
+      ...osmAreaLandmarks.map((option) => option.name),
+      ...curatedEducation.map((option) => option.name),
+      ...curated,
+      ...live,
+    ];
+
+    return [...new Set(combinedNames)]
       .filter((name) => name && !selectedSearchAreas.includes(name))
       .filter((name) => !typed || name.toLowerCase().includes(typed))
-      .map((name) => remoteByName.get(name.toLowerCase()) || curatedEducationByName.get(name.toLowerCase()) || ({ name, label: name.toLowerCase().includes(cityLower) ? name : `${name}, ${city && !['All Cities', 'All Locations', 'All'].includes(city) ? city : 'India'}`, isPointOfInterest: false }));
-  }, [allProperties, locationInput, selectedCity, selectedSearchAreas, remoteLocationOptions]);
+      .slice(0, 40)
+      .map(
+        (name) =>
+          remoteByName.get(name.toLowerCase()) ||
+          osmByName.get(name.toLowerCase()) ||
+          curatedEducationByName.get(name.toLowerCase()) || {
+            name,
+            label: name.toLowerCase().includes(cityLower)
+              ? name
+              : `${name}, ${hasSpecificCity ? city : 'India'}`,
+            isPointOfInterest: false,
+          }
+      );
+  }, [allProperties, locationInput, selectedCity, selectedSearchAreas, remoteLocationOptions, osmAreaLandmarks]);
 
   const addSearchArea = (areaOrOption) => {
     const option = typeof areaOrOption === 'string' ? { name: areaOrOption } : areaOrOption;
@@ -871,7 +909,8 @@ export default function TenantHome() {
     setShowLocationSuggestions(false);
   };
 
-  const selectedAreaFilters = selectedSearchAreas.filter((area) => !selectedAreaKinds[area]);
+  // Every selected chip (including More, Bazaar, School, College, and Locality) filters properties
+  const selectedAreaFilters = selectedSearchAreas;
 
   // Filter properties (memoized so hero slideshow ticks / scroll / toast don't re-filter)
   const filteredListings = useMemo(() => allProperties.filter((prop) => {
@@ -929,8 +968,30 @@ export default function TenantHome() {
     }
 
     if (selectedAreaFilters.length) {
-      const locationText = `${prop.locality || ''} ${prop.location || ''} ${prop.title || ''} ${prop.keywords || ''}`.toLowerCase();
-      if (!selectedAreaFilters.some((area) => locationText.includes(area.toLowerCase()))) return false;
+      const locationText = `${prop.locality || ''} ${prop.location || ''} ${prop.address || ''} ${prop.nearby_places || ''} ${prop.title || ''} ${prop.keywords || ''}`.toLowerCase();
+      const propLat = Number(prop.lat ?? prop.latitude);
+      const propLng = Number(prop.lng ?? prop.longitude);
+      const hasPropCoords = Number.isFinite(propLat) && Number.isFinite(propLng) && propLat !== 0 && propLng !== 0;
+
+      const matchesAnySelectedArea = selectedAreaFilters.some((area) => {
+        const areaLower = area.toLowerCase().trim();
+        if (locationText.includes(areaLower)) return true;
+
+        // Also match significant words (e.g. "Kamalgazi" from "Kamalgazi More", "Sonarpur" from "Sonarpur Bazar")
+        const tokens = areaLower
+          .split(/[\s,.-]+/)
+          .filter((w) => w.length >= 4 && !['more', 'bazar', 'bazaar', 'school', 'college', 'high', 'station', 'road', 'near', 'area'].includes(w));
+        if (tokens.some((tok) => locationText.includes(tok))) return true;
+
+        // OpenStreetMap coordinate proximity match (within 3.5 km for landmarks, 4.5 km for areas)
+        const areaCoords = selectedAreaPoints[area];
+        if (hasPropCoords && areaCoords && Number.isFinite(areaCoords.lat) && Number.isFinite(areaCoords.lng)) {
+          const maxKm = selectedAreaKinds[area] ? 3.5 : 4.5;
+          if (haversineKm(propLat, propLng, areaCoords.lat, areaCoords.lng) <= maxKm) return true;
+        }
+        return false;
+      });
+      if (!matchesAnySelectedArea) return false;
     }
 
     // Category filter
@@ -2636,6 +2697,7 @@ export default function TenantHome() {
                 type="search"
                 value={locationInput}
                 onFocus={() => setShowLocationSuggestions(true)}
+                onBlur={() => window.setTimeout(() => setShowLocationSuggestions(false), 160)}
                 onChange={(event) => { setLocationInput(event.target.value); setShowLocationSuggestions(true); }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && locationInput.trim()) {
@@ -2648,20 +2710,24 @@ export default function TenantHome() {
                 className="min-w-[90px] flex-1 border-0 bg-transparent px-1 py-1 text-xs font-medium text-[#0b2545] outline-none placeholder:text-slate-400 sm:text-sm"
                 aria-label="Search city localities"
               />
-              {showLocationSuggestions && locationInput.trim() && (
-                <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl sm:min-w-[280px]" onMouseDown={(event) => event.preventDefault()}>
-                  <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Matching locations</p>
+              {showLocationSuggestions && (locationInput.trim() || locationSuggestionOptions.length > 0 || isSearchingLocations) && (
+                <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl sm:min-w-[300px]" onMouseDown={(event) => event.preventDefault()}>
+                  <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    {locationInput.trim()
+                      ? `Places in ${selectedSearchAreas[selectedSearchAreas.length - 1] || selectedCity}`
+                      : `More, Bazaar, Schools & Colleges in ${selectedSearchAreas[selectedSearchAreas.length - 1] || selectedCity}`}
+                  </p>
                   {locationSuggestionOptions.length ? locationSuggestionOptions.map((option) => (
                     <button key={`${option.name}-${option.label}`} type="button" onClick={() => addSearchArea(option)} className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-slate-700 hover:bg-rose-50">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600"><i className="fa-solid fa-location-dot text-xs"></i></span>
-                      <span className="min-w-0"><span className="font-semibold">{option.name}</span><span className="ml-1 text-xs text-slate-500">{option.label.includes(',') ? `, ${option.label.split(',').slice(1).join(',').trim()}` : ''}</span>{option.isPointOfInterest && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase text-blue-700">{option.kind}</span>}</span>
+                      <span className="min-w-0"><span className="font-semibold">{option.name}</span><span className="ml-1 text-xs text-slate-500">{option.label.includes(',') ? `, ${option.label.split(',').slice(1).join(',').trim()}` : ''}</span>{(option.isPointOfInterest || option.kind) && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase text-blue-700">{option.kind || 'area'}</span>}</span>
                     </button>
                   )) : isSearchingLocations ? (
                     <p className="px-4 py-3 text-xs text-slate-500">Searching places in {selectedCity}...</p>
                   ) : (
-                    <p className="px-4 py-3 text-xs text-slate-500">No matching locations. Press Enter to add &quot;{locationInput}&quot;.</p>
+                    <p className="px-4 py-3 text-xs text-slate-500">No matching locations in {selectedCity}. Press Enter to add &quot;{locationInput}&quot;.</p>
                   )}
-                  <div className="mt-1 border-t border-slate-100 px-4 pt-2 text-[10px] text-slate-400">Place data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a> &middot; Search by Photon</div>
+                  <div className="mt-1 border-t border-slate-100 px-4 pt-2 text-[10px] text-slate-400">Data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a> &middot; Nominatim &amp; Overpass</div>
                 </div>
               )}
             </div>
@@ -2750,6 +2816,7 @@ export default function TenantHome() {
                   type="search"
                   value={locationInput}
                   onFocus={() => setShowLocationSuggestions(true)}
+                  onBlur={() => window.setTimeout(() => setShowLocationSuggestions(false), 160)}
                   onChange={(event) => {
                     setLocationInput(event.target.value);
                     setShowLocationSuggestions(true);
@@ -2765,23 +2832,25 @@ export default function TenantHome() {
                   className="min-w-[90px] flex-1 border-0 bg-transparent px-1 py-1 text-xs font-medium text-[#0b2545] outline-none placeholder:text-slate-400 sm:text-sm"
                   aria-label="Search city localities"
                 />
-                {showLocationSuggestions && locationInput.trim() && (
-                  <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl sm:min-w-[280px]" onMouseDown={(event) => event.preventDefault()}>
+                {showLocationSuggestions && (locationInput.trim() || locationSuggestionOptions.length > 0 || isSearchingLocations) && (
+                  <div className="absolute left-0 top-full z-[80] mt-2 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 text-left shadow-xl sm:min-w-[300px]" onMouseDown={(event) => event.preventDefault()}>
                     <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                      {locationInput.trim() ? 'Matching locations' : 'You can enter a city or locality'}
+                      {locationInput.trim()
+                        ? `Places in ${selectedSearchAreas[selectedSearchAreas.length - 1] || selectedCity}`
+                        : `More, Bazaar, Schools & Colleges in ${selectedSearchAreas[selectedSearchAreas.length - 1] || selectedCity}`}
                     </p>
                     {locationSuggestionOptions.length ? locationSuggestionOptions.map((option) => (
                       <button key={`${option.name}-${option.label}`} type="button" onClick={() => addSearchArea(option)} className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-slate-700 hover:bg-rose-50">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600"><i className="fa-solid fa-location-dot text-xs"></i></span>
-                        <span className="min-w-0"><span className="font-semibold">{option.name}</span><span className="ml-1 text-xs text-slate-500">{option.label.includes(',') ? `, ${option.label.split(',').slice(1).join(',').trim()}` : ''}</span>{option.isPointOfInterest && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase text-blue-700">{option.kind}</span>}</span>
+                        <span className="min-w-0"><span className="font-semibold">{option.name}</span><span className="ml-1 text-xs text-slate-500">{option.label.includes(',') ? `, ${option.label.split(',').slice(1).join(',').trim()}` : ''}</span>{(option.isPointOfInterest || option.kind) && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold uppercase text-blue-700">{option.kind || 'area'}</span>}</span>
                       </button>
                     )) : isSearchingLocations ? (
                       <p className="px-4 py-3 text-xs text-slate-500">Searching places in {selectedCity}...</p>
                     ) : (
-                      <p className="px-4 py-3 text-xs text-slate-500">No matching places. Press Enter to add &quot;{locationInput}&quot;.</p>
+                      <p className="px-4 py-3 text-xs text-slate-500">No matching places in {selectedCity}. Press Enter to add &quot;{locationInput}&quot;.</p>
                     )}
                     <div className="mt-1 border-t border-slate-100 px-4 pt-2 text-[10px] text-slate-400">
-                      Place data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a> &middot; Search by Photon
+                      Data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap contributors</a> &middot; Nominatim &amp; Overpass
                     </div>
                   </div>
                 )}

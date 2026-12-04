@@ -250,15 +250,24 @@ async function pendingProperties(req, res, next) {
       `SELECT p.id, p.property_code, p.owner_id, p.title, p.category, p.sub_type, p.rent_amount, p.advance_amount,
               p.locality, p.city, p.exact_address, p.booking_status, p.verification_status, p.created_at,
               p.lister_type, p.furnishing_status, ${ADMIN_LIGHT_COL('cover_url', 32768)},
-              CASE WHEN LENGTH(CAST(p.photos AS CHAR)) > 65536 THEN NULL ELSE p.photos END AS photos,
-              p.nearby_landmarks, ${ADMIN_LIGHT_COL('video_url', 4096)}, p.video_name,
+              NULL AS photos,
+              CASE WHEN JSON_VALID(p.nearby_landmarks) THEN JSON_OBJECT(
+                'owner_name', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_name')),
+                'owner_phone', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_phone')),
+                'owner_whatsapp', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_whatsapp')),
+                'owner_email', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_email')),
+                'owner_alt_phone', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_alt_phone')),
+                'owner_address', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_address')),
+                'contact_time_preference', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.contact_time_preference'))
+              ) ELSE NULL END AS nearby_landmarks,
+              NULL AS video_url, p.video_name,
               (p.video_url IS NOT NULL AND p.video_url <> '') AS has_video,
-              ${ADMIN_LIGHT_COL('electricity_bill_url', 4096)}, p.electricity_bill_name,
+              NULL AS electricity_bill_url, p.electricity_bill_name,
               (p.electricity_bill_url IS NOT NULL AND p.electricity_bill_url <> '') AS has_electricity_bill,
               p.alternate_phone, p.rules_and_regulations,
               ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
               u.full_name AS owner_name, u.phone AS owner_phone, u.whatsapp_number AS owner_whatsapp, u.email AS owner_email, u.role AS owner_role
-       FROM properties p JOIN users u ON u.id = p.owner_id
+       FROM properties p LEFT JOIN users u ON u.id = p.owner_id
        WHERE p.verification_status IN ('PENDING', 'UNDER_REVIEW') ORDER BY p.created_at DESC`
     );
     const payload = { properties: rows.map((r) => formatAdminSummaryRow(req, r)) };
@@ -775,20 +784,28 @@ async function listAllProperties(req, res, next) {
               p.allowed_tenant_type, p.room_sharing_capacity, p.bathroom_type, p.kitchen_available,
               p.food_included, p.rent_amount, p.advance_amount, p.contract_months,
               p.water_bill_included, p.electricity_bill_included, p.size_sqft, p.roof_floor_type,
-              p.rules_and_regulations, p.allow_parents_friends, p.nearby_landmarks,
+              p.rules_and_regulations, p.allow_parents_friends,
+              CASE WHEN JSON_VALID(p.nearby_landmarks) THEN JSON_OBJECT(
+                'owner_name', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_name')),
+                'owner_phone', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_phone')),
+                'owner_whatsapp', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_whatsapp')),
+                'owner_email', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_email')),
+                'owner_alt_phone', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_alt_phone')),
+                'owner_address', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.owner_address')),
+                'contact_time_preference', JSON_UNQUOTE(JSON_EXTRACT(p.nearby_landmarks, '$.contact_time_preference'))
+              ) ELSE NULL END AS nearby_landmarks,
               p.locality, p.city, p.exact_address, p.booking_status, p.verification_status,
               p.lister_type, p.furnishing_status, ${ADMIN_LIGHT_COL('cover_url', 32768)},
-              CASE WHEN LENGTH(CAST(p.photos AS CHAR)) > 65536 THEN NULL ELSE p.photos END AS photos,
-              ${ADMIN_LIGHT_COL('video_url', 4096)}, p.video_name,
+              NULL AS photos, NULL AS video_url, p.video_name,
               (p.video_url IS NOT NULL AND p.video_url <> '') AS has_video,
-              ${ADMIN_LIGHT_COL('electricity_bill_url', 4096)}, p.electricity_bill_name,
+              NULL AS electricity_bill_url, p.electricity_bill_name,
               (p.electricity_bill_url IS NOT NULL AND p.electricity_bill_url <> '') AS has_electricity_bill,
               p.alternate_phone, p.created_at,
               ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
               u.full_name AS owner_name, u.phone AS owner_phone, u.whatsapp_number AS owner_whatsapp,
               u.email AS owner_email, u.role AS owner_role
        FROM properties p
-       JOIN users u ON u.id = p.owner_id
+       LEFT JOIN users u ON u.id = p.owner_id
        WHERE ${where.join(' AND ')}
        ORDER BY p.created_at DESC`,
       params

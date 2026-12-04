@@ -108,11 +108,26 @@ export default function ManageProperties() {
   const queuedRefreshRef = useRef(false);
   const [activeTab, setActiveTab] = useState('ALL'); // ALL, UNBOOKED, BOOKED, VERIFIED, PENDING
   const [searchQuery, setSearchQuery] = useState('');
+  const [inspectingId, setInspectingId] = useState(null);
 
   // Selected modals
   const [inspectProperty, setInspectProperty] = useState(null);
   const [editProperty, setEditProperty] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+
+  const inspectListing = async (property) => {
+    setInspectingId(String(property.id));
+    try {
+      const { data } = await api.get(`/admin/properties/${encodeURIComponent(property.id)}`, { timeout: 15000 });
+      setInspectProperty({ ...property, ...(data.property || {}) });
+    } catch (error) {
+      // Keep the summary available if detailed media is temporarily offline.
+      setInspectProperty(property);
+      console.warn('Could not load full property details:', error.message);
+    } finally {
+      setInspectingId(null);
+    }
+  };
 
   const readLocalProperties = () => {
     const readList = (key) => {
@@ -130,7 +145,7 @@ export default function ManageProperties() {
     ];
   };
 
-  const loadProperties = async (isInitial = false, includeLocal = isInitial) => {
+  const loadProperties = async (isInitial = false, includeLocal = true) => {
     // React StrictMode and realtime events can invoke the loader together.
     // Reuse the active request instead of allowing an older empty response to
     // overwrite a newer populated result.
@@ -163,16 +178,24 @@ export default function ManageProperties() {
         }
       }
 
-      // 1. Fetch from lightweight backend inventory endpoint (single fast call)
+      // Fetch the compact inventory and verification queue together. The queue
+      // guarantees freshly submitted PENDING/UNDER_REVIEW properties appear
+      // even if the general inventory response/cache is briefly behind.
       let serverProps = [];
+      let pendingProps = [];
       let serverFetchSucceeded = false;
-      try {
-        const res = await api.get('/admin/properties');
-        serverFetchSucceeded = Array.isArray(res.data?.properties);
-        serverProps = serverFetchSucceeded ? res.data.properties : [];
-      } catch (err) {
-        serverFetchSucceeded = false;
-        console.warn('Backend admin properties fetch failed:', err);
+      const [allResult, pendingResult] = await Promise.allSettled([
+          api.get('/admin/properties', { timeout: 15000 }),
+          api.get('/admin/properties/pending', { timeout: 15000 }),
+      ]);
+      if (allResult.status === 'fulfilled') {
+        serverFetchSucceeded = Array.isArray(allResult.value.data?.properties);
+        serverProps = serverFetchSucceeded ? allResult.value.data.properties : [];
+      } else {
+        console.warn('Backend admin properties fetch failed:', allResult.reason);
+      }
+      if (pendingResult.status === 'fulfilled' && Array.isArray(pendingResult.value.data?.properties)) {
+        pendingProps = pendingResult.value.data.properties;
       }
 
       // A temporary API failure must not erase the last rendered listings.
@@ -180,13 +203,27 @@ export default function ManageProperties() {
 
       const propMap = new Map();
 
-      // Seed with server properties (SERVER IS AUTHORITATIVE SOURCE OF TRUTH), ignoring deleted IDs
+      // Seed with server properties (SERVER IS AUTHORITATIVE SOURCE OF TRUTH — never hide live DB rows!)
       serverProps.forEach((p) => {
         if (p && p.id) {
           const key = String(p.id);
-          const code = p.property_code ? String(p.property_code) : '';
-          if (deletedIds.has(key) || (code && deletedIds.has(code))) return;
           propMap.set(key, { ...p });
+        }
+      });
+      const propertyCodeToKey = new Map();
+      propMap.forEach((property, key) => {
+        if (property.property_code) propertyCodeToKey.set(String(property.property_code), key);
+      });
+      pendingProps.forEach((p) => {
+        if (!p?.id) return;
+        const key = String(p.id);
+        const code = String(p.property_code || '');
+        const matchKey = propMap.has(key) ? key : (code ? propertyCodeToKey.get(code) : null);
+        if (matchKey) {
+          propMap.set(matchKey, { ...propMap.get(matchKey), ...p });
+        } else {
+          propMap.set(key, { ...p });
+          if (code) propertyCodeToKey.set(code, key);
         }
       });
 
@@ -198,9 +235,11 @@ export default function ManageProperties() {
           const code = p.property_code ? String(p.property_code) : '';
           if (deletedIds.has(key) || (code && deletedIds.has(code))) return;
 
-          const serverProp = propMap.get(key);
+          const matchedKey = propMap.has(key) ? key : (code ? propertyCodeToKey.get(code) : null);
+          const serverProp = matchedKey ? propMap.get(matchedKey) : null;
           if (!serverProp) {
             propMap.set(key, { ...p });
+            if (code) propertyCodeToKey.set(code, key);
           } else {
             const hasServerPhotos = Array.isArray(serverProp.photos) && serverProp.photos.length > 0 &&
               serverProp.photos.some((ph) => {
@@ -215,7 +254,7 @@ export default function ManageProperties() {
             const hasLocalOwnershipDoc = p.ownership_doc_url && (p.ownership_doc_url.startsWith('data:') || p.ownership_doc_url.startsWith('http') || p.ownership_doc_url.startsWith('blob:'));
             const hasLocalTax = p.tax_receipt_url && (p.tax_receipt_url.startsWith('data:') || p.tax_receipt_url.startsWith('http') || p.tax_receipt_url.startsWith('blob:'));
 
-            propMap.set(key, {
+            propMap.set(matchedKey, {
               ...p,
               ...serverProp,
               photos: hasServerPhotos ? serverProp.photos : (p.photos || serverProp.photos),
@@ -237,9 +276,9 @@ export default function ManageProperties() {
         });
       };
 
-      // Keep local-only listings as an offline fallback. When the server
-      // responds successfully, its inventory is authoritative (including deletes).
-      if (includeLocal && !serverFetchSucceeded) mergeLocalList(localProps);
+      // Include local review submissions that are not in the API response yet.
+      // Server fields win for matched records, and deleted IDs stay filtered out.
+      if (includeLocal) mergeLocalList(localProps);
 
       const list = Array.from(propMap.values()).map(sanitizePropMedia);
       list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
@@ -481,7 +520,6 @@ export default function ManageProperties() {
         const deletedList = JSON.parse(localStorage.getItem('prent_deleted_property_ids') || '[]');
         const deletedSet = new Set(Array.isArray(deletedList) ? deletedList.map(String) : []);
         deletedSet.add(strId);
-        if (code) deletedSet.add(code);
         localStorage.setItem('prent_deleted_property_ids', JSON.stringify(Array.from(deletedSet)));
       } catch {}
 
@@ -821,12 +859,13 @@ export default function ManageProperties() {
                       {/* Inspect / Verification Details */}
                       <button
                         type="button"
-                        onClick={() => setInspectProperty(prop)}
+                        onClick={() => inspectListing(prop)}
+                        disabled={inspectingId === String(prop.id)}
                         className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 font-bold transition flex items-center gap-1 text-slate-700 cursor-pointer"
                         title="Inspect full details, photos, video, and electricity bill"
                       >
                         <Eye size={13} />
-                        <span>Inspect</span>
+                        <span>{inspectingId === String(prop.id) ? 'Loading…' : 'Inspect'}</span>
                       </button>
 
                       {/* Modify / Edit */}

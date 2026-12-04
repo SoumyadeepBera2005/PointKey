@@ -59,10 +59,10 @@ const CITY_LOCATION_SUGGESTIONS = {
   Pune: ['Hinjawadi', 'Wakad', 'Kothrud', 'Hadapsar', 'Baner', 'Pimpri-Chinchwad'],
   'Salt Lake': ['Sector I', 'Sector II', 'Sector III', 'Sector V', 'Karunamoyee', 'City Centre 1'],
   'New Town': ['Action Area 1', 'Action Area 2', 'Action Area 3', 'Rajarhat', 'Eco Park'],
-  Garia: ['Garia Station', 'Mahamayatala', 'Kavi Nazrul Metro', 'Garia More', 'Kamalgazi', 'Patuli', 'Boral', 'Narendrapur'],
-  Jadavpur: ['Jadavpur University', '8B Bus Stand', 'Sulekha', 'Santoshpur'],
-  'Rajpur Sonarpur': ['Boral', 'Baral', 'Boral Station', 'Rania', 'Sonarpur Station', 'Sonarpur Bazar', 'Narendrapur', 'Rajpur', 'Rajpur Bazar', 'Subhasgram', 'Mahamayatala', 'Kamalgazi', 'Garia-Sonarpur Connector', 'Panchasayar', 'Harinavi', 'Bidyanagar', 'Bamanghata'],
-  Boral: ['Boral Station', 'Rania', 'Boral Bazaar', 'Boral Main Road', 'Boral High School'],
+  Garia: ['Garia Station', 'Garia More', 'Mahamayatala', 'Mahamayatala More', 'Kavi Nazrul Metro', 'Kamalgazi', 'Kamalgazi More', 'Patuli', 'Patuli Bazar', 'Boral', 'Rakshiter More', 'Narendrapur', 'Garia Bazar'],
+  Jadavpur: ['Jadavpur University', '8B Bus Stand', 'Jadavpur More', 'Sulekha', 'Sulekha More', 'Santoshpur', 'Santoshpur Bazar', 'Baghajatin More', 'Baghajatin Station'],
+  'Rajpur Sonarpur': ['Boral', 'Baral', 'Rakshiter More', 'Boral More', 'Boral Bazaar', 'Boral Station', 'Rania', 'Rania More', 'Rania Bazaar', 'Sonarpur Station', 'Sonarpur More', 'Sonarpur Bazar', 'Narendrapur', 'Narendrapur More', 'Rajpur', 'Rajpur Bazar', 'Subhasgram', 'Subhasgram Bazaar', 'Mahamayatala', 'Mahamayatala More', 'Kamalgazi', 'Kamalgazi More', 'Garia-Sonarpur Connector', 'Panchasayar', 'Harinavi', 'Harinavi More', 'Bidyanagar', 'Bamanghata'],
+  Boral: ['Rakshiter More', 'Boral More', 'Boral Bazaar', 'Boral Station', 'Rania', 'Rania More', 'Rania Bazaar', 'Boral Main Road', 'Boral High School', 'Boral Rishi Rajnarayan Vidyapith'],
   Baruipur: ['Baruipur Station', 'Padmapukur', 'Madanpur', 'Khasmallik', 'Uttarbhag'],
   Ballygunge: ['Ballygunge Phari', 'Gariahat', 'Southern Avenue', 'Hazra'],
   Behala: ['Behala Chowrasta', 'Taratala', 'Parnasree', 'Thakurpukur'],
@@ -853,13 +853,13 @@ export default function TenantHome() {
     const cityLower = city.toLowerCase();
     const typed = locationInput.trim().toLowerCase();
     const hasSpecificCity = Boolean(city && !['All Cities', 'All Locations', 'All'].includes(city));
-    const curated = CITY_LOCATION_SUGGESTIONS[city] || [];
     const selectedArea = selectedSearchAreas[selectedSearchAreas.length - 1];
+    const curated = [...new Set([...(CITY_LOCATION_SUGGESTIONS[selectedArea] || []), ...(CITY_LOCATION_SUGGESTIONS[city] || [])])];
     const curatedEducation = [...(CITY_EDUCATION_SUGGESTIONS[city] || []), ...(CITY_EDUCATION_SUGGESTIONS[selectedArea] || [])];
     const curatedEducationByName = new Map(curatedEducation.map((option) => [option.name.toLowerCase(), option]));
 
     // Only include live property localities that strictly belong to the selected city/sub-area
-    const zoneAreas = CITY_LOCATION_SUGGESTIONS[city] || [];
+    const zoneAreas = [...new Set([...(CITY_LOCATION_SUGGESTIONS[city] || []), ...(CITY_LOCATION_SUGGESTIONS[selectedArea] || [])])];
     const live = allProperties
       .filter((property) => {
         if (!hasSpecificCity) return true;
@@ -881,22 +881,36 @@ export default function TenantHome() {
       ...live,
     ];
 
+    const inferCuratedKind = (name) => {
+      const n = name.toLowerCase();
+      if (/\b(more|mor|crossing|stand|phari)\b/.test(n)) return 'more';
+      if (/\b(bazar|bazaar|market|haat)\b/.test(n)) return 'bazaar';
+      if (/\b(station|metro)\b/.test(n)) return 'station';
+      if (/\b(school|vidyalaya|vidyapith|academy)\b/.test(n)) return 'school';
+      if (/\b(college|university|institute)\b/.test(n)) return 'college';
+      return null;
+    };
+
     return [...new Set(combinedNames)]
       .filter((name) => name && !selectedSearchAreas.includes(name))
       .filter((name) => !typed || name.toLowerCase().includes(typed))
-      .slice(0, 40)
-      .map(
-        (name) =>
+      .slice(0, 60)
+      .map((name) => {
+        const existing =
           remoteByName.get(name.toLowerCase()) ||
           osmByName.get(name.toLowerCase()) ||
-          curatedEducationByName.get(name.toLowerCase()) || {
-            name,
-            label: name.toLowerCase().includes(cityLower)
-              ? name
-              : `${name}, ${hasSpecificCity ? city : 'India'}`,
-            isPointOfInterest: false,
-          }
-      );
+          curatedEducationByName.get(name.toLowerCase());
+        if (existing) return existing;
+        const kind = inferCuratedKind(name);
+        return {
+          name,
+          label: name.toLowerCase().includes(cityLower)
+            ? name
+            : `${name}, ${selectedArea || (hasSpecificCity ? city : 'India')}`,
+          kind: kind || undefined,
+          isPointOfInterest: Boolean(kind),
+        };
+      });
   }, [allProperties, locationInput, selectedCity, selectedSearchAreas, remoteLocationOptions, osmAreaLandmarks]);
 
   const addSearchArea = (areaOrOption) => {

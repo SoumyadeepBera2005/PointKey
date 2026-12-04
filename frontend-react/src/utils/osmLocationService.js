@@ -4,7 +4,7 @@
 
 const BOUNDS_CACHE = new Map();
 const LANDMARKS_CACHE = new Map();
-const STORAGE_PREFIX = 'prent_osm_v1_';
+const STORAGE_PREFIX = 'prent_osm_v2_';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 export function haversineKm(lat1, lng1, lat2, lng2) {
@@ -140,16 +140,20 @@ export async function fetchOsmAreaLandmarks(locationName, bounds, signal) {
   const { lat, lng } = bounds.center;
   const r = bounds.radiusMeters || 5000;
   const query = `
-[out:json][timeout:12];
+[out:json][timeout:14];
 (
-  node["place"~"suburb|neighbourhood|quarter|locality|village"]["name"](around:${r},${lat},${lng});
-  node["highway"="bus_stop"]["name"](around:${r},${lat},${lng});
+  node["place"~"suburb|neighbourhood|quarter|locality|village|hamlet"]["name"](around:${r},${lat},${lng});
+  node["highway"~"bus_stop|traffic_signals|crossing"]["name"](around:${r},${lat},${lng});
+  node["amenity"~"bus_station|school|college|university|marketplace"]["name"](around:${r},${lat},${lng});
+  node["public_transport"~"platform|stop_position"]["name"](around:${r},${lat},${lng});
   node["railway"~"station|halt"]["name"](around:${r},${lat},${lng});
   node["junction"]["name"](around:${r},${lat},${lng});
-  nwr["amenity"~"school|college|university|marketplace"]["name"](around:${r},${lat},${lng});
+  node["name"~"More|Mor|Crossing|Bazar|Bazaar|Market|Haat",i](around:${r},${lat},${lng});
+  way["amenity"~"school|college|university|marketplace"]["name"](around:${r},${lat},${lng});
+  nwr["landuse"="retail"]["name"](around:${r},${lat},${lng});
   nwr["shop"~"mall|supermarket"]["name"](around:${r},${lat},${lng});
 );
-out center 140;
+out center 220;
 `;
 
   const endpoints = [
@@ -216,28 +220,36 @@ export async function searchOsmBoundedPlaces(typedQuery, locationName, bounds, s
   const q = String(typedQuery || '').trim();
   if (q.length < 2) return [];
 
-  const params = new URLSearchParams({
-    q: locationName && !['All Cities', 'All Locations', 'All'].includes(locationName) ? `${q}, ${locationName}` : `${q}, India`,
-    format: 'jsonv2',
-    addressdetails: '1',
-    countrycodes: 'in',
-    limit: '25',
-    'accept-language': 'en',
-  });
+  const runNominatim = async (useBounded) => {
+    const params = new URLSearchParams({
+      q: locationName && !['All Cities', 'All Locations', 'All'].includes(locationName) ? `${q}, ${locationName}` : `${q}, India`,
+      format: 'jsonv2',
+      addressdetails: '1',
+      countrycodes: 'in',
+      limit: '25',
+      'accept-language': 'en',
+    });
 
-  if (bounds) {
-    params.set('viewbox', `${bounds.minLng},${bounds.maxLat},${bounds.maxLng},${bounds.minLat}`);
-    params.set('bounded', '1');
-  }
+    if (bounds && useBounded) {
+      params.set('viewbox', `${bounds.minLng},${bounds.maxLat},${bounds.maxLng},${bounds.minLat}`);
+      params.set('bounded', '1');
+    }
 
-  try {
     const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
       signal,
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return [];
     const rows = await res.json();
-    if (!Array.isArray(rows)) return [];
+    return Array.isArray(rows) ? rows : [];
+  };
+
+  try {
+    let rows = await runNominatim(true);
+    if (rows.length < 3 && locationName && !['All Cities', 'All Locations', 'All'].includes(locationName)) {
+      const extra = await runNominatim(false);
+      rows = [...rows, ...extra];
+    }
 
     const seen = new Set();
     const results = [];

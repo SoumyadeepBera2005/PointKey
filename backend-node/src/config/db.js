@@ -7,7 +7,12 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || 'rootpassword',
   database: process.env.DB_NAME || 'prent_db',
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: 15,
+  maxIdle: 10,
+  idleTimeout: 60000,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000,
+  connectTimeout: 10000,
   charset: 'utf8mb4',
   ssl: (process.env.DB_SSL === 'true' || (process.env.DB_HOST && process.env.DB_HOST.includes('aivencloud.com')))
     ? { rejectUnauthorized: false }

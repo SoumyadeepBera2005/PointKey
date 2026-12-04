@@ -143,6 +143,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
   const [properties, setProperties] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [videoUploadBusy, setVideoUploadBusy] = useState(null);
   const [bookingFilter, setBookingFilter] = useState('ALL'); // 'ALL' | 'UNBOOKED' | 'BOOKED'
   const [viewFilter, setViewFilter] = useState('ALL');
 
@@ -265,6 +266,32 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
       setProperties([]);
     } finally {
       if (isInitial) setLoading(false);
+    }
+  };
+
+  const replaceWalkthroughVideo = async (property, file) => {
+    if (!file) return;
+    setVideoUploadBusy(String(property.id));
+    try {
+      const formData = new FormData();
+      formData.append('file', file, file.name);
+      const { data } = await api.patch(`/properties/${property.id}/video`, formData, { timeout: 120000 });
+      const updateList = (list) => list.map((item) => String(item.id) === String(property.id)
+        ? { ...item, video_url: data.video_url, video_name: data.video_name, video_size_mb: (file.size / 1048576).toFixed(1) }
+        : item);
+      setProperties((current) => updateList(current));
+      for (const key of ['prent_user_posted_properties', 'prent_pending_admin_properties', 'prent_verified_admin_properties']) {
+        try {
+          const list = JSON.parse(localStorage.getItem(key) || '[]');
+          if (Array.isArray(list)) localStorage.setItem(key, JSON.stringify(updateList(list)));
+        } catch { /* The server copy is saved; ignore an unavailable local cache. */ }
+      }
+      window.dispatchEvent(new Event('storage'));
+      window.alert('Owner walkthrough video uploaded and saved.');
+    } catch (error) {
+      window.alert(error.response?.data?.message || 'Video upload failed. Please try again.');
+    } finally {
+      setVideoUploadBusy(null);
     }
   };
 
@@ -600,9 +627,24 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                             {(prop.video_name || prop.video_url || prop.video_size_mb) && (
                               <div className="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 font-bold flex items-center gap-1.5">
                                 <Video size={13} />
-                                <span>Walkthrough Video: {prop.video_size_mb || '20'} MB</span>
+                                <span>Walkthrough Video: {prop.video_name || `${prop.video_size_mb || ''} MB`}</span>
                               </div>
                             )}
+                            <label className="px-2.5 py-1 rounded-lg bg-white text-sky-800 border border-sky-300 font-bold flex items-center gap-1.5 cursor-pointer hover:bg-sky-50">
+                              <Video size={13} />
+                              <span>{videoUploadBusy === String(prop.id) ? 'Uploading video…' : (prop.video_url ? 'Replace walkthrough video' : 'Upload walkthrough video')}</span>
+                              <input
+                                type="file"
+                                accept="video/mp4,video/webm,video/quicktime"
+                                className="sr-only"
+                                disabled={videoUploadBusy === String(prop.id)}
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0];
+                                  event.target.value = '';
+                                  replaceWalkthroughVideo(prop, file);
+                                }}
+                              />
+                            </label>
 
                             {(prop.electricity_bill_uploaded || prop.electricity_bill_name || prop.electricity_bill_url) && (
                               <div className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold flex items-center gap-1.5">

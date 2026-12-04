@@ -1,9 +1,12 @@
 const db = require('../config/db');
 const { maskProperty } = require('../middlewares/privacyGuard');
-const { signToken } = require('../middlewares/authMiddleware');
+const { signToken, invalidateUserAuthCache } = require('../middlewares/authMiddleware');
 const { cacheGet, cacheSet, cacheFlushPrefix } = require('../config/redis');
 const { ensureSchemaReady } = require('../config/ensureSchema');
 const { dispatchUserStatusNotification } = require('./adminController');
+
+const LIGHT_MEDIA_SQL = (col) =>
+  `CASE WHEN p.${col} LIKE 'data:%' AND LENGTH(p.${col}) > 8192 THEN NULL ELSE p.${col} END AS ${col}`;
 
 const PROPERTY_SELECT = `
   SELECT p.id, p.property_code, p.owner_id, p.title, p.category, p.sub_type, p.allowed_gender,
@@ -155,6 +158,20 @@ async function getProperty(req, res, next) {
       }
       property.nearby_landmarks = safeLandmarks;
       Object.assign(property, safeLandmarks);
+      // Property contact fields come from the post form, never the account profile.
+      property.owner_name = safeLandmarks.owner_name || null;
+      property.owner_phone = safeLandmarks.owner_phone || null;
+      property.owner_whatsapp = safeLandmarks.owner_whatsapp || null;
+      property.owner_email = safeLandmarks.owner_email || null;
+      property.owner_alt_phone = safeLandmarks.owner_alt_phone || null;
+      property.alternate_phone = safeLandmarks.owner_alt_phone || null;
+    } else {
+      property.owner_name = null;
+      property.owner_phone = null;
+      property.owner_whatsapp = null;
+      property.owner_email = null;
+      property.owner_alt_phone = null;
+      property.alternate_phone = null;
     }
     property.room_materials = parseJson(raw.room_materials);
 
@@ -244,7 +261,7 @@ async function myListings(req, res, next) {
     const [rows] = await db.query(
       `SELECT p.id, p.property_code, p.title, p.category, p.sub_type, p.rent_amount, p.advance_amount, p.booking_status,
               p.verification_status, p.average_rating, p.created_at, p.locality, p.city, p.exact_address,
-              p.photos, p.video_name, p.video_url, p.electricity_bill_name, p.electricity_bill_url,
+              p.photos, p.nearby_landmarks, p.video_name, ${LIGHT_MEDIA_SQL('video_url')}, p.electricity_bill_name, ${LIGHT_MEDIA_SQL('electricity_bill_url')},
               p.rules_and_regulations, p.lister_type,
               ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
               (SELECT media_url FROM property_media m WHERE m.property_id = p.id ORDER BY m.is_cover DESC LIMIT 1) AS cover_url
@@ -253,6 +270,7 @@ async function myListings(req, res, next) {
     );
     const parsedRows = rows.map((r) => {
       let photos = parseJson(r.photos);
+      const propertyContact = parseJson(r.nearby_landmarks) || {};
       if (Array.isArray(photos)) {
         photos = photos.map((ph) => {
           if (typeof ph === 'string') return toAbsoluteMediaUrl(req, ph);
@@ -268,6 +286,13 @@ async function myListings(req, res, next) {
       }
       return {
         ...r,
+        nearby_landmarks: propertyContact,
+        owner_name: propertyContact.owner_name || null,
+        owner_phone: propertyContact.owner_phone || null,
+        owner_whatsapp: propertyContact.owner_whatsapp || null,
+        owner_email: propertyContact.owner_email || null,
+        owner_alt_phone: propertyContact.owner_alt_phone || r.alternate_phone || null,
+        contact_time_preference: propertyContact.contact_time_preference || null,
         cover_url: toAbsoluteMediaUrl(req, r.cover_url),
         video_url: toAbsoluteMediaUrl(req, r.video_url),
         electricity_bill_url: toAbsoluteMediaUrl(req, r.electricity_bill_url),
@@ -398,6 +423,7 @@ async function createProperty(req, res, next) {
 
       if (targetRole !== currentUser.role) {
         await db.query('UPDATE users SET role = ? WHERE id = ?', [targetRole, req.user.id]);
+        invalidateUserAuthCache(req.user.id);
       }
       const [[fresh]] = await db.query(
         'SELECT id, full_name, email, phone, role, verification_status, account_status, strike_count FROM users WHERE id = ?',
@@ -445,6 +471,10 @@ async function createProperty(req, res, next) {
       io.emit('new_property_submitted', created);
       io.emit('property_sync', { action: 'CREATED', property: created });
     }
+    try {
+      await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('admin:');
+    } catch {}
     const newToken = updatedUser ? signToken(updatedUser) : null;
     res.status(201).json({ property: created, user: updatedUser, token: newToken });
   } catch (e) {
@@ -506,6 +536,7 @@ async function setBookingStatus(req, res, next) {
 
     await cacheFlushPrefix('search:');
     await cacheFlushPrefix('prop:');
+    await cacheFlushPrefix('admin:');
 
     const io = req.app.get('io');
     if (io) {
@@ -567,6 +598,7 @@ async function deleteProperty(req, res, next) {
     try {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
+      await cacheFlushPrefix('admin:');
     } catch {}
 
     const io = req.app.get('io');
@@ -601,4 +633,22 @@ async function addMedia(req, res, next) {
   } catch (e) { next(e); }
 }
 
-module.exports = { getProperty, myListings, createProperty, setBookingStatus, deleteProperty, addMedia };
+// PATCH /api/v1/properties/:id/video  (owner replaces/reuploads walkthrough video)
+async function replacePropertyVideo(req, res, next) {
+  try {
+    const file = req.file;
+    if (!file || !String(file.mimetype || '').startsWith('video/')) {
+      return res.status(400).json({ message: 'Choose a video file to upload.' });
+    }
+    const [[prop]] = await db.query('SELECT owner_id FROM properties WHERE id = ?', [req.params.id]);
+    if (!prop) return res.status(404).json({ message: 'Property not found' });
+    if (prop.owner_id !== req.user.id) return res.status(403).json({ message: 'Only the property owner can replace this video.' });
+
+    const videoUrl = `/uploads/${file.filename}`;
+    await db.query('UPDATE properties SET video_url = ?, video_name = ? WHERE id = ?', [videoUrl, file.originalname, req.params.id]);
+    await cacheFlushPrefix('prop:');
+    res.json({ message: 'Walkthrough video saved', video_url: toAbsoluteMediaUrl(req, videoUrl), video_name: file.originalname });
+  } catch (e) { next(e); }
+}
+
+module.exports = { getProperty, myListings, createProperty, setBookingStatus, deleteProperty, addMedia, replacePropertyVideo };

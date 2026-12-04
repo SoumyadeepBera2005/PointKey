@@ -24,12 +24,39 @@ function signToken(user) {
   );
 }
 
+// Short-lived per-user auth cache (15s TTL) to eliminate repeated remote DB roundtrips on burst requests
+const USER_AUTH_CACHE_TTL_MS = 15 * 1000;
+const USER_AUTH_CACHE_MAX = 2000;
+const userAuthCache = new Map();
+
+function invalidateUserAuthCache(userId) {
+  if (userId) userAuthCache.delete(String(userId));
+}
+
+async function fetchUserAuthState(userId) {
+  const key = String(userId);
+  const cached = userAuthCache.get(key);
+  if (cached && cached.exp > Date.now()) {
+    return cached.data;
+  }
+  const db = require('../config/db');
+  const [[u]] = await db.query(
+    'SELECT role, email, phone, account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
+    [userId]
+  );
+  if (userAuthCache.size >= USER_AUTH_CACHE_MAX) {
+    const firstKey = userAuthCache.keys().next().value;
+    if (firstKey) userAuthCache.delete(firstKey);
+  }
+  userAuthCache.set(key, { data: u || null, exp: Date.now() + USER_AUTH_CACHE_TTL_MS });
+  return u || null;
+}
+
 /**
  * সেন্ট্রাল অথেনটিকেশন মিডলওয়্যার (authMiddleware):
- * টোকেন ভ্যালিডেট করার পাশাপাশি ডাটাবেস থেকে ইউজারের রিয়েল-টাইম স্ট্যাটাস
+ * টোকেন ভ্যালিডেট করার পাশাপাশি ডাটাবেস (বা শর্ট-টিটিএল ক্যাশ) থেকে ইউজারের রিয়েল-টাইম স্ট্যাটাস
  * (account_status, strike_count, block_reason, unblock_appeal_status) ফেচ করে
- * req.user-এ যুক্ত করে। ফলে এডমিন কোনো ইউজারকে সাসপেন্ড বা ব্লক করলে সাথে সাথে
- * তা ব্যাকএন্ডের পরবর্তী রিকোয়েস্টে কার্যকর হয়।
+ * req.user-এ যুক্ত করে।
  */
 async function authMiddleware(req, res, next) {
   const header = req.headers.authorization || '';
@@ -38,11 +65,7 @@ async function authMiddleware(req, res, next) {
   try {
     req.user = jwt.verify(token, getJwtSecret());
     try {
-      const db = require('../config/db');
-      const [[u]] = await db.query(
-        'SELECT role, email, phone, account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
-        [req.user.id]
-      );
+      const u = await fetchUserAuthState(req.user.id);
       if (!u || u.account_status === 'DELETED') {
         return res.status(401).json({ message: 'Account no longer exists' });
       }
@@ -70,11 +93,7 @@ async function optionalAuth(req, _res, next) {
     try {
       req.user = jwt.verify(token, getJwtSecret());
       try {
-        const db = require('../config/db');
-        const [[u]] = await db.query(
-          'SELECT role, email, phone, account_status, strike_count, unblock_appeal_status, block_reason FROM users WHERE id = ?',
-          [req.user.id]
-        );
+        const u = await fetchUserAuthState(req.user.id);
         if (!u || u.account_status === 'DELETED') {
           req.user = null;
         } else {
@@ -136,4 +155,4 @@ function requireActiveAccount(req, res, next) {
   next();
 }
 
-module.exports = { getJwtSecret, signToken, authMiddleware, optionalAuth, requireRole, requireActiveAccount };
+module.exports = { getJwtSecret, signToken, authMiddleware, optionalAuth, requireRole, requireActiveAccount, invalidateUserAuthCache };

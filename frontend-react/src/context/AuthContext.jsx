@@ -19,6 +19,7 @@ export function AuthProvider({ children }) {
   });
 
   const openAuthModal = useCallback((mode = 'input', role = 'tenant', promptMessage = '') => {
+    api.get('/health', { timeout: 12000 }).catch(() => {});
     setAuthModalState({ isOpen: true, mode, role, promptMessage });
   }, []);
 
@@ -55,9 +56,14 @@ export function AuthProvider({ children }) {
     return null;
   }, []);
 
-  // ১. অ্যাপ লোড হওয়ার সময় ব্যাকএন্ডের সাথে রিয়েল-টাইম ইউজার স্ট্যাটাস সিঙ্ক
+  // ১. অ্যাপ লোড হওয়ার সময় ব্যাকএন্ডের সাথে রিয়েল-টাইম ইউজার স্ট্যাটাস সিঙ্ক ও ওয়ার্ম-আপ
   useEffect(() => {
-    refreshUser();
+    const token = localStorage.getItem('prent_token');
+    if (token) {
+      refreshUser();
+    } else {
+      api.get('/health', { timeout: 12000 }).catch(() => {});
+    }
   }, [refreshUser]);
 
   // ২. রিয়েল-টাইম সকেট লিসেনার: এডমিন প্যানেল থেকে ব্লক বা সাসপেন্ড করার সাথে সাথে এই ইভেন্ট কার্যকর হয়

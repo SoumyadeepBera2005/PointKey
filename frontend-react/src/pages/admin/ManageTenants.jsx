@@ -5,7 +5,7 @@ import Badge from '../../components/ui/Badge';
 import Toast from '../../components/common/Toast';
 import UserActivityModal from '../../components/admin/UserActivityModal';
 import api from '../../services/api';
-import { Ban, Trash2, CheckCircle2, UserX, AlertTriangle, ShieldAlert, FileText, X, Eye } from 'lucide-react';
+import { Ban, Trash2, CheckCircle2, UserX, AlertTriangle, ShieldAlert, FileText, X, Eye, Search } from 'lucide-react';
 
 /**
  * =============================================================================
@@ -30,6 +30,16 @@ const PRESET_TENANT_REASONS = [
 export default function ManageTenants() {
   const [users, setUsers] = useState([]);
   const [toast, setToast] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const queryDigits = searchQuery.replace(/\D/g, '');
+  const filteredUsers = users.filter((user) => {
+    if (!normalizedQuery) return true;
+    const nameMatches = String(user.full_name || '').toLocaleLowerCase().includes(normalizedQuery);
+    const phoneDigits = String(user.phone || '').replace(/\D/g, '');
+    const phoneMatches = queryDigits.length > 0 && phoneDigits.includes(queryDigits);
+    return nameMatches || phoneMatches;
+  });
 
   // মোডাল স্টেট
   const [strikeModalUser, setStrikeModalUser] = useState(null);
@@ -198,9 +208,21 @@ export default function ManageTenants() {
           </div>
         </div>
 
+        <label className="mt-4 flex max-w-xl items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm focus-within:border-[#1f4d3f] focus-within:ring-2 focus-within:ring-[#1f4d3f]/10">
+          <Search size={17} className="shrink-0 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search tenants by name or phone number"
+            aria-label="Search tenants by name or phone number"
+            className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+          />
+        </label>
+
         {/* Mobile Cards View */}
         <div className="mt-4 space-y-3 md:hidden">
-          {users.map((u) => {
+          {filteredUsers.map((u) => {
             const strike = Number(u.strike_count || 0);
             const isSuspended = u.account_status === 'SUSPENDED';
             const isBlocked = u.account_status === 'BLOCKED';
@@ -292,9 +314,9 @@ export default function ManageTenants() {
               </div>
             );
           })}
-          {users.length === 0 && (
+          {filteredUsers.length === 0 && (
             <p className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-400">
-              No tenants found.
+              {normalizedQuery ? 'No tenants match this search.' : 'No tenants found.'}
             </p>
           )}
         </div>
@@ -312,7 +334,7 @@ export default function ManageTenants() {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => {
+              {filteredUsers.map((u) => {
                 const strike = Number(u.strike_count || 0);
                 const isSuspended = u.account_status === 'SUSPENDED';
                 const isBlocked = u.account_status === 'BLOCKED';
@@ -451,10 +473,10 @@ export default function ManageTenants() {
                   </tr>
                 );
               })}
-              {users.length === 0 && (
+              {filteredUsers.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-3 py-10 text-center text-slate-400">
-                    No tenants found.
+                    {normalizedQuery ? 'No tenants match this search.' : 'No tenants found.'}
                   </td>
                 </tr>
               )}

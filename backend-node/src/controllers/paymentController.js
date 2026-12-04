@@ -200,6 +200,7 @@ async function verify(req, res, next) {
 
     await cacheFlushPrefix('search:');
     await cacheFlushPrefix('prop:');
+    await cacheFlushPrefix('admin:');
     try {
       const io = req.app.get('io');
       if (io) {
@@ -371,6 +372,7 @@ async function ownerBookingVerify(req, res, next) {
 
     await cacheFlushPrefix('search:');
     await cacheFlushPrefix('prop:');
+    await cacheFlushPrefix('admin:');
 
     const io = req.app.get('io');
     if (io) {

@@ -72,7 +72,7 @@ const uploadRateLimiter = createRateLimiter({
 
 app.use('/api/v1', apiRateLimiter);
 
-// Lightweight gzip compression for JSON API responses (>1.5KB) to speed up mobile/cloud loads
+// Lightweight non-blocking gzip compression for JSON API responses (>1.5KB)
 app.use('/api/v1', (req, res, next) => {
   const acceptEncoding = String(req.headers['accept-encoding'] || '');
   if (!acceptEncoding.includes('gzip')) return next();
@@ -80,14 +80,17 @@ app.use('/api/v1', (req, res, next) => {
   res.json = (body) => {
     try {
       const jsonStr = JSON.stringify(body);
-      if (!jsonStr || jsonStr.length < 1536 || res.headersSent) {
+      if (!jsonStr || jsonStr.length < 1536 || jsonStr.length > 5 * 1024 * 1024 || res.headersSent) {
         return origJson(body);
       }
-      const compressed = zlib.gzipSync(jsonStr);
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Content-Encoding', 'gzip');
-      res.setHeader('Vary', 'Accept-Encoding');
-      return res.send(compressed);
+      zlib.gzip(jsonStr, (err, compressed) => {
+        if (err || res.headersSent) return origJson(body);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        return res.send(compressed);
+      });
+      return res;
     } catch {
       return origJson(body);
     }
@@ -99,7 +102,6 @@ app.use('/uploads', express.static(uploadDir, {
   dotfiles: 'deny',
   setHeaders: (res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   },
 }));
 

@@ -1,8 +1,12 @@
 const axios = require('axios');
 const db = require('../config/db');
 const razorpay = require('../config/razorpay');
-const { cacheFlushPrefix } = require('../config/redis');
+const { cacheGet, cacheSet, cacheFlushPrefix } = require('../config/redis');
 const { ensureSchemaReady } = require('../config/ensureSchema');
+const { invalidateUserAuthCache } = require('../middlewares/authMiddleware');
+
+const ADMIN_LIGHT_COL = (col, maxLen = 8192) =>
+  `CASE WHEN p.${col} LIKE 'data:%' AND LENGTH(p.${col}) > ${maxLen} THEN NULL ELSE p.${col} END AS ${col}`;
 
 // POST /api/v1/owner/face-verify  (multipart: id_card_image, live_selfie; id_card_type)
 // Forwards to the Python AI microservice; records the verification request.
@@ -76,6 +80,7 @@ async function reviewOwnerVerification(req, res, next) {
 // POST /api/v1/admin/properties/:id/verify  { decision: VERIFIED|REJECTED|UNDER_REVIEW }
 async function verifyProperty(req, res, next) {
   try {
+    await ensureSchemaReady();
     const { decision } = req.body;
     if (!['VERIFIED', 'REJECTED', 'UNDER_REVIEW'].includes(decision)) {
       return res.status(400).json({ message: 'decision must be VERIFIED, REJECTED, or UNDER_REVIEW' });
@@ -84,6 +89,7 @@ async function verifyProperty(req, res, next) {
     try {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
+      await cacheFlushPrefix('admin:');
     } catch {}
 
     // ওনার/লিস্টারকে স্ট্যাটাস আপডেট সম্পর্কে নোটিফিকেশন প্রদান
@@ -142,6 +148,12 @@ function formatAdminPropertyRow(req, r) {
     photos = typeof r.photos === 'string' ? JSON.parse(r.photos) : (Array.isArray(r.photos) ? r.photos : []);
   } catch { photos = []; }
 
+  let propertyContact = {};
+  try {
+    const details = typeof r.nearby_landmarks === 'string' ? JSON.parse(r.nearby_landmarks) : r.nearby_landmarks;
+    if (details && typeof details === 'object' && !Array.isArray(details)) propertyContact = details;
+  } catch {}
+
   photos = photos.map((ph, idx) => {
     let item = ph;
     if (typeof item === 'string') {
@@ -173,6 +185,14 @@ function formatAdminPropertyRow(req, r) {
   return {
     ...r,
     photos,
+    nearby_landmarks: propertyContact,
+    owner_name: propertyContact.owner_name || null,
+    owner_phone: propertyContact.owner_phone || null,
+    owner_whatsapp: propertyContact.owner_whatsapp || null,
+    owner_email: propertyContact.owner_email || null,
+    owner_alt_phone: propertyContact.owner_alt_phone || r.alternate_phone || null,
+    contact_time_preference: propertyContact.contact_time_preference || null,
+    owner_contact_address: propertyContact.owner_address || null,
     cover_url: toAbs(r.cover_url),
     video_url: toAbs(r.video_url),
     electricity_bill_url: toAbs(r.electricity_bill_url),
@@ -180,20 +200,95 @@ function formatAdminPropertyRow(req, r) {
   };
 }
 
+// Lightweight photo/media serializer for admin list tables (omits giant inline base64 blobs >8KB; full media loaded on inspect via /admin/properties/:id)
+function formatAdminSummaryRow(req, r) {
+  const formatted = formatAdminPropertyRow(req, r);
+  const slimPhotos = Array.isArray(formatted.photos)
+    ? formatted.photos.map((ph) => {
+        if (!ph || typeof ph !== 'object') return ph;
+        const u = ph.url || ph.preview || '';
+        const isHugeInline = typeof u === 'string' && u.startsWith('data:') && u.length > 8192;
+        return isHugeInline
+          ? { label: ph.label, name: ph.name, url: '', preview: '' }
+          : ph;
+      })
+    : [];
+  const slimLandmarks = formatted.nearby_landmarks && typeof formatted.nearby_landmarks === 'object'
+    ? (() => {
+        try {
+          const obj = { ...formatted.nearby_landmarks };
+          for (const k of ['ownership_doc_url', 'id_proof_url', 'tax_receipt_url', 'electricity_bill_url']) {
+            if (typeof obj[k] === 'string' && obj[k].startsWith('data:') && obj[k].length > 4096) {
+              obj[k] = '';
+            }
+          }
+          return obj;
+        } catch {
+          return formatted.nearby_landmarks;
+        }
+      })()
+    : formatted.nearby_landmarks;
+
+  return {
+    ...formatted,
+    photos: slimPhotos,
+    nearby_landmarks: slimLandmarks,
+    has_video: Boolean(r.has_video || formatted.video_url || r.video_name),
+    electricity_bill_uploaded: Boolean(r.has_electricity_bill || formatted.electricity_bill_url || r.electricity_bill_name),
+  };
+}
+
 // GET /api/v1/admin/properties/pending
 async function pendingProperties(req, res, next) {
   try {
+    const cacheKey = 'admin:props:pending';
+    const cached = await cacheGet(cacheKey);
+    if (cached) return res.json(JSON.parse(cached));
+
     const [rows] = await db.query(
-      `SELECT p.id, p.property_code, p.title, p.category, p.sub_type, p.rent_amount, p.advance_amount,
-              p.locality, p.city, p.exact_address, p.verification_status, p.created_at,
-              p.lister_type, p.furnishing_status, p.cover_url, p.photos, p.video_url, p.video_name,
-              p.electricity_bill_url, p.electricity_bill_name, p.alternate_phone, p.rules_and_regulations,
+      `SELECT p.id, p.property_code, p.owner_id, p.title, p.category, p.sub_type, p.rent_amount, p.advance_amount,
+              p.locality, p.city, p.exact_address, p.booking_status, p.verification_status, p.created_at,
+              p.lister_type, p.furnishing_status, ${ADMIN_LIGHT_COL('cover_url', 32768)},
+              CASE WHEN LENGTH(CAST(p.photos AS CHAR)) > 65536 THEN NULL ELSE p.photos END AS photos,
+              p.nearby_landmarks, ${ADMIN_LIGHT_COL('video_url', 4096)}, p.video_name,
+              (p.video_url IS NOT NULL AND p.video_url <> '') AS has_video,
+              ${ADMIN_LIGHT_COL('electricity_bill_url', 4096)}, p.electricity_bill_name,
+              (p.electricity_bill_url IS NOT NULL AND p.electricity_bill_url <> '') AS has_electricity_bill,
+              p.alternate_phone, p.rules_and_regulations,
               ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
               u.full_name AS owner_name, u.phone AS owner_phone, u.whatsapp_number AS owner_whatsapp, u.email AS owner_email, u.role AS owner_role
        FROM properties p JOIN users u ON u.id = p.owner_id
        WHERE p.verification_status IN ('PENDING', 'UNDER_REVIEW') ORDER BY p.created_at DESC`
     );
-    res.json({ properties: rows.map((r) => formatAdminPropertyRow(req, r)) });
+    const payload = { properties: rows.map((r) => formatAdminSummaryRow(req, r)) };
+    await cacheSet(cacheKey, JSON.stringify(payload), 20);
+    res.json(payload);
+  } catch (e) { next(e); }
+}
+
+// GET /api/v1/admin/properties/:id  (Full property media + docs for Inspect / Edit)
+async function adminGetProperty(req, res, next) {
+  try {
+    const [[row]] = await db.query(
+      `SELECT p.id, p.property_code, p.owner_id, p.title, p.category, p.sub_type, p.allowed_gender,
+              p.allowed_tenant_type, p.room_sharing_capacity, p.bathroom_type, p.kitchen_available,
+              p.food_included, p.rent_amount, p.advance_amount, p.contract_months,
+              p.water_bill_included, p.electricity_bill_included, p.size_sqft, p.roof_floor_type,
+              p.room_materials, p.rules_and_regulations, p.allow_parents_friends, p.nearby_landmarks,
+              p.locality, p.city, p.exact_address, p.booking_status, p.verification_status,
+              p.lister_type, p.furnishing_status, p.cover_url, p.photos, p.video_url, p.video_name,
+              p.electricity_bill_url, p.electricity_bill_name, p.alternate_phone, p.created_at,
+              ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
+              u.full_name AS owner_name, u.phone AS owner_phone, u.whatsapp_number AS owner_whatsapp,
+              u.email AS owner_email, u.role AS owner_role
+       FROM properties p
+       JOIN users u ON u.id = p.owner_id
+       WHERE p.id = ? OR p.property_code = ?
+       LIMIT 1`,
+      [req.params.id, req.params.id]
+    );
+    if (!row) return res.status(404).json({ message: 'Property not found' });
+    res.json({ property: formatAdminPropertyRow(req, row) });
   } catch (e) { next(e); }
 }
 
@@ -432,6 +527,7 @@ async function setUserStatus(req, res, next) {
          WHERE id = ?`,
         [req.params.id]
       );
+      invalidateUserAuthCache(req.params.id);
       await db.query(
         "INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, details) VALUES (?, 'APPROVE_UNBLOCK_APPEAL', 'USER', ?, ?)",
         [req.user.id, req.params.id, JSON.stringify({ previous_status: targetUser.account_status, strike_count: targetUser.strike_count })]
@@ -459,6 +555,7 @@ async function setUserStatus(req, res, next) {
          WHERE id = ?`,
         [req.params.id]
       );
+      invalidateUserAuthCache(req.params.id);
       await db.query(
         "INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, details) VALUES (?, 'REJECT_UNBLOCK_APPEAL', 'USER', ?, ?)",
         [req.user.id, req.params.id, JSON.stringify({ reason: reason || 'Appeal rejected by admin' })]
@@ -512,6 +609,7 @@ async function setUserStatus(req, res, next) {
        WHERE id = ?`,
       [nextStatus, newStrike, newReason || null, newAppealStatus, req.params.id]
     );
+    invalidateUserAuthCache(req.params.id);
 
     await db.query(
       "INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, details) VALUES (?, ?, 'USER', ?, ?)",
@@ -579,6 +677,7 @@ async function permanentDeleteUser(req, res, next) {
     );
     await conn.query('DELETE FROM users WHERE id = ?', [user.id]);
     await conn.commit();
+    invalidateUserAuthCache(user.id);
     res.json({ message: 'User and all associated data permanently deleted' });
   } catch (e) {
     try { if (conn) await conn.rollback(); } catch { /* connection may be dead */ }
@@ -643,10 +742,16 @@ async function resolveReport(req, res, next) {
   } catch (e) { next(e); }
 }
 
-// GET /api/v1/admin/properties  (all properties with filters: status, booking_status, search)
+// GET /api/v1/admin/properties  (lightweight inventory list; full media loaded via /admin/properties/:id)
 async function listAllProperties(req, res, next) {
   try {
     const { status, booking_status, search } = req.query;
+    const isUnfiltered = (!status || status === 'ALL') && (!booking_status || booking_status === 'ALL') && !String(search || '').trim();
+    if (isUnfiltered) {
+      const cached = await cacheGet('admin:props:all');
+      if (cached) return res.json(JSON.parse(cached));
+    }
+
     const where = ['1=1'];
     const params = [];
 
@@ -669,10 +774,15 @@ async function listAllProperties(req, res, next) {
               p.allowed_tenant_type, p.room_sharing_capacity, p.bathroom_type, p.kitchen_available,
               p.food_included, p.rent_amount, p.advance_amount, p.contract_months,
               p.water_bill_included, p.electricity_bill_included, p.size_sqft, p.roof_floor_type,
-              p.room_materials, p.rules_and_regulations, p.allow_parents_friends, p.nearby_landmarks,
+              p.rules_and_regulations, p.allow_parents_friends, p.nearby_landmarks,
               p.locality, p.city, p.exact_address, p.booking_status, p.verification_status,
-              p.lister_type, p.furnishing_status, p.cover_url, p.photos, p.video_url, p.video_name,
-              p.electricity_bill_url, p.electricity_bill_name, p.alternate_phone, p.created_at,
+              p.lister_type, p.furnishing_status, ${ADMIN_LIGHT_COL('cover_url', 32768)},
+              CASE WHEN LENGTH(CAST(p.photos AS CHAR)) > 65536 THEN NULL ELSE p.photos END AS photos,
+              ${ADMIN_LIGHT_COL('video_url', 4096)}, p.video_name,
+              (p.video_url IS NOT NULL AND p.video_url <> '') AS has_video,
+              ${ADMIN_LIGHT_COL('electricity_bill_url', 4096)}, p.electricity_bill_name,
+              (p.electricity_bill_url IS NOT NULL AND p.electricity_bill_url <> '') AS has_electricity_bill,
+              p.alternate_phone, p.created_at,
               ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
               u.full_name AS owner_name, u.phone AS owner_phone, u.whatsapp_number AS owner_whatsapp,
               u.email AS owner_email, u.role AS owner_role
@@ -683,8 +793,12 @@ async function listAllProperties(req, res, next) {
       params
     );
 
-    const parsed = rows.map((r) => formatAdminPropertyRow(req, r));
-    res.json({ properties: parsed, count: parsed.length });
+    const parsed = rows.map((r) => formatAdminSummaryRow(req, r));
+    const payload = { properties: parsed, count: parsed.length };
+    if (isUnfiltered) {
+      await cacheSet('admin:props:all', JSON.stringify(payload), 20);
+    }
+    res.json(payload);
   } catch (e) { next(e); }
 }
 
@@ -713,6 +827,7 @@ async function adminUpdateBookingStatus(req, res, next) {
     try {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
+      await cacheFlushPrefix('admin:');
     } catch {}
 
     const [[prop]] = await db.query('SELECT id, title, property_code, owner_id FROM properties WHERE id = ?', [req.params.id]);
@@ -775,6 +890,11 @@ async function adminUpdateProperty(req, res, next) {
         req.params.id,
       ]
     );
+    try {
+      await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('prop:');
+      await cacheFlushPrefix('admin:');
+    } catch {}
 
     const [[updated]] = await db.query(
       `SELECT p.*, ST_Longitude(p.location) AS lng, ST_Latitude(p.location) AS lat,
@@ -836,8 +956,9 @@ async function adminDeleteProperty(req, res, next) {
 
     // Invalidate Redis cache if available
     try {
-      const { cacheFlushPrefix } = require('../config/redis');
-      if (cacheFlushPrefix) await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('search:');
+      await cacheFlushPrefix('prop:');
+      await cacheFlushPrefix('admin:');
     } catch {}
 
     // Emit realtime event
@@ -912,6 +1033,7 @@ async function adminProcessRefund(req, res, next) {
     try {
       await cacheFlushPrefix('search:');
       await cacheFlushPrefix('prop:');
+      await cacheFlushPrefix('admin:');
     } catch {}
 
     const io = req.app.get('io');
@@ -942,7 +1064,7 @@ async function adminProcessRefund(req, res, next) {
 }
 
 module.exports = {
-  faceVerify, verificationQueue, reviewOwnerVerification, verifyProperty, pendingProperties,
+  faceVerify, verificationQueue, reviewOwnerVerification, verifyProperty, pendingProperties, adminGetProperty,
   listUsers, getUserActivity, setUserStatus, permanentDeleteUser, revenue, createReport, reportQueue, resolveReport,
   listAllProperties, adminUpdateBookingStatus, adminUpdateProperty, adminDeleteProperty,
   adminProcessRefund, dispatchUserStatusNotification,

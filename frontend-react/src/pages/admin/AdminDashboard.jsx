@@ -14,7 +14,6 @@ import { resolveMediaUrl, DEFAULT_ANGLE_PLACEHOLDERS } from '../../utils/mediaSt
 
 const DEFAULT_ROOM_ANGLES = DEFAULT_ANGLE_PLACEHOLDERS;
 const DEFAULT_BILL_FILE = '/assets/images/electric-bill-sample.png';
-const DEFAULT_WALKTHROUGH_VIDEO = '/assets/video/property-video-1.mp4';
 
 const sanitizePropMedia = (p) => {
   if (!p) return p;
@@ -50,10 +49,8 @@ const sanitizePropMedia = (p) => {
     billUrl = DEFAULT_BILL_FILE;
   }
 
-  let videoUrl = resolveMediaUrl(p.video_url || p.video_preview);
-  if (!videoUrl) {
-    videoUrl = DEFAULT_WALKTHROUGH_VIDEO;
-  }
+  const rawVideoUrl = p.video_url || p.video_preview || '';
+  const videoUrl = rawVideoUrl.startsWith('blob:') ? '' : resolveMediaUrl(rawVideoUrl);
 
   return {
     ...p,
@@ -183,9 +180,7 @@ export default function AdminDashboard() {
   }, []);
 
   const updatePropertyStatus = async (id, decision) => {
-    try {
-      await api.post(`/admin/properties/${id}/verify`, { decision });
-    } catch { }
+    await api.post(`/admin/properties/${id}/verify`, { decision });
 
     // Process local queues & notify user in real time
     try {
@@ -482,10 +477,7 @@ export default function AdminDashboard() {
           property={selectedInspectProp}
           isOpen={Boolean(selectedInspectProp)}
           onClose={() => setSelectedInspectProp(null)}
-          onUpdateStatus={(id, dec, reason) => {
-            updatePropertyStatus(id, dec);
-            setSelectedInspectProp(null);
-          }}
+          onUpdateStatus={(id, dec, reason) => updatePropertyStatus(id, dec, reason)}
         />
       )}
       <BottomNav />

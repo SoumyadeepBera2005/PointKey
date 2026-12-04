@@ -8,10 +8,41 @@
  */
 
 const crypto = require('crypto');
+const https = require('https');
+const axios = require('axios');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
-const { signToken } = require('../middlewares/authMiddleware');
+const { signToken, invalidateUserAuthCache } = require('../middlewares/authMiddleware');
 const { otpSet, otpGet, otpDel } = require('../config/otpStore');
+
+const emailHttp = axios.create({
+  timeout: 10000,
+  httpsAgent: new https.Agent({ keepAlive: true, maxSockets: 10 }),
+});
+
+let pooledSmtpTransporter = null;
+function getPooledSmtpTransporter() {
+  if (pooledSmtpTransporter) return pooledSmtpTransporter;
+  const nodemailer = require('nodemailer');
+  const pass = String(process.env.EMAIL_SMTP_APP_PASSWORD || '').replace(/\s+/g, '');
+  const port = Number(process.env.EMAIL_SMTP_PORT || 465);
+  pooledSmtpTransporter = nodemailer.createTransport({
+    host: process.env.EMAIL_SMTP_HOST || 'smtp.gmail.com',
+    port,
+    secure: port === 465,
+    pool: true,
+    maxConnections: 3,
+    maxMessages: 100,
+    auth: {
+      user: process.env.EMAIL_SMTP_USER,
+      pass,
+    },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 10000,
+  });
+  return pooledSmtpTransporter;
+}
 
 // ওটিপি ভেরিফিকেশনের মেয়াদ (TTL) = ৩০০ সেকেন্ড (৫ মিনিট), রিসেন্ড কুলডাউন = ৬০ সেকেন্ড
 const OTP_TTL = 300; // 5 minutes
@@ -60,10 +91,9 @@ function parseStoredOtpRecord(raw) {
  * reuses the active code so the first email is never silently invalidated.
  */
 async function issueOtpCode(cacheKey, extraData = {}) {
-  const attemptKey = `otp_attempts:${cacheKey}`;
   const existingRaw = await otpGet(cacheKey);
   const existing = parseStoredOtpRecord(existingRaw);
-  const existingAttempts = Number((await otpGet(attemptKey)) || 0);
+  const existingAttempts = Number(existing?.attempts || 0);
 
   const canReuse =
     existing &&
@@ -74,10 +104,11 @@ async function issueOtpCode(cacheKey, extraData = {}) {
     Object.keys(extraData).every((k) => existing[k] === extraData[k]);
 
   const code = canReuse ? String(existing.code) : generateOtp();
-  const record = JSON.stringify({ ...extraData, code, createdAt: Date.now() });
+  const record = JSON.stringify({ ...extraData, code, attempts: 0, createdAt: Date.now() });
 
-  await otpDel(attemptKey);
-  await otpSet(cacheKey, record, OTP_TTL);
+  if (!canReuse) {
+    await otpSet(cacheKey, record, OTP_TTL);
+  }
   return { code, record };
 }
 
@@ -85,15 +116,13 @@ async function verifyAndConsumeOtp(cacheKey, submittedCode, parseJson = false) {
   const cached = await otpGet(cacheKey);
   if (!cached) return { ok: false, reason: 'expired' };
 
-  const attemptKey = `otp_attempts:${cacheKey}`;
-  const attempts = Number((await otpGet(attemptKey)) || 0);
+  const parsedRecord = parseStoredOtpRecord(cached);
+  const attempts = Number(parsedRecord?.attempts || 0);
   if (attempts >= MAX_OTP_ATTEMPTS) {
     await otpDel(cacheKey);
-    await otpDel(attemptKey);
     return { ok: false, reason: 'locked' };
   }
 
-  const parsedRecord = parseStoredOtpRecord(cached);
   const expectedCode = parsedRecord?.code || null;
   const cleanSubmitted = String(submittedCode || '').replace(/\s+/g, '').trim();
 
@@ -101,14 +130,15 @@ async function verifyAndConsumeOtp(cacheKey, submittedCode, parseJson = false) {
     const nextAttempts = attempts + 1;
     if (nextAttempts >= MAX_OTP_ATTEMPTS) {
       await otpDel(cacheKey);
-      await otpDel(attemptKey);
     } else {
-      await otpSet(attemptKey, String(nextAttempts), OTP_TTL);
+      const remainingSec = parsedRecord?.createdAt
+        ? Math.max(10, Math.ceil((OTP_TTL * 1000 - (Date.now() - Number(parsedRecord.createdAt))) / 1000))
+        : OTP_TTL;
+      await otpSet(cacheKey, JSON.stringify({ ...(parsedRecord || {}), attempts: nextAttempts }), remainingSec);
     }
     return { ok: false, reason: 'mismatch' };
   }
 
-  await otpDel(attemptKey);
   return { ok: true, value: parseJson ? parsedRecord : expectedCode, record: parsedRecord };
 }
 
@@ -198,9 +228,8 @@ async function deliverEmailOtp(email, code) {
   // 1. Brevo REST API (Sends to ANY email address for free, no custom domain needed — Port 443 HTTPS)
   if (process.env.BREVO_API_KEY) {
     try {
-      const axios = require('axios');
       const senderEmail = process.env.BREVO_SENDER_EMAIL || process.env.EMAIL_SMTP_USER || 'pointkey.official@gmail.com';
-      await axios.post(
+      await emailHttp.post(
         'https://api.brevo.com/v3/smtp/email',
         {
           sender: { name: 'PointKey', email: senderEmail },
@@ -214,7 +243,6 @@ async function deliverEmailOtp(email, code) {
             'api-key': process.env.BREVO_API_KEY.trim(),
             'Content-Type': 'application/json',
           },
-          timeout: 10000,
         }
       );
       console.log(`[EMAIL OTP] Successfully dispatched OTP to ${maskEmail(email)} via Brevo API`);
@@ -228,9 +256,8 @@ async function deliverEmailOtp(email, code) {
   // 2. Resend REST API (Runs over Port 443 HTTPS - Sandbox allows account owner, domain sends to all)
   if (process.env.RESEND_API_KEY) {
     try {
-      const axios = require('axios');
       const sender = process.env.RESEND_FROM || 'PointKey <onboarding@resend.dev>';
-      await axios.post(
+      await emailHttp.post(
         'https://api.resend.com/emails',
         {
           from: sender,
@@ -244,7 +271,6 @@ async function deliverEmailOtp(email, code) {
             Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
             'Content-Type': 'application/json',
           },
-          timeout: 10000,
         }
       );
       console.log(`[EMAIL OTP] Successfully dispatched OTP email to ${maskEmail(email)} via Resend API`);
@@ -255,23 +281,10 @@ async function deliverEmailOtp(email, code) {
     }
   }
 
-  // 2. SMTP fallback (Gmail or custom SMTP)
+  // 2. SMTP fallback (Gmail or custom SMTP, pooled connection reuse)
   if (process.env.EMAIL_SMTP_USER && process.env.EMAIL_SMTP_APP_PASSWORD) {
     try {
-      const nodemailer = require('nodemailer');
-      const pass = String(process.env.EMAIL_SMTP_APP_PASSWORD).replace(/\s+/g, '');
-      const transporter = nodemailer.createTransport({
-        host: process.env.EMAIL_SMTP_HOST || 'smtp.gmail.com',
-        port: Number(process.env.EMAIL_SMTP_PORT || 465),
-        secure: Number(process.env.EMAIL_SMTP_PORT || 465) === 465,
-        auth: {
-          user: process.env.EMAIL_SMTP_USER,
-          pass: pass,
-        },
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 10000,
-      });
+      const transporter = getPooledSmtpTransporter();
       await transporter.sendMail({
         from: `"PointKey" <${process.env.EMAIL_FROM || process.env.EMAIL_SMTP_USER}>`,
         to: email,
@@ -282,6 +295,7 @@ async function deliverEmailOtp(email, code) {
       console.log(`[EMAIL OTP] Successfully dispatched OTP email to ${maskEmail(email)}`);
       return;
     } catch (e) {
+      pooledSmtpTransporter = null;
       console.error(`[EMAIL OTP] SMTP send failed:`, e.message);
       throw new Error(`Failed to send email to ${maskEmail(email)}: ${e.message}`);
     }
@@ -290,11 +304,9 @@ async function deliverEmailOtp(email, code) {
   const providerUrl = process.env.EMAIL_PROVIDER_URL;
   const providerKey = process.env.EMAIL_PROVIDER_KEY;
   if (providerUrl && providerKey) {
-    const axios = require('axios');
-    await axios
+    await emailHttp
       .post(providerUrl, { email, subject, message: textMessage, html: htmlMessage }, {
         headers: { Authorization: `Bearer ${providerKey}` },
-        timeout: 8000,
       })
       .catch((e) => console.warn('Email provider failed:', e.message));
     console.log(`[EMAIL OTP] Dispatched OTP to ${maskEmail(email)} via email provider`);
@@ -487,8 +499,8 @@ async function verifyLoginOtp(req, res, next) {
 
     // OYO & Blinkit style: if user does not exist yet, seamlessly auto-create account
     if (!user) {
-      const randomPassword = `otp_${Date.now()}_${Math.random()}`;
-      const hash = await bcrypt.hash(randomPassword, 10);
+      const randomPassword = `otp_${Date.now()}_${crypto.randomBytes(12).toString('hex')}`;
+      const hash = await bcrypt.hash(randomPassword, 4);
       const defaultName = `User ${normalizedPhone.slice(-4)}`;
       const targetRole = 'TENANT';
       
@@ -646,7 +658,7 @@ async function verifyOtp(req, res, next) {
     const [rows] = await db.query('SELECT * FROM users WHERE phone = ? LIMIT 1', [normalizedPhone]);
     let user = rows[0];
     if (!user) {
-      const hash = await bcrypt.hash(`otp-${normalizedPhone}-${Date.now()}`, 10);
+      const hash = await bcrypt.hash(`otp-${normalizedPhone}-${crypto.randomBytes(12).toString('hex')}`, 4);
       await db.query(
         "INSERT INTO users (full_name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?)",
         [full_name || `User ${normalizedPhone.slice(-4)}`, `${normalizedPhone}@otp.prent.local`, normalizedPhone, hash, 'TENANT']
@@ -678,6 +690,7 @@ async function updateProfile(req, res, next) {
     if (!sets.length) return res.status(400).json({ message: 'Nothing to update' });
     vals.push(req.user.id);
     await db.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, vals);
+    invalidateUserAuthCache(req.user.id);
     const [[user]] = await db.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
     res.json({ user: publicUser(user) });
   } catch (e) { next(e); }
@@ -725,6 +738,7 @@ async function verifyPhoneChangeOtp(req, res, next) {
     const [matches] = await db.query('SELECT id FROM users WHERE phone = ? AND id <> ? AND role = ? LIMIT 1', [change.phone, req.user.id, user.role]);
     if (matches.length) return res.status(409).json({ message: 'This phone number is already linked to an account with your role' });
     await db.query('UPDATE users SET phone = ? WHERE id = ?', [change.phone, req.user.id]);
+    invalidateUserAuthCache(req.user.id);
     await otpDel(key);
     const [[updated]] = await db.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
     res.json({ message: 'Phone number updated', user: publicUser(updated) });
@@ -773,8 +787,7 @@ async function verifyEmailChangeOtp(req, res, next) {
 
     if (change.stage === 'current') {
       const code = generateOtp();
-      await otpDel(`otp_attempts:${key}`);
-      await otpSet(key, JSON.stringify({ ...change, code, stage: 'new', createdAt: Date.now() }), OTP_TTL);
+      await otpSet(key, JSON.stringify({ ...change, code, stage: 'new', attempts: 0, createdAt: Date.now() }), OTP_TTL);
       try {
         await deliverEmailOtp(change.email, code);
         return res.json({ stage: 'new', message: `Current email verified. A second code was sent to ${maskEmail(change.email)}` });
@@ -794,6 +807,7 @@ async function verifyEmailChangeOtp(req, res, next) {
     const [matches] = await db.query('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [change.email, req.user.id]);
     if (matches.length) return res.status(409).json({ message: 'This email address is already linked to another account' });
     await db.query('UPDATE users SET email = ? WHERE id = ?', [change.email, req.user.id]);
+    invalidateUserAuthCache(req.user.id);
     await otpDel(key);
     const [[updated]] = await db.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
     res.json({ stage: 'complete', message: 'Email address updated', user: publicUser(updated) });

@@ -152,7 +152,11 @@ async function searchProperties(req, res, next) {
              p.food_included, p.rent_amount, p.advance_amount, p.contract_months,
              p.water_bill_included, p.electricity_bill_included, p.size_sqft, p.locality, p.city,
              p.booking_status, p.verification_status, p.average_rating, p.furnishing_status,
-             p.cover_url, p.photos,
+             p.cover_url,
+             CASE
+               WHEN p.cover_url IS NOT NULL AND p.cover_url <> '' AND p.cover_url NOT LIKE '%hero-slide%' THEN NULL
+               ELSE p.photos
+             END AS photos,
              (SELECT media_url FROM property_media m WHERE m.property_id = p.id ORDER BY (m.room_tag = 'BEDROOM') DESC, m.is_cover DESC LIMIT 1) AS media_cover_url
              ${distanceSelect}
       FROM properties p

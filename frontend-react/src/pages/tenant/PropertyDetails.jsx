@@ -58,6 +58,8 @@ function getSafeRouteProperty(property, id) {
     media: getPropertyMedia(property),
     exact_address: null,
     location: null,
+    owner_name: null,
+    owner: null,
     owner_phone: null,
     owner_whatsapp: null,
     owner_email: null,
@@ -1294,11 +1296,11 @@ export default function PropertyDetails() {
           )}
 
           {/* 4 Owner Details Cards matching video */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-1">
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
               <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Owner name</small>
               <strong className="mt-1 block text-sm font-black text-slate-800 truncate">
-                {unlocked ? (p.owner_name || p.owner || 'Verified Landlord') : '🔒 Locked'}
+                {unlocked ? (p.owner_name || 'Not provided') : '🔒 Locked'}
               </strong>
             </div>
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
@@ -1310,13 +1312,25 @@ export default function PropertyDetails() {
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
               <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Contact number</small>
               <strong className="mt-1 block text-sm font-black text-slate-800 truncate">
-                {unlocked ? (p.owner_phone || p.contact || '+91 98300 12345') : '🔒 Locked'}
+                {unlocked ? ((p.owner_phone ? (String(p.owner_phone).startsWith('+') ? p.owner_phone : `+91 ${p.owner_phone}`) : 'Not provided')) : '🔒 Locked'}
               </strong>
             </div>
             <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
+              <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">WhatsApp number</small>
+              <strong className="mt-1 block text-sm font-black text-slate-800 truncate">
+                {unlocked ? (p.owner_whatsapp ? (String(p.owner_whatsapp).startsWith('+') ? p.owner_whatsapp : `+91 ${p.owner_whatsapp}`) : 'Not provided') : 'Locked'}
+              </strong>
+            </div>
+            {unlocked && p.owner_alt_phone && (
+              <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
+                <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Alternate number</small>
+                <strong className="mt-1 block text-sm font-black text-slate-800 truncate">{String(p.owner_alt_phone).startsWith('+') ? p.owner_alt_phone : `+91 ${p.owner_alt_phone}`}</strong>
+              </div>
+            )}
+            <div className="rounded-2xl border border-[#ebe1c9] bg-gradient-to-br from-white to-[#fbf7f0] p-4 transition hover:-translate-y-0.5">
               <small className="block text-[10px] font-bold text-[#5b5547] uppercase tracking-wider">Email ID</small>
               <strong className="mt-1 block text-sm font-black text-slate-800 truncate">
-                {unlocked ? (p.owner_email || 'owner@pointkey.in') : '🔒 Locked'}
+                {unlocked ? (p.owner_email || 'Not provided') : '🔒 Locked'}
               </strong>
             </div>
           </div>

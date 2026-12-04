@@ -160,15 +160,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
     const phoneTrim = formData.phone.replace(/\D/g, '');
 
     try {
-      const u = await verifyLoginOtp(emailTrim, code, phoneTrim);
-      await refreshUser();
+      await verifyLoginOtp(emailTrim, code, phoneTrim);
       setMode('done');
       setTimeout(() => {
         onClose();
         if (window.location.pathname === '/auth') {
           navigate('/', { replace: true });
         }
-      }, 900);
+      }, 200);
     } catch (err) {
       setFormError(err.response?.data?.message || 'Invalid or expired OTP. Please try again.');
     } finally {
@@ -211,12 +210,11 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'input', prom
 
     try {
       await adminLogin(adminEmail.trim(), adminPassword, adminMfa.trim());
-      await refreshUser();
       setMode('done');
       setTimeout(() => {
         onClose();
         navigate('/admin', { replace: true });
-      }, 900);
+      }, 200);
     } catch (err) {
       setFormError(err.response?.data?.message || 'Admin authentication failed. Please check credentials & MFA code.');
     } finally {

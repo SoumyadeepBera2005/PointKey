@@ -22,6 +22,7 @@ import {
   Download,
   FileCheck
 } from 'lucide-react';
+import api from '../../services/api';
 import { formatINR } from '../../utils/currencyFormatter';
 import { getMediaBlobUrl, resolveMediaUrl, DEFAULT_ANGLE_PLACEHOLDERS } from '../../utils/mediaStorage';
 
@@ -121,15 +122,36 @@ function AutomatedTourPlayer({ photos, defaultAngles }) {
   );
 }
 
-export default function PropertyVerificationModal({ property, isOpen, onClose, onUpdateStatus }) {
+export default function PropertyVerificationModal({ property: initialProperty, isOpen, onClose, onUpdateStatus }) {
+  const [hydratedProp, setHydratedProp] = useState(initialProperty);
+  const property = hydratedProp || initialProperty;
   const [selectedPreview, setSelectedPreview] = useState(null); // { url, title, type: 'IMAGE'|'BILL' }
   const [rejectionReason, setRejectionReason] = useState('');
   const [showRejectInput, setShowRejectInput] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [videoPlayError, setVideoPlayError] = useState(false);
   const [localVideoUrl, setLocalVideoUrl] = useState(null);
   const [localBillUrl, setLocalBillUrl] = useState(null);
   const [viewMode, setViewMode] = useState('REAL_VIDEO'); // 'REAL_VIDEO' | 'AUTOMATED_TOUR'
+
+  useEffect(() => {
+    setHydratedProp(initialProperty);
+  }, [initialProperty]);
+
+  // Hydrate full media (raw video, all 5 photos, verification docs) on demand when Inspect opens
+  useEffect(() => {
+    if (!isOpen || !initialProperty?.id) return;
+    let active = true;
+    api.get(`/admin/properties/${encodeURIComponent(initialProperty.id)}`)
+      .then(({ data }) => {
+        if (active && data?.property) {
+          setHydratedProp((prev) => ({ ...(prev || {}), ...data.property }));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isOpen, initialProperty?.id]);
 
   // Retrieve persistent large media from IndexedDB if stored client-side
   useEffect(() => {
@@ -225,7 +247,10 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
   const taxReceiptName = property.tax_receipt_name || property.nearby_landmarks?.tax_receipt_name;
 
   // Safe video URL (resolves relative paths to Render backend host)
-  let rawVideoSrc = localVideoUrl || property.video_url || property.video_preview || '';
+  // Prefer the durable backend URL. IndexedDB object URLs are only a legacy
+  // fallback and must not shadow the server copy with a stale local blob.
+  const persistedVideoUrl = property.video_url || property.video_preview || '';
+  let rawVideoSrc = persistedVideoUrl.startsWith('blob:') ? (localVideoUrl || '') : (persistedVideoUrl || localVideoUrl || '');
   let videoSrc = resolveMediaUrl(rawVideoSrc);
   const hasRealPlayableVideo = Boolean(videoSrc);
 
@@ -238,10 +263,13 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
       return;
     }
     setIsSubmitting(true);
+    setActionError('');
     try {
       await onUpdateStatus(property.id, decision, rejectionReason);
       setShowRejectInput(false);
       onClose();
+    } catch (error) {
+      setActionError(error.response?.data?.message || error.message || 'Could not update property status. Please retry.');
     } finally {
       setIsSubmitting(false);
     }
@@ -634,8 +662,8 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
                   ) : (
                     <div className="h-44 flex flex-col items-center justify-center text-slate-400 gap-2 p-4 text-center">
                       <Video size={28} className="text-sky-400" />
-                      <span className="text-xs font-bold text-white">Owner Walkthrough Video</span>
-                      <span className="text-[10px] text-slate-400">File: {property.video_name || 'Walkthrough_Room_Tour.mp4'}</span>
+                      <span className="text-xs font-bold text-white">Owner video is not available</span>
+                      <span className="text-[10px] text-slate-400">No saved owner video URL was returned for this property.</span>
                     </div>
                   )}
                 </div>
@@ -644,7 +672,7 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
               )}
               {viewMode === 'REAL_VIDEO' && videoPlayError && (
                 <p role="status" className="mt-2 text-xs font-semibold text-rose-600">
-                  This video could not be loaded. Ask the owner to upload it again as an MP4 (H.264) file.
+                  Owner video could not be played. Check that the uploaded file is available and encoded as MP4 (H.264).
                 </p>
               )}
             </div>
@@ -666,7 +694,7 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
               {(property.owner_gender || property.ownerGender) && (
                 <p><strong>Gender:</strong> {property.owner_gender || property.ownerGender}</p>
               )}
-              <p><strong>Phone:</strong> 📞 +91 {property.owner_phone || property.phone || 'N/A'}</p>
+              <p><strong>Phone:</strong> 📞 +91 {property.owner_phone || 'N/A'}</p>
               {property.alternate_phone && <p><strong>Alt Phone:</strong> 📞 +91 {property.alternate_phone}</p>}
               {property.owner_whatsapp && <p><strong>WhatsApp:</strong> 💬 +91 {property.owner_whatsapp}</p>}
               {property.owner_email && <p><strong>Email:</strong> ✉️ {property.owner_email}</p>}
@@ -758,9 +786,14 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
             <span>Admin Authenticity Gate</span>
           </p>
 
+          {['VERIFIED', 'REJECTED'].includes(status) ? (
+            <p className="text-xs font-bold text-slate-500">
+              {status === 'VERIFIED' ? 'This property is verified and published.' : 'This property has been rejected.'}
+            </p>
+          ) : (
           <div className="flex flex-wrap items-center gap-2">
             {/* Option 1: Under Verification */}
-            <button
+            {status !== 'UNDER_REVIEW' && <button
               type="button"
               disabled={isSubmitting}
               onClick={() => handleAction('UNDER_REVIEW')}
@@ -768,7 +801,7 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
             >
               <Search size={13} />
               <span>Mark Under Review</span>
-            </button>
+            </button>}
 
             {/* Option 2: Reject */}
             <button
@@ -792,7 +825,9 @@ export default function PropertyVerificationModal({ property, isOpen, onClose, o
               <span>Verify &amp; Publish for Tenants</span>
             </button>
           </div>
+          )}
         </div>
+        {actionError && <p role="alert" className="mt-2 text-right text-xs font-semibold text-rose-700">{actionError}</p>}
 
         {/* Lightbox Preview Modal for Photos or Electric Bill */}
         {selectedPreview && (

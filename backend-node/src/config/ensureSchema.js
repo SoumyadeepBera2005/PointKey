@@ -2,6 +2,16 @@ const db = require('./db');
 
 let schemaPromise = null;
 
+async function createIndexIfMissing(table, indexName, columnsSql) {
+  try {
+    const [rows] = await db.query(`SHOW INDEX FROM \`${table}\` WHERE Key_name = ?`, [indexName]);
+    if (rows && rows.length > 0) return;
+    await db.query(`CREATE INDEX \`${indexName}\` ON \`${table}\` (${columnsSql})`);
+  } catch (err) {
+    // Ignore duplicate index or unsupported index notices
+  }
+}
+
 async function applySchemaMigrations() {
   // 1. Ensure users.role supports combined roles like TENANT+OWNER and TENANT+BUILDER
   try {
@@ -64,6 +74,17 @@ async function applySchemaMigrations() {
   } catch (err) {
     console.warn('[Schema] visit_bookings.owner_note migration notice:', err.message);
   }
+
+  // 4. Performance indexes for fast queries on cloud MySQL
+  await Promise.all([
+    createIndexIfMissing('properties', 'idx_prop_verify_book', 'verification_status, booking_status, created_at'),
+    createIndexIfMissing('properties', 'idx_prop_owner', 'owner_id, created_at'),
+    createIndexIfMissing('payments', 'idx_pay_prop_type_status', 'property_id, payment_type, status'),
+    createIndexIfMissing('payments', 'idx_pay_payer', 'payer_id, created_at'),
+    createIndexIfMissing('visit_bookings', 'idx_visit_tenant', 'tenant_id, visit_date'),
+    createIndexIfMissing('visit_bookings', 'idx_visit_owner', 'owner_id, visit_date'),
+    createIndexIfMissing('user_notifications', 'idx_notif_user_read', 'user_id, is_read, created_at'),
+  ]);
 }
 
 function ensureSchemaReady() {

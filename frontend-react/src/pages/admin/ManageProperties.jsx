@@ -34,7 +34,6 @@ import { resolveMediaUrl, DEFAULT_ANGLE_PLACEHOLDERS } from '../../utils/mediaSt
 
 const DEFAULT_ROOM_ANGLES = DEFAULT_ANGLE_PLACEHOLDERS;
 const DEFAULT_BILL_FILE = '/assets/images/electric-bill-sample.png';
-const DEFAULT_WALKTHROUGH_VIDEO = '/assets/video/property-video-1.mp4';
 
 const sanitizePropMedia = (p) => {
   if (!p) return p;
@@ -74,11 +73,10 @@ const sanitizePropMedia = (p) => {
     billUrl = DEFAULT_BILL_FILE;
   }
 
-  let videoUrl = resolveMediaUrl(p.video_url || p.video_preview);
-  if (!videoUrl) {
-    videoUrl = DEFAULT_WALKTHROUGH_VIDEO;
-  }
-
+  // blob: URLs only live in the browser session that created them. Never
+  // carry one from localStorage into the admin verification player.
+  const savedVideoUrl = p.video_url || p.video_preview || '';
+  let videoUrl = savedVideoUrl.startsWith('blob:') ? '' : resolveMediaUrl(savedVideoUrl);
   const idProofUrl = resolveMediaUrl(p.id_proof_url || p.nearby_landmarks?.id_proof_url);
   const ownershipDocUrl = resolveMediaUrl(p.ownership_doc_url || p.nearby_landmarks?.ownership_doc_url);
   const taxReceiptUrl = resolveMediaUrl(p.tax_receipt_url || p.nearby_landmarks?.tax_receipt_url);
@@ -165,26 +163,16 @@ export default function ManageProperties() {
         }
       }
 
-      // 1. Fetch from backend API
+      // 1. Fetch from lightweight backend inventory endpoint (single fast call)
       let serverProps = [];
       let serverFetchSucceeded = false;
-      const attempts = isInitial ? 9 : 1;
-      for (let attempt = 0; attempt < attempts; attempt += 1) {
-        try {
-          const res = await api.get('/admin/properties');
-          serverFetchSucceeded = Array.isArray(res.data?.properties);
-          serverProps = serverFetchSucceeded ? res.data.properties : [];
-          if (!serverFetchSucceeded || serverProps.length > 0 || attempt === attempts - 1) break;
-        } catch (err) {
-          serverFetchSucceeded = false;
-          console.warn('Backend admin properties fetch failed:', err);
-          // Retrying a failed request can multiply the API timeout several
-          // times. The delayed retry is only for a successful empty response.
-          break;
-        }
-        // A freshly started backend may briefly return an empty result while
-        // its database is warming up. Retry before showing the empty state.
-        await new Promise((resolve) => setTimeout(resolve, Math.min(800 + attempt * 400, 3000)));
+      try {
+        const res = await api.get('/admin/properties');
+        serverFetchSucceeded = Array.isArray(res.data?.properties);
+        serverProps = serverFetchSucceeded ? res.data.properties : [];
+      } catch (err) {
+        serverFetchSucceeded = false;
+        console.warn('Backend admin properties fetch failed:', err);
       }
 
       // A temporary API failure must not erase the last rendered listings.
@@ -221,7 +209,7 @@ export default function ManageProperties() {
               });
             const hasServerCover = serverProp.cover_url && (serverProp.cover_url.startsWith('data:') || serverProp.cover_url.startsWith('http') || serverProp.cover_url.startsWith('blob:'));
             const hasServerBill = serverProp.electricity_bill_url && (serverProp.electricity_bill_url.startsWith('data:') || serverProp.electricity_bill_url.startsWith('http') || serverProp.electricity_bill_url.startsWith('blob:'));
-            const hasServerVideo = serverProp.video_url && (serverProp.video_url.startsWith('data:') || serverProp.video_url.startsWith('http') || serverProp.video_url.startsWith('blob:'));
+            const hasServerVideo = serverProp.video_url && (serverProp.video_url.startsWith('data:') || serverProp.video_url.startsWith('http') || serverProp.video_url.startsWith('/uploads/') || serverProp.video_url.startsWith('uploads/'));
 
             const hasLocalIdProof = p.id_proof_url && (p.id_proof_url.startsWith('data:') || p.id_proof_url.startsWith('http') || p.id_proof_url.startsWith('blob:'));
             const hasLocalOwnershipDoc = p.ownership_doc_url && (p.ownership_doc_url.startsWith('data:') || p.ownership_doc_url.startsWith('http') || p.ownership_doc_url.startsWith('blob:'));
@@ -234,7 +222,7 @@ export default function ManageProperties() {
               cover_url: hasServerCover ? serverProp.cover_url : (p.cover_url || serverProp.cover_url),
               electricity_bill_url: hasServerBill ? serverProp.electricity_bill_url : (p.electricity_bill_url || serverProp.electricity_bill_url),
               electricity_bill_name: serverProp.electricity_bill_name || p.electricity_bill_name,
-              video_url: hasServerVideo ? serverProp.video_url : (p.video_url || serverProp.video_url),
+              video_url: hasServerVideo ? serverProp.video_url : (p.video_url && !p.video_url.startsWith('blob:') ? p.video_url : serverProp.video_url),
               video_name: serverProp.video_name || p.video_name,
               id_proof_url: serverProp.id_proof_url || (hasLocalIdProof ? p.id_proof_url : (serverProp.nearby_landmarks?.id_proof_url || p.id_proof_url)),
               id_proof_type: serverProp.id_proof_type || p.id_proof_type || serverProp.nearby_landmarks?.id_proof,
@@ -252,30 +240,6 @@ export default function ManageProperties() {
       // Keep local-only listings as an offline fallback. When the server
       // responds successfully, its inventory is authoritative (including deletes).
       if (includeLocal && !serverFetchSucceeded) mergeLocalList(localProps);
-
-      // Auto-heal local storage with verified server media to eradicate stale 404s permanently
-      if (includeLocal) {
-        try {
-          const heal = (arr) => arr.map((item) => {
-            const s = propMap.get(String(item.id));
-            return s ? {
-              ...item,
-              photos: s.photos || item.photos,
-              cover_url: s.cover_url || item.cover_url,
-              electricity_bill_url: s.electricity_bill_url || item.electricity_bill_url,
-              video_url: s.video_url || item.video_url,
-            } : item;
-          });
-          const readList = (key) => {
-            try {
-              const value = JSON.parse(localStorage.getItem(key) || '[]');
-              return Array.isArray(value) ? value : [];
-            } catch { return []; }
-          };
-          localStorage.setItem('prent_pending_admin_properties', JSON.stringify(heal(readList('prent_pending_admin_properties'))));
-          localStorage.setItem('prent_user_posted_properties', JSON.stringify(heal(readList('prent_user_posted_properties'))));
-        } catch { /* Storage may be full or unavailable; listings still render. */ }
-      }
 
       const list = Array.from(propMap.values()).map(sanitizePropMedia);
       list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
@@ -393,11 +357,7 @@ export default function ManageProperties() {
   // Update Verification Status (VERIFIED, UNDER_REVIEW, REJECTED)
   const handleUpdateStatus = async (id, decision, reason = '') => {
     try {
-      try {
-        await api.post(`/admin/properties/${id}/verify`, { decision, rejection_reason: reason });
-      } catch (err) {
-        console.warn('Backend verify call fallback:', err);
-      }
+      await api.post(`/admin/properties/${id}/verify`, { decision, rejection_reason: reason });
 
       // Update local storage queues
       const localPending = JSON.parse(localStorage.getItem('prent_pending_admin_properties') || '[]');
@@ -493,6 +453,7 @@ export default function ManageProperties() {
       loadProperties();
     } catch (err) {
       alert('Failed to update status: ' + err.message);
+      throw err;
     }
   };
 

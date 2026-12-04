@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   Home, 
@@ -146,25 +146,27 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
   const [videoUploadBusy, setVideoUploadBusy] = useState(null);
   const [bookingFilter, setBookingFilter] = useState('ALL'); // 'ALL' | 'UNBOOKED' | 'BOOKED'
   const [viewFilter, setViewFilter] = useState('ALL');
+  const requestSequence = useRef(0);
+  const requestInFlight = useRef(false);
+  const latestPropertiesRef = useRef([]);
 
-  // Sync properties posted by this user from instant session/localStorage & backend
+  // Sync properties posted by this user from instant session/localStorage & backend without flickering
   const loadUserProperties = async (isInitial = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
+    const requestId = ++requestSequence.current;
     try {
       const cacheKey = user?.id ? `pk_my_listings:${user.id}` : 'pk_my_listings_guest';
-      let hasInstantData = false;
-      if (isInitial) {
-        try {
-          const cachedRaw = sessionStorage.getItem(cacheKey);
-          const cachedList = cachedRaw ? JSON.parse(cachedRaw) : null;
-          if (Array.isArray(cachedList) && cachedList.length > 0) {
-            setProperties(cachedList);
-            setLoading(false);
-            hasInstantData = true;
-          }
-        } catch {}
-      }
+      let cachedSessionList = null;
+      try {
+        const cachedRaw = sessionStorage.getItem(cacheKey);
+        const parsed = cachedRaw ? JSON.parse(cachedRaw) : null;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          cachedSessionList = parsed;
+        }
+      } catch {}
 
-      // 1. Load user posted properties from local storage
+      // 1. Build base map from session cache / current live state + localStorage (never regress on background polls)
       let localPosted = [];
       let pendingAdmin = [];
       let verifiedAdmin = [];
@@ -184,7 +186,6 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
         if (!Array.isArray(verifiedAdmin)) verifiedAdmin = [];
       } catch { verifiedAdmin = []; }
 
-      // Map to map of id -> latest property with up-to-date status
       const propMap = new Map();
 
       // Seed with local posted
@@ -198,11 +199,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
       pendingAdmin.forEach((p) => {
         if (p && p.id) {
           const key = String(p.id);
-          if (propMap.has(key)) {
-            propMap.set(key, { ...propMap.get(key), ...p });
-          } else {
-            propMap.set(key, { ...p });
-          }
+          propMap.set(key, propMap.has(key) ? { ...propMap.get(key), ...p } : { ...p });
         }
       });
 
@@ -210,22 +207,27 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
       verifiedAdmin.forEach((p) => {
         if (p && p.id) {
           const key = String(p.id);
-          if (propMap.has(key)) {
-            propMap.set(key, { 
-              ...propMap.get(key), 
-              ...p, 
-              verification_status: 'VERIFIED', 
-              verified: true, 
-              is_verified: true 
-            });
-          } else {
-            propMap.set(key, { 
-              ...p, 
-              verification_status: 'VERIFIED', 
-              verified: true, 
-              is_verified: true 
-            });
-          }
+          propMap.set(key, {
+            ...(propMap.get(key) || {}),
+            ...p,
+            verification_status: 'VERIFIED',
+            verified: true,
+            is_verified: true,
+          });
+        }
+      });
+
+      // Overlay already-known session/live items so server-synced properties (e.g. F04) NEVER vanish mid-poll
+      (cachedSessionList || []).forEach((p) => {
+        if (p && p.id) {
+          const key = String(p.id);
+          propMap.set(key, { ...(propMap.get(key) || {}), ...p });
+        }
+      });
+      latestPropertiesRef.current.forEach((p) => {
+        if (p && p.id) {
+          const key = String(p.id);
+          propMap.set(key, { ...(propMap.get(key) || {}), ...p });
         }
       });
 
@@ -249,46 +251,83 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
         return list;
       };
 
-      // Render local listings instantaneously (0ms) before waiting on backend network roundtrip
-      const instantLocal = filterAndSortListings(propMap);
-      if (instantLocal.length > 0) {
-        setProperties(instantLocal);
-        setLoading(false);
-        hasInstantData = true;
-      } else if (isInitial && !hasInstantData) {
-        setLoading(true);
+      // Only populate initial placeholder data on first open; never overwrite live state on background polls!
+      if (isInitial) {
+        const instantList = filterAndSortListings(propMap);
+        if (instantList.length > 0) {
+          latestPropertiesRef.current = instantList;
+          setProperties(instantList);
+          setLoading(false);
+        } else {
+          setLoading(true);
+        }
       }
 
-      // 2. Fetch fresh state from backend API
+      // 2. Fetch authoritative fresh state from backend API
+      let serverListings = null;
       try {
         const token = localStorage.getItem('prent_token');
         if (token) {
           const res = await api.get('/properties/owner/my-listings');
           if (res.data?.listings && Array.isArray(res.data.listings)) {
-            res.data.listings.forEach((srv) => {
-              if (srv && srv.id) {
-                const key = String(srv.id);
-                if (propMap.has(key)) {
-                  propMap.set(key, { ...propMap.get(key), ...srv });
-                } else {
-                  propMap.set(key, { ...srv });
-                }
-              }
-            });
+            serverListings = res.data.listings;
           }
         }
-      } catch (apiErr) {
+      } catch {
         // quiet fallback
       }
 
-      const userListings = filterAndSortListings(propMap);
-      setProperties(userListings);
-      try { sessionStorage.setItem(cacheKey, JSON.stringify(userListings)); } catch {}
+      let finalMap = propMap;
+      if (serverListings !== null) {
+        // Backend is authoritative for this owner's DB properties; keep only pending offline items not yet on server
+        finalMap = new Map();
+        const serverIds = new Set(serverListings.map((s) => String(s?.id)));
+        const serverCodes = new Set(serverListings.map((s) => String(s?.property_code || '')).filter(Boolean));
+        serverListings.forEach((srv) => {
+          if (!srv?.id) return;
+          const prev = propMap.get(String(srv.id)) || {};
+          finalMap.set(String(srv.id), { ...prev, ...srv });
+        });
+        // Preserve purely offline/un-synced items (if any) whose ID isn't in DB yet
+        propMap.forEach((lp, key) => {
+          const code = lp.property_code ? String(lp.property_code) : '';
+          if (!serverIds.has(key) && !(code && serverCodes.has(code)) && String(lp.id).startsWith('prop-')) {
+            finalMap.set(key, lp);
+          }
+        });
+      }
+
+      const userListings = filterAndSortListings(finalMap);
+      if (requestId === requestSequence.current) {
+        const prev = latestPropertiesRef.current;
+        const unchanged =
+          prev.length === userListings.length &&
+          prev.every((p, idx) => {
+            const n = userListings[idx];
+            return (
+              p &&
+              n &&
+              String(p.id) === String(n.id) &&
+              String(p.verification_status || '') === String(n.verification_status || '') &&
+              String(p.booking_status || '') === String(n.booking_status || '') &&
+              String(p.title || '') === String(n.title || '') &&
+              Number(p.rent_amount || 0) === Number(n.rent_amount || 0)
+            );
+          });
+        if (!unchanged) {
+          latestPropertiesRef.current = userListings;
+          setProperties(userListings);
+        }
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(userListings)); } catch {}
+      }
     } catch (err) {
       console.warn('Failed to load user properties:', err);
-      setProperties([]);
+      if (requestId === requestSequence.current && latestPropertiesRef.current.length === 0) {
+        setProperties([]);
+      }
     } finally {
-      if (isInitial) setLoading(false);
+      if (requestId === requestSequence.current && isInitial) setLoading(false);
+      requestInFlight.current = false;
     }
   };
 
@@ -323,13 +362,14 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
       setViewFilter(initialView);
       setBookingFilter('ALL');
       loadUserProperties(true);
-      const interval = setInterval(() => loadUserProperties(false), 3500);
+      const interval = setInterval(() => loadUserProperties(false), 12000);
       return () => clearInterval(interval);
     }
-  }, [isOpen, user, initialView]);
+  }, [isOpen, user?.id, initialView]);
 
   // Real-time listener: status changes by Admin update immediately across all open tabs!
   useEffect(() => {
+    if (!isOpen) return undefined;
     const handleStatusSync = () => {
       loadUserProperties(false);
     };
@@ -354,7 +394,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
       window.removeEventListener('prent_property_added', handleStatusSync);
       window.removeEventListener('storage', handleStatusSync);
     };
-  }, []);
+  }, [isOpen, user?.id]);
 
   if (!isOpen) return null;
 
@@ -454,7 +494,12 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
 
           {/* Property List Body */}
           <div className="overflow-y-auto py-3 space-y-3.5 flex-1 pr-1">
-            {properties.length === 0 ? (
+            {loading && properties.length === 0 ? (
+              <div className="py-12 px-4 text-center space-y-3 my-auto" role="status" aria-live="polite">
+                <RefreshCw size={24} className="mx-auto animate-spin text-[#1f4d3f]" />
+                <h3 className="text-sm font-bold text-slate-700">Loading your properties…</h3>
+              </div>
+            ) : properties.length === 0 ? (
               <div className="py-12 px-4 text-center space-y-3 my-auto">
                 <div className="w-16 h-16 mx-auto rounded-2xl bg-[#f4ebe0] text-slate-400 flex items-center justify-center">
                   <Home size={32} />

@@ -159,13 +159,15 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         }
       } catch {}
 
-      // Render cached props & requests immediately (0ms) before waiting on backend APIs
-      const instantProps = Array.from(propMap.values());
-      const instantReqs = filterVisitsForOwner(Array.from(reqMap.values()), instantProps);
-      if (instantProps.length > 0 || instantReqs.length > 0) {
-        setProperties(instantProps);
-        setRequests(instantReqs);
-        setLoading(false);
+      // Render cached props & requests ONLY on initial open (0ms) so background polls never flash stale local data
+      if (isInitial) {
+        const instantProps = Array.from(propMap.values());
+        const instantReqs = filterVisitsForOwner(Array.from(reqMap.values()), instantProps);
+        if (instantProps.length > 0 || instantReqs.length > 0) {
+          setProperties(instantProps);
+          setRequests(instantReqs);
+          setLoading(false);
+        }
       }
 
       // C. Query backend APIs in parallel for properties owned by this user + requests received on them
@@ -256,11 +258,11 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
 
   useEffect(() => {
     if (isOpen) {
-      loadData(false);
+      loadData(true);
       const onVisitUpdate = () => loadData(false);
       window.addEventListener('prent_visit_updated', onVisitUpdate);
       window.addEventListener('storage', onVisitUpdate);
-      const interval = setInterval(() => loadData(false), 8000);
+      const interval = setInterval(() => loadData(false), 12000);
 
       // Lock document scroll so background page never moves or scrolls sticky search bar over modal
       const originalOverflow = document.body.style.overflow;

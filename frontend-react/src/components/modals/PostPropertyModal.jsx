@@ -28,6 +28,33 @@ import api from '../../services/api';
 import { publishRealtime } from '../../services/realtimeSync';
 import { compressImageToDataUrl } from '../../utils/mediaStorage';
 
+function FieldInfoTip({ text, example }) {
+  return (
+    <span className="relative inline-flex items-center group ml-1.5 align-middle">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Field info and example"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#1f4d3f]/10 text-[#1f4d3f] border border-[#1f4d3f]/25 text-[10px] font-black leading-none cursor-help transition hover:bg-[#1f4d3f] hover:text-white"
+      >
+        i
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-all duration-150 absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-[90] w-60 rounded-xl bg-[#0b2545] text-white p-2.5 shadow-xl text-left text-[11px] font-medium leading-relaxed"
+      >
+        <span className="block font-bold text-[#FF9A1F] mb-0.5">What to enter:</span>
+        <span className="block text-white/95">{text}</span>
+        {example && (
+          <span className="mt-1 block rounded-lg bg-white/10 px-2 py-1 text-[10px] text-emerald-200 font-semibold">
+            Example: {example}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
 export default function PostPropertyModal({ isOpen, onClose }) {
   const { user, refreshUser, openAuthModal } = useAuth();
   const formContainerRef = useRef(null);
@@ -1191,6 +1218,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1">
                       3. Property Title <span className="text-rose-500">*</span>
+                      <FieldInfoTip text="Write a clear name for your room, PG, flat, or mess." example="Mukherjee PG / Uttam Bhavan" />
                     </label>
                     <input
                       type="text"
@@ -1402,6 +1430,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       <label className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
                         <MapPin size={15} className="text-emerald-700" />
                         <span>4. Live GPS Property Location (Google Maps Pin) *</span>
+                        <FieldInfoTip text="Tap Fetch GPS Pin at the property or verify City, State & Pincode." example="Kolkata, West Bengal - 700096" />
                       </label>
 
                       <button
@@ -1465,6 +1494,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
                       5. Detailed Address (Manually Enter) <span className="text-rose-500">*</span>
+                      <FieldInfoTip text="Enter House/Room No., Building, Road, Locality & nearest More/Bazaar/Station." example="Flat 2B, Boral Main Rd, Near Rakshiter More" />
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                       <input
@@ -1509,6 +1539,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1">
                       6. Property Area (in sq ft) <span className="text-rose-500">*</span>
+                      <FieldInfoTip text="Enter approximate carpet area (Length × Width in feet)." example="120 (10 ft × 12 ft)" />
                     </label>
                     <div className="flex items-center gap-2">
                       <input
@@ -1598,6 +1629,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1">
                       10. Rules &amp; Regulations
+                      <FieldInfoTip text="Write house rules line-by-line (gate timings, visitors, smoking/pets)." example="1. No alcohol  2. Visitors till 9:30 PM" />
                     </label>
                     <textarea
                       rows={3}
@@ -1653,7 +1685,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   {/* 1. Full Name */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
-                      <span>2. Owner / Builder Full Name *</span>
+                      <span>2. Owner / Builder Full Name * <FieldInfoTip text="Enter your full legal name as printed on Aadhaar or PAN." example="Rahul Sharma" /></span>
                       <span className="text-[10px] text-slate-500 font-medium">As on Govt ID</span>
                     </label>
                     <input
@@ -1678,7 +1710,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     {/* Primary Mobile */}
                     <div className="space-y-1.5">
                       <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
-                        <span>3. Primary Mobile Number *</span>
+                        <span>3. Primary Mobile Number * <FieldInfoTip text="Enter your active 10-digit mobile number for tenant calls." example="9830144520" /></span>
                         <span className="text-[10px] text-slate-500 font-medium">10 digits</span>
                       </label>
                       <div className="relative flex items-center">
@@ -1707,7 +1739,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     {/* WhatsApp Number */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-black text-[#17324D]">4. WhatsApp Number *</label>
+                        <label className="text-xs font-black text-[#17324D]">4. WhatsApp Number * <FieldInfoTip text="Enter your 10-digit WhatsApp number for tenant inquiries." example="9830144520" /></label>
                         <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#1f4d3f] cursor-pointer">
                           <input
                             type="checkbox"
@@ -1749,7 +1781,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {/* Email */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-black text-[#17324D]">5. Email Address *</label>
+                      <label className="text-xs font-black text-[#17324D]">5. Email Address * <FieldInfoTip text="Enter a valid email for verification & booking alerts." example="owner@example.com" /></label>
                       <input
                         type="email"
                         value={ownerEmail}
@@ -1770,7 +1802,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     {/* Alternate Phone */}
                     <div className="space-y-1.5">
                       <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
-                        <span>6. Alternate / Emergency Phone</span>
+                        <span>6. Alternate / Emergency Phone <FieldInfoTip text="Optional backup 10-digit number if primary is unreachable." example="9830011223" /></span>
                         <span className="text-[10px] text-slate-400 font-medium">Optional</span>
                       </label>
                       <div className="relative flex items-center">
@@ -1792,6 +1824,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     <div className="space-y-1.5">
                       <label className="text-xs font-black text-[#17324D]">
                         7. Owner / Builder City &amp; Residential Area *
+                        <FieldInfoTip text="Enter the city and area where you currently live." example="Salt Lake, Kolkata" />
                       </label>
                       <input
                         type="text"
@@ -1838,6 +1871,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5">
                     <label className="block text-xs font-black text-amber-950">
                       1. Monthly Rent (₹ / month) <span className="text-rose-500">*</span>
+                      <FieldInfoTip text="Enter the monthly rent in rupees per room/bed/flat." example="8500" />
                     </label>
                     <div className="relative max-w-xs">
                       <span className="absolute left-3.5 top-2.5 text-base font-black text-[#0b2545]">₹</span>
@@ -1858,6 +1892,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
                       2. Security Deposit (Advance) <span className="text-rose-500">*</span>
+                      <FieldInfoTip text="Enter refundable advance deposit in ₹, or select No Deposit." example="17000 (2 months rent)" />
                     </label>
                     <div className="flex items-center gap-3 mb-2">
                       <button

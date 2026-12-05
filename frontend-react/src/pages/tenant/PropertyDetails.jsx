@@ -758,7 +758,7 @@ export default function PropertyDetails() {
     { label: 'Furnishing items', value: hasDisplayValue(materials) ? displayList(materials) : null },
     { label: 'Other rooms', value: hasDisplayValue(p.other_rooms) ? displayList(p.other_rooms) : null },
     { label: 'Parking', value: [p.covered_parking > 0 ? `${p.covered_parking} covered` : null, p.open_parking > 0 ? `${p.open_parking} open` : null].filter(Boolean).join(', ') || null },
-    ...(isRoom || isMess ? [{ label: isMess ? 'Sharing capacity' : 'Room sharing capacity', value: firstProvided(p.room_sharing_capacity) }] : []),
+    { label: 'Shared room members', value: firstProvided(p.room_sharing_capacity, landmarks.room_sharing_capacity) },
     ...(isRoom || isFlat ? [{ label: 'Parents / friends', value: typeof p.allow_parents_friends === 'boolean' ? (p.allow_parents_friends ? 'Allowed' : 'Not allowed') : null }] : []),
     ...(isMess ? [{ label: 'Last entry time', value: firstProvided(p.last_entry_time) }] : []),
   ].filter((item) => hasDisplayValue(item.value));

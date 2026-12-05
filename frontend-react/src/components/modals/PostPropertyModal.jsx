@@ -98,8 +98,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [landmark, setLandmark] = useState('');
   const [extraNearbyLocations, setExtraNearbyLocations] = useState([]);
   const [nearbyInput, setNearbyInput] = useState('');
+  const [hasQuickDelivery, setHasQuickDelivery] = useState('no');
   const [deliveryServices, setDeliveryServices] = useState([]);
   const [transportModes, setTransportModes] = useState([]);
+  const [sharedMembersCount, setSharedMembersCount] = useState('2');
 
   // 6. Property Area
   const [propertyArea, setPropertyArea] = useState('450');
@@ -198,6 +200,8 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
   // Additional Doc Fields (Furnishing items, Other rooms, Parking, Notice, House Rules, YouTube)
   const [furnishingItems, setFurnishingItems] = useState([]);
+  const [customFurnishingInput, setCustomFurnishingInput] = useState('');
+  const [customFurnishingList, setCustomFurnishingList] = useState([]);
   const [otherRooms, setOtherRooms] = useState([]);
   const [coveredParking, setCoveredParking] = useState(0);
   const [openParking, setOpenParking] = useState(0);
@@ -444,17 +448,31 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     });
   };
 
-  // Step 1 validation
+  // Step 2 (Property Details) validation
+  const isSharedOccupancySelected = () => {
+    const occ = propertyType === 'Room' ? roomOccupancy : propertyType === 'PG' ? pgOccupancy : propertyType === 'Mess' ? messOccupancy : '';
+    return /sharing|double|triple/i.test(occ);
+  };
+
   const validateStep1 = () => {
     const errors = {};
     if (!propertyTitle.trim()) {
       errors.propertyTitle = 'Property title is required (e.g. Mukherjee PG, Uttam Bhavan).';
     }
+    if (isSharedOccupancySelected() && (!sharedMembersCount || Number(sharedMembersCount) <= 0)) {
+      errors.sharedMembersCount = 'Please enter how many members are in this shared room.';
+    }
     if (!locality.trim()) {
-      errors.locality = 'Locality/Area name is required.';
+      errors.locality = 'Locality / Area Name is required.';
     }
     if (!city.trim()) {
       errors.city = 'City is required.';
+    }
+    if (!state.trim()) {
+      errors.state = 'State is required.';
+    }
+    if (!pincode.trim()) {
+      errors.pincode = 'Pincode is required.';
     }
     if (!propertyArea || Number(propertyArea) <= 0) {
       errors.propertyArea = 'Please enter approximate property area in sq ft.';
@@ -512,15 +530,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const validateStep4 = () => {
     const errors = {};
 
-    // 1. All 5 photos are strictly mandatory
+    // 1. 4 mandatory photos (Balcony / Living is optional)
     if (!photoBedroom) errors.photoBedroom = 'Bedroom photo is required.';
     if (!photoBathroom) errors.photoBathroom = 'Bathroom photo is required.';
     if (!photoKitchen) errors.photoKitchen = 'Kitchen photo is required.';
-    if (!photoLiving) errors.photoLiving = 'Balcony / Living photo is required.';
     if (!photoOutside) errors.photoOutside = 'Outside of House photo is required.';
 
-    if (!photoBedroom || !photoBathroom || !photoKitchen || !photoLiving || !photoOutside) {
-      errors.photos = 'All 5 property photos must be uploaded (Bedroom, Bathroom, Kitchen, Balcony/Living, Outside of House).';
+    if (!photoBedroom || !photoBathroom || !photoKitchen || !photoOutside) {
+      errors.photos = 'Bedroom, Bathroom, Kitchen & Outside of House photos are required (Balcony / Living is optional).';
     }
 
     // 2. Video is mandatory
@@ -555,13 +572,12 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       if (!photoBedroom) missingList.push('1. Bedroom Photo');
       if (!photoBathroom) missingList.push('2. Bathroom Photo');
       if (!photoKitchen) missingList.push('3. Kitchen Photo');
-      if (!photoLiving) missingList.push('4. Balcony / Living Photo');
-      if (!photoOutside) missingList.push('5. Outside of House Photo');
-      if (!videoFile) missingList.push('6. Property Walkthrough Video');
-      if (!electricityBill) missingList.push('7. Previous Month Electricity Bill');
-      if (!taxReceipt) missingList.push('8. Property Tax Receipt');
-      if (!idProof) missingList.push('9. Government ID Proof');
-      if (!declAccurate || !declPermission || !declTerms || !declNoFraud) missingList.push('10. All 4 Declarations');
+      if (!photoOutside) missingList.push('4. Outside of House Photo');
+      if (!videoFile) missingList.push('5. Property Walkthrough Video');
+      if (!electricityBill) missingList.push('6. Previous Month Electricity Bill');
+      if (!taxReceipt) missingList.push('7. Property Tax Receipt');
+      if (!idProof) missingList.push('8. Government ID Proof');
+      if (!declAccurate || !declPermission || !declTerms || !declNoFraud) missingList.push('9. All 4 Declarations');
 
       alert(`⚠️ Please upload all required fields before submitting. Missing:\n\n${missingList.join('\n')}`);
       formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -703,7 +719,8 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       extra_nearby_locations: extraNearbyLocations,
       nearby_places: allNearbySpots.join(', '),
       keywords: [propertyTitle.trim(), locality.trim(), city.trim(), ...allNearbySpots, ...deliveryServices, ...transportModes].filter(Boolean).join(', '),
-      delivery_services: deliveryServices,
+      room_sharing_capacity: isSharedOccupancySelected() && sharedMembersCount ? `${sharedMembersCount} Members` : null,
+      delivery_services: hasQuickDelivery === 'yes' ? deliveryServices : [],
       transport: transportModes,
       exact_address: fullAddress,
       location: `${locality.trim()}, ${city.trim()}`,
@@ -811,7 +828,8 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         house_rules_map: houseRulesMap,
         last_entry_time: lastEntryTime,
         extra_nearby_locations: extraNearbyLocations,
-        delivery_services: deliveryServices,
+        delivery_services: hasQuickDelivery === 'yes' ? deliveryServices : [],
+        room_sharing_capacity: isSharedOccupancySelected() && sharedMembersCount ? `${sharedMembersCount} Members` : null,
         transport: transportModes,
         youtube_link: youtubeLink.trim() || null,
         ownership_doc: ownershipDocType,
@@ -1406,6 +1424,51 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </div>
                     )}
 
+                    {/* Shared Room Member Count (if Shared / Double / Triple selected) */}
+                    {isSharedOccupancySelected() && (
+                      <div className="pt-2 border-t border-[#e5dac4]">
+                        <label className="block text-xs font-bold text-[#17324D] mb-1">
+                          How many members in this shared room? <span className="text-rose-500">*</span>
+                          <FieldInfoTip text="Enter total number of members sharing one room." example="2, 3, or 4" />
+                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            max="20"
+                            value={sharedMembersCount}
+                            onChange={(e) => {
+                              setSharedMembersCount(e.target.value);
+                              if (stepErrors.sharedMembersCount) setStepErrors((prev) => ({ ...prev, sharedMembersCount: '' }));
+                            }}
+                            placeholder="e.g. 2"
+                            className={`w-28 px-3 py-1.5 rounded-xl border bg-white text-xs font-semibold ${
+                              stepErrors.sharedMembersCount ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                            }`}
+                          />
+                          <div className="flex gap-1.5">
+                            {['2', '3', '4', '5'].map((cnt) => (
+                              <button
+                                key={cnt}
+                                type="button"
+                                onClick={() => setSharedMembersCount(cnt)}
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                                  String(sharedMembersCount) === cnt
+                                    ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
+                                    : 'bg-white text-slate-700 border-[#d8cba9]'
+                                }`}
+                              >
+                                {cnt} Members
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {stepErrors.sharedMembersCount && (
+                          <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.sharedMembersCount}</p>
+                        )}
+                      </div>
+                    )}
+
                     {/* Furnishing Selection (Applies to all) */}
                     <div>
                       <label className="block text-xs font-bold text-[#17324D] mb-1">
@@ -1430,118 +1493,78 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* 4. Location (Automatic via Live GPS) */}
-                  <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
-                        <MapPin size={15} className="text-emerald-700" />
-                        <span>4. Live GPS Property Location (Google Maps Pin) *</span>
-                        <FieldInfoTip text="Tap Fetch GPS Pin at the property or verify City, State & Pincode." example="Kolkata, West Bengal - 700096" />
-                      </label>
-
-                      <button
-                        type="button"
-                        onClick={fetchLiveLocation}
-                        disabled={isFetchingLocation}
-                        className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1 shadow-xs"
-                      >
-                        <Navigation size={12} className={isFetchingLocation ? 'animate-spin' : ''} />
-                        <span>{isFetchingLocation ? 'Fetching...' : liveLocation ? 'Re-fetch GPS' : 'Fetch GPS Pin'}</span>
-                      </button>
-                    </div>
-
-                    {liveLocation ? (
-                      <div className="p-2.5 rounded-xl bg-white border border-emerald-200 text-xs text-emerald-950 font-semibold space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                          <span>Lat: {liveLocation.lat}°, Lng: {liveLocation.lng}° (±{liveLocation.accuracy}m)</span>
-                        </div>
-                        <p className="text-[11px] text-slate-500">{liveLocation.address}</p>
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-slate-600">
-                        {locationError || 'Click "Fetch GPS Pin" to automatically capture exact Google Maps coordinates.'}
-                      </p>
-                    )}
-
-                    {/* Auto-filled Location Fields */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 block">City *</span>
-                        <input
-                          type="text"
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 block">State *</span>
-                        <input
-                          type="text"
-                          value={state}
-                          onChange={(e) => setState(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 block">Pincode *</span>
-                        <input
-                          type="text"
-                          value={pincode}
-                          onChange={(e) => setPincode(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 5. Address (Manually Enter) */}
-                  <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                      5. Detailed Address (Manually Enter) <span className="text-rose-500">*</span>
-                      <FieldInfoTip text="Enter House/Room No., Building, Road, Locality & nearest More/Bazaar/Station." example="Flat 2B, Boral Main Rd, Near Rakshiter More" />
+                  {/* 4. Unified Address & Live GPS Location */}
+                  <div className="p-4 rounded-2xl bg-white border border-[#d8cba9] space-y-3.5">
+                    <label className="block text-xs font-black text-[#17324D]">
+                      4. Address <span className="text-rose-500">*</span>
+                      <FieldInfoTip text="Enter full property address, nearby More/Bazaar/School/College, and tap Current Location for GPS." example="Flat 2B, Shanti Niketan, Boral Main Road, Rajpur Sonarpur" />
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <input
-                        type="text"
-                        value={houseFlatNo}
-                        onChange={(e) => setHouseFlatNo(e.target.value)}
-                        placeholder="House / Flat / Room No."
-                        className="px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
-                      />
-                      <input
-                        type="text"
-                        value={buildingName}
-                        onChange={(e) => setBuildingName(e.target.value)}
-                        placeholder="Building / Apartment Name"
-                        className="px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
-                      />
-                      <input
-                        type="text"
-                        value={streetRoad}
-                        onChange={(e) => setStreetRoad(e.target.value)}
-                        placeholder="Street / Road / Lane"
-                        className="px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
-                      />
-                      <input
-                        type="text"
-                        value={locality}
-                        onChange={(e) => setLocality(e.target.value)}
-                        placeholder="Locality / Area Name *"
-                        className="px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
-                      />
-                      <input
-                        type="text"
-                        value={landmark}
-                        onChange={(e) => setLandmark(e.target.value)}
-                        placeholder="Nearby Landmark (e.g. Near Metro / Market)"
-                        className="sm:col-span-2 px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
-                      />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">1. House / Flat / Room No.</label>
+                        <input
+                          type="text"
+                          value={houseFlatNo}
+                          onChange={(e) => setHouseFlatNo(e.target.value)}
+                          placeholder="e.g. Flat 2B / Room 4"
+                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">2. Building / Apartment Name</label>
+                        <input
+                          type="text"
+                          value={buildingName}
+                          onChange={(e) => setBuildingName(e.target.value)}
+                          placeholder="e.g. Shanti Niketan / Apna Villa"
+                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">3. Street / Road / Lane</label>
+                        <input
+                          type="text"
+                          value={streetRoad}
+                          onChange={(e) => setStreetRoad(e.target.value)}
+                          placeholder="e.g. Boral Main Road"
+                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          4. Locality / Area Name <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={locality}
+                          onChange={(e) => {
+                            setLocality(e.target.value);
+                            if (stepErrors.locality) setStepErrors((prev) => ({ ...prev, locality: '' }));
+                          }}
+                          placeholder="e.g. Rajpur Sonarpur"
+                          className={`w-full px-3 py-2 rounded-xl border bg-[#fcfaf5] font-semibold ${
+                            stepErrors.locality ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
+                        />
+                        {stepErrors.locality && (
+                          <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.locality}</p>
+                        )}
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Nearby Landmark</label>
+                        <input
+                          type="text"
+                          value={landmark}
+                          onChange={(e) => setLandmark(e.target.value)}
+                          placeholder="e.g. Near Metro / Market"
+                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] font-semibold"
+                        />
+                      </div>
                     </div>
 
-                    {/* Add more nearby locations (used for Tenant search bar filtering) */}
-                    <div className="mt-2.5 p-3 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-2">
+                    {/* Add More Nearby Locations (More, Bazaar, School, College) */}
+                    <div className="p-3 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-2">
                       <label className="block text-[11px] font-black text-[#17324D]">
                         Add More Nearby Locations (More, Bazaar, School, College)
                         <FieldInfoTip text="Add multiple nearby landmarks so tenants searching these names find your property." example="Rakshiter More, Boral High School, Sonarpur Bazar" />
@@ -1598,46 +1621,160 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       )}
                     </div>
 
-                    {/* Quick-Commerce Delivery & Transport Availability */}
-                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="p-3 rounded-xl bg-white border border-[#e5dac4] space-y-2">
-                        <label className="block text-[11px] font-black text-[#17324D]">
-                          ⚡ 10-Min &amp; Quick Delivery Available <span className="text-slate-400 font-semibold">(Optional)</span>
+                    {/* Live GPS Property Location (Google Maps Pin) inside Unified Address */}
+                    <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                          <MapPin size={15} className="text-emerald-700" />
+                          <span>Live GPS Property Location (Google Maps Pin) *</span>
+                          <FieldInfoTip text="Tap Current Location at the property to auto-fill City, State & Pincode." example="Kolkata, West Bengal - 700096" />
                         </label>
-                        <div className="flex flex-wrap gap-1.5">
-                          {[
-                            { name: 'Blinkit', icon: '⚡' },
-                            { name: 'Zepto', icon: '🟣' },
-                            { name: 'Swiggy Instamart', icon: '🛒' },
-                            { name: 'Zomato', icon: '🍽️' },
-                            { name: 'Flipkart Minutes', icon: '📦' },
-                            { name: 'Amazon Now', icon: '🚚' },
-                            { name: 'BigBasket Now', icon: '🥬' },
-                            { name: 'JioMart Express', icon: '🛍️' },
-                          ].map((svc) => {
-                            const active = deliveryServices.includes(svc.name);
-                            return (
-                              <button
-                                key={svc.name}
-                                type="button"
-                                onClick={() =>
-                                  setDeliveryServices((prev) => (active ? prev.filter((x) => x !== svc.name) : [...prev, svc.name]))
-                                }
-                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
-                                  active
-                                    ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
-                                    : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
-                                }`}
-                              >
-                                <span>{svc.icon}</span>
-                                <span>{svc.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
+
+                        <button
+                          type="button"
+                          onClick={fetchLiveLocation}
+                          disabled={isFetchingLocation}
+                          className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1 shadow-xs"
+                        >
+                          <Navigation size={12} className={isFetchingLocation ? 'animate-spin' : ''} />
+                          <span>{isFetchingLocation ? 'Fetching...' : 'Current Location'}</span>
+                        </button>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-white border border-[#e5dac4] space-y-2">
+                      {liveLocation ? (
+                        <div className="p-2.5 rounded-xl bg-white border border-emerald-200 text-xs text-emerald-950 font-semibold space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                            <span>Lat: {liveLocation.lat}°, Lng: {liveLocation.lng}° (±{liveLocation.accuracy}m)</span>
+                          </div>
+                          <p className="text-[11px] text-slate-500">{liveLocation.address}</p>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-600">
+                          {locationError || 'Click "Current Location" to automatically capture exact Google Maps coordinates.'}
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-600 block mb-0.5">City <span className="text-rose-500">*</span></label>
+                          <input
+                            type="text"
+                            value={city}
+                            onChange={(e) => {
+                              setCity(e.target.value);
+                              if (stepErrors.city) setStepErrors((prev) => ({ ...prev, city: '' }));
+                            }}
+                            className={`w-full px-2.5 py-1.5 rounded-lg border bg-white text-xs font-semibold ${
+                              stepErrors.city ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                            }`}
+                          />
+                          {stepErrors.city && (
+                            <p className="text-rose-600 text-[10px] font-bold mt-0.5">⚠️ {stepErrors.city}</p>
+                          )}
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-600 block mb-0.5">State <span className="text-rose-500">*</span></label>
+                          <input
+                            type="text"
+                            value={state}
+                            onChange={(e) => {
+                              setState(e.target.value);
+                              if (stepErrors.state) setStepErrors((prev) => ({ ...prev, state: '' }));
+                            }}
+                            className={`w-full px-2.5 py-1.5 rounded-lg border bg-white text-xs font-semibold ${
+                              stepErrors.state ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                            }`}
+                          />
+                          {stepErrors.state && (
+                            <p className="text-rose-600 text-[10px] font-bold mt-0.5">⚠️ {stepErrors.state}</p>
+                          )}
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-600 block mb-0.5">Pincode <span className="text-rose-500">*</span></label>
+                          <input
+                            type="text"
+                            value={pincode}
+                            onChange={(e) => {
+                              setPincode(e.target.value);
+                              if (stepErrors.pincode) setStepErrors((prev) => ({ ...prev, pincode: '' }));
+                            }}
+                            className={`w-full px-2.5 py-1.5 rounded-lg border bg-white text-xs font-semibold ${
+                              stepErrors.pincode ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                            }`}
+                          />
+                          {stepErrors.pincode && (
+                            <p className="text-rose-600 text-[10px] font-bold mt-0.5">⚠️ {stepErrors.pincode}</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 10-Min Delivery (Yes / No) & Nearby Transport Availability */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-[#fcfaf5] border border-[#e5dac4] space-y-2">
+                        <label className="block text-[11px] font-black text-[#17324D]">
+                          ⚡ 10-Min &amp; Quick Delivery Available?
+                        </label>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setHasQuickDelivery('yes')}
+                            className={`px-3.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition ${
+                              hasQuickDelivery === 'yes' ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]' : 'bg-white text-slate-700 border-[#d8cba9]'
+                            }`}
+                          >
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHasQuickDelivery('no');
+                              setDeliveryServices([]);
+                            }}
+                            className={`px-3.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition ${
+                              hasQuickDelivery === 'no' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-[#d8cba9]'
+                            }`}
+                          >
+                            No
+                          </button>
+                        </div>
+                        {hasQuickDelivery === 'yes' && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {[
+                              { name: 'Blinkit', icon: '⚡' },
+                              { name: 'Zepto', icon: '🟣' },
+                              { name: 'Swiggy Instamart', icon: '🛒' },
+                              { name: 'Zomato', icon: '🍽️' },
+                              { name: 'Flipkart Minutes', icon: '📦' },
+                              { name: 'Amazon Now', icon: '🚚' },
+                              { name: 'BigBasket Now', icon: '🥬' },
+                              { name: 'JioMart Express', icon: '🛍️' },
+                            ].map((svc) => {
+                              const active = deliveryServices.includes(svc.name);
+                              return (
+                                <button
+                                  key={svc.name}
+                                  type="button"
+                                  onClick={() =>
+                                    setDeliveryServices((prev) => (active ? prev.filter((x) => x !== svc.name) : [...prev, svc.name]))
+                                  }
+                                  className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
+                                    active
+                                      ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
+                                      : 'bg-white text-slate-700 border-[#d8cba9]'
+                                  }`}
+                                >
+                                  <span>{svc.icon}</span>
+                                  <span>{svc.name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-[#fcfaf5] border border-[#e5dac4] space-y-2">
                         <label className="block text-[11px] font-black text-[#17324D]">
                           🚦 Nearby Transport Available <span className="text-slate-400 font-semibold">(Optional)</span>
                         </label>
@@ -1661,7 +1798,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                 className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
                                   active
                                     ? 'bg-[#0b2545] text-white border-[#0b2545]'
-                                    : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
+                                    : 'bg-white text-slate-700 border-[#d8cba9]'
                                 }`}
                               >
                                 <span>{tr.icon}</span>
@@ -1674,22 +1811,30 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* 6. Property Area */}
+                  {/* 5. Property Area */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1">
-                      6. Property Area (in sq ft) <span className="text-rose-500">*</span>
+                      5. Property Area (in sq ft) <span className="text-rose-500">*</span>
                       <FieldInfoTip text="Enter approximate carpet area (Length × Width in feet)." example="120 (10 ft × 12 ft)" />
                     </label>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
                         value={propertyArea}
-                        onChange={(e) => setPropertyArea(e.target.value)}
+                        onChange={(e) => {
+                          setPropertyArea(e.target.value);
+                          if (stepErrors.propertyArea) setStepErrors((prev) => ({ ...prev, propertyArea: '' }));
+                        }}
                         placeholder="e.g. 120"
-                        className="w-40 px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                        className={`w-40 px-3 py-2 rounded-xl border bg-white text-xs font-semibold ${
+                          stepErrors.propertyArea ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                        }`}
                       />
                       <span className="text-xs font-bold text-slate-500">sq ft</span>
                     </div>
+                    {stepErrors.propertyArea && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.propertyArea}</p>
+                    )}
                     <span className="text-[11px] text-slate-500 mt-1 block">
                       Example: 120 sq ft (Length 10 Feet and Width 12 Feet)
                     </span>
@@ -1764,23 +1909,6 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* 10. Rules & Regulations */}
-                  <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1">
-                      10. Rules &amp; Regulations
-                      <FieldInfoTip text="Write house rules line-by-line (gate timings, visitors, smoking/pets)." example="1. No alcohol  2. Visitors till 9:30 PM" />
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={rulesAndRegulations}
-                      onChange={(e) => setRulesAndRegulations(e.target.value)}
-                      placeholder="1. Not allowed alcohol&#10;2. Not allowed Pets&#10;3. Visitors only till 9:30 PM"
-                      className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1f4d3f]"
-                    />
-                    <span className="text-[11px] text-slate-500">
-                      Manually enter house rules line-by-line (e.g. 1. Not allowed alcohol, 2. No pets).
-                    </span>
-                  </div>
                 </div>
               )}
 
@@ -2239,139 +2367,73 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* 9. Furnishing Amenities, Other Rooms & Reserved Parking (Doc Spec) */}
-                  <div className="p-4 rounded-2xl bg-white border border-[#e5dac4] space-y-4">
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-2">
-                        9. Furnishing Amenities <span className="text-slate-400 font-semibold">(Optional)</span>
-                      </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-                        {['AC', 'TV', 'Beds', 'Wardrobe', 'Light', 'Fans', 'Geyser', 'Fridge', 'Curtains', 'Study Table'].map((item) => {
-                          const checked = furnishingItems.includes(item);
-                          return (
-                            <label key={item} className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) => {
-                                  if (e.target.checked) setFurnishingItems([...furnishingItems, item]);
-                                  else setFurnishingItems(furnishingItems.filter((x) => x !== item));
-                                }}
-                                className="rounded text-[#1f4d3f]"
-                              />
-                              <span>{item}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                        Other Rooms <span className="text-slate-400 font-semibold">(Optional)</span>
-                      </label>
-                      <div className="flex flex-wrap gap-2 text-xs">
-                        {['Pooja Room', 'Study Room', 'Servant Room', 'Store Room'].map((rm) => {
-                          const active = otherRooms.includes(rm);
-                          return (
-                            <button
-                              key={rm}
-                              type="button"
-                              onClick={() =>
-                                setOtherRooms(active ? otherRooms.filter((x) => x !== rm) : [...otherRooms, rm])
-                              }
-                              className={`px-3 py-1 rounded-full border font-bold transition cursor-pointer ${
-                                active
-                                  ? 'bg-[#0b2545] text-white border-[#0b2545]'
-                                  : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
-                              }`}
-                            >
-                              {active ? '✓ ' : '+ '}
-                              {rm}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                  {/* 9. Furnishing Amenities (Shown ONLY when Semi-furnished or Fully furnished) */}
+                  {(furnishing === 'Semi-furnished' || furnishing === 'Fully furnished') && (
+                    <div className="p-4 rounded-2xl bg-white border border-[#e5dac4] space-y-3">
                       <div>
-                        <span className="block text-[11px] font-bold text-slate-600 mb-1">Covered Parking</span>
-                        <div className="inline-flex items-center gap-2 border border-[#d8cba9] rounded-xl px-2.5 py-1 bg-[#fcfaf5]">
-                          <button type="button" onClick={() => setCoveredParking(Math.max(0, coveredParking - 1))} className="w-5 h-5 font-black text-slate-600 cursor-pointer">−</button>
-                          <span className="text-xs font-black w-4 text-center">{coveredParking}</span>
-                          <button type="button" onClick={() => setCoveredParking(coveredParking + 1)} className="w-5 h-5 font-black text-slate-600 cursor-pointer">+</button>
+                        <label className="block text-xs font-black text-[#17324D] mb-2">
+                          9. Furnishing Amenities <span className="text-slate-400 font-semibold">(Optional)</span>
+                        </label>
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                          {[...new Set(['AC', 'TV', 'Beds', 'Wardrobe', 'Light', 'Fans', 'Geyser', 'Fridge', 'Curtains', 'Study Table', ...customFurnishingList])].map((item) => {
+                            const checked = furnishingItems.includes(item);
+                            return (
+                              <label key={item} className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) setFurnishingItems([...furnishingItems, item]);
+                                    else setFurnishingItems(furnishingItems.filter((x) => x !== item));
+                                  }}
+                                  className="rounded text-[#1f4d3f]"
+                                />
+                                <span>{item}</span>
+                              </label>
+                            );
+                          })}
                         </div>
                       </div>
-                      <div>
-                        <span className="block text-[11px] font-bold text-slate-600 mb-1">Open Parking</span>
-                        <div className="inline-flex items-center gap-2 border border-[#d8cba9] rounded-xl px-2.5 py-1 bg-[#fcfaf5]">
-                          <button type="button" onClick={() => setOpenParking(Math.max(0, openParking - 1))} className="w-5 h-5 font-black text-slate-600 cursor-pointer">−</button>
-                          <span className="text-xs font-black w-4 text-center">{openParking}</span>
-                          <button type="button" onClick={() => setOpenParking(openParking + 1)} className="w-5 h-5 font-black text-slate-600 cursor-pointer">+</button>
-                        </div>
-                      </div>
-                      <div>
-                        <span className="block text-[11px] font-bold text-slate-600 mb-1">Available From</span>
+
+                      <div className="flex gap-2 pt-1">
                         <input
-                          type="date"
-                          value={availableFrom}
-                          onChange={(e) => setAvailableFrom(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] text-xs font-semibold"
+                          type="text"
+                          value={customFurnishingInput}
+                          onChange={(e) => setCustomFurnishingInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && customFurnishingInput.trim()) {
+                              e.preventDefault();
+                              const val = customFurnishingInput.trim();
+                              if (!customFurnishingList.includes(val)) setCustomFurnishingList((prev) => [...prev, val]);
+                              if (!furnishingItems.includes(val)) setFurnishingItems((prev) => [...prev, val]);
+                              setCustomFurnishingInput('');
+                            }
+                          }}
+                          placeholder="Add custom furnishing item (e.g. Sofa, Microwave)"
+                          className="flex-1 px-3 py-1.5 rounded-lg border border-[#d8cba9] bg-[#fcfaf5] text-xs font-semibold"
                         />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const val = customFurnishingInput.trim();
+                            if (!val) return;
+                            if (!customFurnishingList.includes(val)) setCustomFurnishingList((prev) => [...prev, val]);
+                            if (!furnishingItems.includes(val)) setFurnishingItems((prev) => [...prev, val]);
+                            setCustomFurnishingInput('');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#1f4d3f] text-white text-xs font-bold cursor-pointer hover:bg-[#15382e]"
+                        >
+                          + Add
+                        </button>
                       </div>
                     </div>
-                  </div>
+                  )}
 
-                  {/* 10. Notice Period, Early Leaving & House Rules (Doc Spec) */}
+                  {/* 10. Some Rules */}
                   <div className="p-4 rounded-2xl bg-white border border-[#e5dac4] space-y-4">
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                        10. Months of Notice <span className="text-slate-400 font-semibold">(Optional)</span>
-                      </label>
-                      <div className="flex flex-wrap gap-1.5 text-xs">
-                        {['None', '1 month', '2 months', '3 months', '4 months', '5 months', '6 months'].map((nm) => (
-                          <button
-                            key={nm}
-                            type="button"
-                            onClick={() => setNoticeMonths(nm)}
-                            className={`px-3 py-1 rounded-full border font-bold transition cursor-pointer ${
-                              noticeMonths === nm
-                                ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
-                                : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
-                            }`}
-                          >
-                            {nm}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                        Early Leaving Charges <span className="text-slate-400 font-semibold">(Optional)</span>
-                      </label>
-                      <div className="flex flex-wrap gap-2 text-xs">
-                        {['None', 'Fixed', 'Multiple of Rent'].map((ec) => (
-                          <button
-                            key={ec}
-                            type="button"
-                            onClick={() => setEarlyLeavingCharges(ec)}
-                            className={`px-3 py-1 rounded-full border font-bold transition cursor-pointer ${
-                              earlyLeavingCharges === ec
-                                ? 'bg-[#0b2545] text-white border-[#0b2545]'
-                                : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
-                            }`}
-                          >
-                            {ec}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
                     <div className="space-y-2">
                       <label className="block text-xs font-black text-[#17324D]">
-                        Some House Rules <span className="text-slate-400 font-semibold">(Optional)</span>
+                        Some Rules <span className="text-slate-400 font-semibold">(Optional)</span>
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         {[
@@ -2428,20 +2490,20 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
                         <Camera size={15} className="text-[#1f4d3f]" />
-                        <span>1. Property Photos (5 Different Angles - All Mandatory) *</span>
+                        <span>1. Property Photos (4 Mandatory, Balcony / Living Optional) *</span>
                       </label>
-                      <span className="text-[10px] text-rose-600 font-bold">All 5 photos required</span>
+                      <span className="text-[10px] text-rose-600 font-bold">Bedroom, Bathroom, Kitchen &amp; Outside required</span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                       {[
-                        { label: 'Bedroom', state: photoBedroom, setter: setPhotoBedroom, errorKey: 'photoBedroom' },
-                        { label: 'Bathroom', state: photoBathroom, setter: setPhotoBathroom, errorKey: 'photoBathroom' },
-                        { label: 'Kitchen', state: photoKitchen, setter: setPhotoKitchen, errorKey: 'photoKitchen' },
-                        { label: 'Balcony / Living', state: photoLiving, setter: setPhotoLiving, errorKey: 'photoLiving' },
-                        { label: 'Outside of House', state: photoOutside, setter: setPhotoOutside, errorKey: 'photoOutside' },
+                        { label: 'Bedroom', state: photoBedroom, setter: setPhotoBedroom, errorKey: 'photoBedroom', required: true },
+                        { label: 'Bathroom', state: photoBathroom, setter: setPhotoBathroom, errorKey: 'photoBathroom', required: true },
+                        { label: 'Kitchen', state: photoKitchen, setter: setPhotoKitchen, errorKey: 'photoKitchen', required: true },
+                        { label: 'Balcony / Living', state: photoLiving, setter: setPhotoLiving, errorKey: 'photoLiving', required: false },
+                        { label: 'Outside of House', state: photoOutside, setter: setPhotoOutside, errorKey: 'photoOutside', required: true },
                       ].map((slot, index) => {
-                        const isMissing = !slot.state && (stepErrors.photos || stepErrors[slot.errorKey]);
+                        const isMissing = slot.required && !slot.state && (stepErrors.photos || stepErrors[slot.errorKey]);
                         return (
                           <div
                             key={slot.label}
@@ -2450,7 +2512,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                             }`}
                           >
                             <span className="text-[11px] font-black text-[#0b2545] mb-1">
-                              {index + 1}. {slot.label} <span className="text-rose-500">*</span>
+                              {index + 1}. {slot.label} {slot.required && <span className="text-rose-500">*</span>}
                             </span>
 
                             {slot.state?.dataUrl ? (
@@ -2485,7 +2547,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                             )}
 
                             <span className={`text-[9px] mt-1 font-bold ${isMissing ? 'text-rose-600' : 'text-slate-400'}`}>
-                              {slot.state ? `${slot.state.sizeKB} KB` : 'Required *'}
+                              {slot.state ? `${slot.state.sizeKB} KB` : slot.required ? 'Required *' : 'Optional'}
                             </span>
                           </div>
                         );

@@ -462,8 +462,20 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     if (isSharedOccupancySelected() && (!sharedMembersCount || Number(sharedMembersCount) <= 0)) {
       errors.sharedMembersCount = 'Please enter how many members are in this shared room.';
     }
+    if (!houseFlatNo.trim()) {
+      errors.houseFlatNo = 'House / Flat / Room No. is required.';
+    }
+    if (!buildingName.trim()) {
+      errors.buildingName = 'Building / Apartment Name is required.';
+    }
+    if (!streetRoad.trim()) {
+      errors.streetRoad = 'Street / Road / Lane is required.';
+    }
     if (!locality.trim()) {
       errors.locality = 'Locality / Area Name is required.';
+    }
+    if (!landmark.trim()) {
+      errors.landmark = 'Nearby Landmark is required.';
     }
     if (!city.trim()) {
       errors.city = 'City is required.';
@@ -478,6 +490,9 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       errors.propertyArea = 'Please enter approximate property area in sq ft.';
     }
     setStepErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     return Object.keys(errors).length === 0;
   };
 
@@ -510,14 +525,38 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     return Object.keys(errors).length === 0;
   };
 
-  // Step 3 validation (Rental Details)
+  // Step 3 validation (Pricing & Rules - all fields required)
   const validateStep3 = () => {
     const errors = {};
     if (!monthlyRent || Number(monthlyRent) <= 0) {
       errors.monthlyRent = 'Monthly rent amount is required.';
     }
-    if (depositOption === 'amount' && (!depositAmount || Number(depositAmount) < 0)) {
+    if (!depositOption) {
+      errors.depositAmount = 'Please choose Security Deposit option.';
+    } else if (depositOption === 'amount' && (depositAmount === '' || Number(depositAmount) <= 0)) {
       errors.depositAmount = 'Please enter security deposit amount or choose "No Deposit".';
+    }
+    if (!maintenanceOption) {
+      errors.maintenance = 'Please select Maintenance Charges option.';
+    } else if (maintenanceOption === 'Extra' && (extraMaintenanceAmount === '' || Number(extraMaintenanceAmount) <= 0)) {
+      errors.maintenance = 'Please enter extra maintenance ₹/month.';
+    }
+    if (!electricityOption) {
+      errors.electricity = 'Please select Electricity option.';
+    } else if (electricityOption === 'Excluded' && (electricityUnitRate === '' || Number(electricityUnitRate) <= 0)) {
+      errors.electricity = 'Please enter electricity ₹ per unit.';
+    }
+    if (!waterOption) {
+      errors.water = 'Please select Water Charges option.';
+    }
+    if (!wifiOption) {
+      errors.wifi = 'Please select WiFi Charges option.';
+    }
+    if (minimumStayMonths === '' || Number(minimumStayMonths) < 0) {
+      errors.minimumStay = 'Minimum stay (in months) is required (enter 0 if none).';
+    }
+    if (!dueGraceLimit) {
+      errors.dueGraceLimit = 'Please select Consideration Limit.';
     }
     setStepErrors(errors);
     if (Object.keys(errors).length > 0) {
@@ -1502,34 +1541,58 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">1. House / Flat / Room No.</label>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">1. House / Flat / Room No. <span className="text-rose-500">*</span></label>
                         <input
                           type="text"
                           value={houseFlatNo}
-                          onChange={(e) => setHouseFlatNo(e.target.value)}
+                          onChange={(e) => {
+                            setHouseFlatNo(e.target.value);
+                            if (stepErrors.houseFlatNo) setStepErrors((prev) => ({ ...prev, houseFlatNo: '' }));
+                          }}
                           placeholder="e.g. Flat 2B / Room 4"
-                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] font-semibold"
+                          className={`w-full px-3 py-2 rounded-xl border bg-[#fcfaf5] font-semibold ${
+                            stepErrors.houseFlatNo ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
                         />
+                        {stepErrors.houseFlatNo && (
+                          <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.houseFlatNo}</p>
+                        )}
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">2. Building / Apartment Name</label>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">2. Building / Apartment Name <span className="text-rose-500">*</span></label>
                         <input
                           type="text"
                           value={buildingName}
-                          onChange={(e) => setBuildingName(e.target.value)}
+                          onChange={(e) => {
+                            setBuildingName(e.target.value);
+                            if (stepErrors.buildingName) setStepErrors((prev) => ({ ...prev, buildingName: '' }));
+                          }}
                           placeholder="e.g. Shanti Niketan / Apna Villa"
-                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] font-semibold"
+                          className={`w-full px-3 py-2 rounded-xl border bg-[#fcfaf5] font-semibold ${
+                            stepErrors.buildingName ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
                         />
+                        {stepErrors.buildingName && (
+                          <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.buildingName}</p>
+                        )}
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">3. Street / Road / Lane</label>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">3. Street / Road / Lane <span className="text-rose-500">*</span></label>
                         <input
                           type="text"
                           value={streetRoad}
-                          onChange={(e) => setStreetRoad(e.target.value)}
+                          onChange={(e) => {
+                            setStreetRoad(e.target.value);
+                            if (stepErrors.streetRoad) setStepErrors((prev) => ({ ...prev, streetRoad: '' }));
+                          }}
                           placeholder="e.g. Boral Main Road"
-                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] font-semibold"
+                          className={`w-full px-3 py-2 rounded-xl border bg-[#fcfaf5] font-semibold ${
+                            stepErrors.streetRoad ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
                         />
+                        {stepErrors.streetRoad && (
+                          <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.streetRoad}</p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -1552,14 +1615,22 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         )}
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Nearby Landmark</label>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Nearby Landmark <span className="text-rose-500">*</span></label>
                         <input
                           type="text"
                           value={landmark}
-                          onChange={(e) => setLandmark(e.target.value)}
+                          onChange={(e) => {
+                            setLandmark(e.target.value);
+                            if (stepErrors.landmark) setStepErrors((prev) => ({ ...prev, landmark: '' }));
+                          }}
                           placeholder="e.g. Near Metro / Market"
-                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] font-semibold"
+                          className={`w-full px-3 py-2 rounded-xl border bg-[#fcfaf5] font-semibold ${
+                            stepErrors.landmark ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
                         />
+                        {stepErrors.landmark && (
+                          <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.landmark}</p>
+                        )}
                       </div>
                     </div>
 
@@ -2195,25 +2266,36 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         <input
                           type="number"
                           value={depositAmount}
-                          onChange={(e) => setDepositAmount(e.target.value)}
+                          onChange={(e) => {
+                            setDepositAmount(e.target.value);
+                            if (stepErrors.depositAmount) setStepErrors((prev) => ({ ...prev, depositAmount: '' }));
+                          }}
                           placeholder="e.g. 17000"
-                          className="w-full pl-7 pr-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          className={`w-full pl-7 pr-3 py-2 rounded-xl border bg-white text-xs font-semibold ${
+                            stepErrors.depositAmount ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
                         />
                       </div>
+                    )}
+                    {stepErrors.depositAmount && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.depositAmount}</p>
                     )}
                   </div>
 
                   {/* 3. Maintenance */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                      3. Maintenance Charges
+                      3. Maintenance Charges <span className="text-rose-500">*</span>
                     </label>
                     <div className="flex flex-wrap items-center gap-3">
                       {['Included in Rent', 'Extra'].map((opt) => (
                         <button
                           key={opt}
                           type="button"
-                          onClick={() => setMaintenanceOption(opt)}
+                          onClick={() => {
+                            setMaintenanceOption(opt);
+                            if (stepErrors.maintenance) setStepErrors((prev) => ({ ...prev, maintenance: '' }));
+                          }}
                           className={`py-1.5 px-4 rounded-xl border text-xs font-bold transition cursor-pointer ${
                             maintenanceOption === opt
                               ? 'bg-[#0b2545] text-white border-[#0b2545] shadow-xs'
@@ -2227,23 +2309,34 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         <input
                           type="number"
                           value={extraMaintenanceAmount}
-                          onChange={(e) => setExtraMaintenanceAmount(e.target.value)}
+                          onChange={(e) => {
+                            setExtraMaintenanceAmount(e.target.value);
+                            if (stepErrors.maintenance) setStepErrors((prev) => ({ ...prev, maintenance: '' }));
+                          }}
                           placeholder="Extra ₹/month"
-                          className="w-36 px-3 py-1.5 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                          className={`w-36 px-3 py-1.5 rounded-xl border bg-white text-xs font-semibold ${
+                            stepErrors.maintenance ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                          }`}
                         />
                       )}
                     </div>
+                    {stepErrors.maintenance && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.maintenance}</p>
+                    )}
                   </div>
 
                   {/* 4. Electricity */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                      4. Electricity
+                      4. Electricity <span className="text-rose-500">*</span>
                     </label>
                     <div className="flex flex-wrap items-center gap-3">
                       <button
                         type="button"
-                        onClick={() => setElectricityOption('Included')}
+                        onClick={() => {
+                          setElectricityOption('Included');
+                          if (stepErrors.electricity) setStepErrors((prev) => ({ ...prev, electricity: '' }));
+                        }}
                         className={`py-1.5 px-4 rounded-xl border text-xs font-bold transition cursor-pointer ${
                           electricityOption === 'Included'
                             ? 'bg-[#0b2545] text-white border-[#0b2545] shadow-xs'
@@ -2254,7 +2347,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setElectricityOption('Excluded')}
+                        onClick={() => {
+                          setElectricityOption('Excluded');
+                          if (stepErrors.electricity) setStepErrors((prev) => ({ ...prev, electricity: '' }));
+                        }}
                         className={`py-1.5 px-4 rounded-xl border text-xs font-bold transition cursor-pointer ${
                           electricityOption === 'Excluded'
                             ? 'bg-[#0b2545] text-white border-[#0b2545] shadow-xs'
@@ -2270,26 +2366,37 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                           <input
                             type="number"
                             value={electricityUnitRate}
-                            onChange={(e) => setElectricityUnitRate(e.target.value)}
-                            className="w-16 px-2 py-1.5 rounded-xl border border-[#d8cba9] bg-white text-center font-bold"
+                            onChange={(e) => {
+                              setElectricityUnitRate(e.target.value);
+                              if (stepErrors.electricity) setStepErrors((prev) => ({ ...prev, electricity: '' }));
+                            }}
+                            className={`w-16 px-2 py-1.5 rounded-xl border bg-white text-center font-bold ${
+                              stepErrors.electricity ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                            }`}
                           />
                           <span className="text-slate-600">per unit &amp; Monthly Pay</span>
                         </div>
                       )}
                     </div>
+                    {stepErrors.electricity && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.electricity}</p>
+                    )}
                   </div>
 
                   {/* 5. Water Charges */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                      5. Water Charges
+                      5. Water Charges <span className="text-rose-500">*</span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                       {['Included', 'Exclude (Depending on Headcount/Roommates)'].map((opt) => (
                         <button
                           key={opt}
                           type="button"
-                          onClick={() => setWaterOption(opt)}
+                          onClick={() => {
+                            setWaterOption(opt);
+                            if (stepErrors.water) setStepErrors((prev) => ({ ...prev, water: '' }));
+                          }}
                           className={`py-2 px-3 rounded-xl border font-bold text-center transition cursor-pointer ${
                             waterOption === opt
                               ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
@@ -2300,19 +2407,25 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         </button>
                       ))}
                     </div>
+                    {stepErrors.water && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.water}</p>
+                    )}
                   </div>
 
                   {/* 6. WiFi Charges */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                      6. WiFi Charges
+                      6. WiFi Charges <span className="text-rose-500">*</span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                       {['Included', 'Exclude (Depending on Headcount/Roommates)'].map((opt) => (
                         <button
                           key={opt}
                           type="button"
-                          onClick={() => setWifiOption(opt)}
+                          onClick={() => {
+                            setWifiOption(opt);
+                            if (stepErrors.wifi) setStepErrors((prev) => ({ ...prev, wifi: '' }));
+                          }}
                           className={`py-2 px-3 rounded-xl border font-bold text-center transition cursor-pointer ${
                             wifiOption === opt
                               ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
@@ -2323,38 +2436,52 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         </button>
                       ))}
                     </div>
+                    {stepErrors.wifi && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.wifi}</p>
+                    )}
                   </div>
 
                   {/* 7. Minimum Stay (Months) */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1">
-                      7. Minimum Stay (in Months)
+                      7. Minimum Stay (in Months) <span className="text-rose-500">*</span>
                     </label>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
                         value={minimumStayMonths}
-                        onChange={(e) => setMinimumStayMonths(e.target.value)}
+                        onChange={(e) => {
+                          setMinimumStayMonths(e.target.value);
+                          if (stepErrors.minimumStay) setStepErrors((prev) => ({ ...prev, minimumStay: '' }));
+                        }}
                         placeholder="e.g. 6"
-                        className="w-32 px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
+                        className={`w-32 px-3 py-2 rounded-xl border bg-white text-xs font-semibold ${
+                          stepErrors.minimumStay ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                        }`}
                       />
                       <span className="text-xs font-semibold text-slate-500">
                         (0 = no minimum stay, 1 = 1 month, 6 = 6 months etc.)
                       </span>
                     </div>
+                    {stepErrors.minimumStay && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.minimumStay}</p>
+                    )}
                   </div>
 
                   {/* 8. Consideration Limit (Due Rent Payment) */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                      8. Consideration Limit (Due Rent Payment Grace Period)
+                      8. Consideration Limit (Due Rent Payment Grace Period) <span className="text-rose-500">*</span>
                     </label>
                     <div className="flex flex-wrap gap-2 text-xs">
                       {['1 Month', '2 Months', '3 Months', '4 Months', '5 Months', '6+ Months'].map((limit) => (
                         <button
                           key={limit}
                           type="button"
-                          onClick={() => setDueGraceLimit(limit)}
+                          onClick={() => {
+                            setDueGraceLimit(limit);
+                            if (stepErrors.dueGraceLimit) setStepErrors((prev) => ({ ...prev, dueGraceLimit: '' }));
+                          }}
                           className={`py-1.5 px-3 rounded-xl border font-bold transition cursor-pointer ${
                             dueGraceLimit === limit
                               ? 'bg-[#FF9A1F] text-white border-[#FF9A1F] shadow-xs'
@@ -2365,6 +2492,9 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         </button>
                       ))}
                     </div>
+                    {stepErrors.dueGraceLimit && (
+                      <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.dueGraceLimit}</p>
+                    )}
                   </div>
 
                   {/* 9. Furnishing Amenities (Shown ONLY when Semi-furnished or Fully furnished) */}

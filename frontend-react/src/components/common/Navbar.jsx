@@ -239,7 +239,7 @@ export default function Navbar({
       try {
         const cart = JSON.parse(localStorage.getItem('prent_service_cart') || '{}');
         setServiceCartCount(Object.values(cart).reduce((a, b) => a + Number(b || 0), 0));
-      } catch {}
+      } catch { }
     };
     window.addEventListener('prent_cart_updated', handleCartSync);
     window.addEventListener('storage', handleCartSync);
@@ -337,7 +337,7 @@ export default function Navbar({
           if (Array.isArray(localNotifs)) combined = [...localNotifs];
         }
       }
-    } catch {}
+    } catch { }
 
     const token = localStorage.getItem('prent_token');
     if (token) {
@@ -353,7 +353,7 @@ export default function Navbar({
             }
           }
         }
-      } catch {}
+      } catch { }
     }
 
     // ২. এডমিনের কাছে যেন কোনোভাবেই টেন্যান্ট/ওনারের পেনাল্টি নোটিফিকেশন না আসে
@@ -400,7 +400,7 @@ export default function Navbar({
           const dismissedIds = new Set(dismissed.map(String));
           combined = combined.filter((notification) => !dismissedIds.has(String(notification.id)));
         }
-      } catch {}
+      } catch { }
     }
 
     setNotifications(combined);
@@ -423,7 +423,7 @@ export default function Navbar({
       const dismissed = Array.isArray(current) ? current.map(String) : [];
       if (!dismissed.includes(notificationId)) dismissed.push(notificationId);
       localStorage.setItem(key, JSON.stringify(dismissed.slice(-200)));
-    } catch {}
+    } catch { }
   };
 
   useEffect(() => {
@@ -539,14 +539,14 @@ export default function Navbar({
         saved.unshift(loc);
         localStorage.setItem(key, JSON.stringify(saved.slice(0, 6)));
       }
-    } catch {}
+    } catch { }
     if (onSelectLocation) onSelectLocation(loc);
     if (closeDropdown) setLocationOpen(false);
   };
 
   useEffect(() => {
     let hasSavedCity = false;
-    try { hasSavedCity = Boolean(localStorage.getItem('prent_selected_location')); } catch {}
+    try { hasSavedCity = Boolean(localStorage.getItem('prent_selected_location')); } catch { }
     if (hasSavedCity || !navigator.geolocation) return undefined;
 
     navigator.geolocation.getCurrentPosition(
@@ -557,12 +557,12 @@ export default function Navbar({
             if (manualLocationSelection.current) return;
             const city = data.city || data.locality || 'Kolkata';
             setSelectedLocationName(city);
-            try { localStorage.setItem('prent_selected_location', city); } catch {}
+            try { localStorage.setItem('prent_selected_location', city); } catch { }
             onSelectLocation?.(city);
           })
-          .catch(() => {});
+          .catch(() => { });
       },
-      () => {},
+      () => { },
       { timeout: 6000, maximumAge: 300000 }
     );
     return undefined;
@@ -1582,7 +1582,7 @@ export default function Navbar({
                     <ul className="nav-mega-list">
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={handleProtectedPostProperty}>
-                          🏗️ Post New Projects &amp; Bulk Units
+                          Post New Projects &amp; Bulk Units
                         </button>
                       </li>
                       <li>
@@ -1597,7 +1597,7 @@ export default function Navbar({
                       </li>
                       <li>
                         <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in.'); return; } setShowMyPropertiesModal(true); }}>
-                          ✅ Project Profile &amp; Verification
+                          Project Profile &amp; Verification
                         </button>
                       </li>
                     </ul>
@@ -1759,13 +1759,13 @@ export default function Navbar({
                       setUnreadCount(0);
                       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
                       try {
-                        api.post('/notifications/read').catch(() => {});
+                        api.post('/notifications/read').catch(() => { });
                         const userKey = user?.id ? `prent_user_notifications_${user.id}` : null;
                         if (userKey) {
                           const local = JSON.parse(localStorage.getItem(userKey) || '[]');
                           localStorage.setItem(userKey, JSON.stringify(local.map((n) => ({ ...n, is_read: true }))));
                         }
-                      } catch {}
+                      } catch { }
                     }
                   }}
                   className="pk-nav-icon-btn"

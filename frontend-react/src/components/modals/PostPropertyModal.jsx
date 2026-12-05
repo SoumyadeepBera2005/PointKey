@@ -195,8 +195,8 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   // 7. Minimum Stay (Months) - 0 = no minimum stay
   const [minimumStayMonths, setMinimumStayMonths] = useState('6');
 
-  // 8. Consideration Limit (Due Rent Payment Grace Period)
-  const [dueGraceLimit, setDueGraceLimit] = useState('1 Month');
+  // 8. Consideration Limit (Due Rent Payment Grace Period in Months)
+  const [dueGraceLimit, setDueGraceLimit] = useState('1');
 
   // Additional Doc Fields (Furnishing items, Other rooms, Parking, Notice, House Rules, YouTube)
   const [furnishingItems, setFurnishingItems] = useState([]);
@@ -555,8 +555,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     if (minimumStayMonths === '' || Number(minimumStayMonths) < 0) {
       errors.minimumStay = 'Minimum stay (in months) is required (enter 0 if none).';
     }
-    if (!dueGraceLimit) {
-      errors.dueGraceLimit = 'Please select Consideration Limit.';
+    if (dueGraceLimit === '' || Number(dueGraceLimit) < 0) {
+      errors.dueGraceLimit = 'Consideration Limit (in months) is required (enter 0 if none).';
+    }
+    if ((furnishing === 'Semi-furnished' || furnishing === 'Fully furnished') && furnishingItems.length === 0) {
+      errors.furnishingItems = 'Please select or add at least 1 furnishing amenity.';
+    }
+    if (!houseRulesMap.pets || !houseRulesMap.visitors || !houseRulesMap.smoking || !houseRulesMap.alcohol || !houseRulesMap.party || !lastEntryTime) {
+      errors.someRules = 'Please complete all options in Some Rules.';
     }
     setStepErrors(errors);
     if (Object.keys(errors).length > 0) {
@@ -783,7 +789,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       wifi_charges: wifiOption,
       contract_months: Number(minimumStayMonths) || 0,
       minimum_stay_months: Number(minimumStayMonths) || 0,
-      consideration_limit: dueGraceLimit,
+      consideration_limit: `${dueGraceLimit} ${Number(dueGraceLimit) === 1 ? 'Month' : 'Months'}`,
 
       // Media & Documents
       cover_url: coverUrl,
@@ -856,7 +862,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         water: waterOption,
         wifi: wifiOption,
         minimum_stay: minimumStayMonths,
-        grace_period: dueGraceLimit,
+        grace_period: `${dueGraceLimit} ${Number(dueGraceLimit) === 1 ? 'Month' : 'Months'}`,
         furnishing_items: furnishingItems,
         other_rooms: otherRooms,
         covered_parking: coveredParking,
@@ -2470,39 +2476,40 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
                   {/* 8. Consideration Limit (Due Rent Payment) */}
                   <div>
-                    <label className="block text-xs font-black text-[#17324D] mb-1.5">
-                      8. Consideration Limit (Due Rent Payment Grace Period) <span className="text-rose-500">*</span>
+                    <label className="block text-xs font-black text-[#17324D] mb-1">
+                      8. Consideration Limit (Due Rent Payment Grace Period in Months) <span className="text-rose-500">*</span>
                     </label>
-                    <div className="flex flex-wrap gap-2 text-xs">
-                      {['1 Month', '2 Months', '3 Months', '4 Months', '5 Months', '6+ Months'].map((limit) => (
-                        <button
-                          key={limit}
-                          type="button"
-                          onClick={() => {
-                            setDueGraceLimit(limit);
-                            if (stepErrors.dueGraceLimit) setStepErrors((prev) => ({ ...prev, dueGraceLimit: '' }));
-                          }}
-                          className={`py-1.5 px-3 rounded-xl border font-bold transition cursor-pointer ${
-                            dueGraceLimit === limit
-                              ? 'bg-[#FF9A1F] text-white border-[#FF9A1F] shadow-xs'
-                              : 'bg-white text-[#17324D] border-[#d8cba9] hover:bg-[#f6efdf]'
-                          }`}
-                        >
-                          {limit}
-                        </button>
-                      ))}
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        value={dueGraceLimit}
+                        onChange={(e) => {
+                          setDueGraceLimit(e.target.value);
+                          if (stepErrors.dueGraceLimit) setStepErrors((prev) => ({ ...prev, dueGraceLimit: '' }));
+                        }}
+                        placeholder="e.g. 1"
+                        className={`w-32 px-3 py-2 rounded-xl border bg-white text-xs font-semibold ${
+                          stepErrors.dueGraceLimit ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                        }`}
+                      />
+                      <span className="text-xs font-semibold text-slate-500">
+                        (0 = no grace period, 1 = 1 month, 2 = 2 months etc.)
+                      </span>
                     </div>
                     {stepErrors.dueGraceLimit && (
                       <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.dueGraceLimit}</p>
                     )}
                   </div>
 
-                  {/* 9. Furnishing Amenities (Shown ONLY when Semi-furnished or Fully furnished) */}
+                  {/* 9. Furnishing Amenities (Shown ONLY when Semi-furnished or Fully furnished - Required) */}
                   {(furnishing === 'Semi-furnished' || furnishing === 'Fully furnished') && (
-                    <div className="p-4 rounded-2xl bg-white border border-[#e5dac4] space-y-3">
+                    <div className={`p-4 rounded-2xl bg-white border space-y-3 ${
+                      stepErrors.furnishingItems ? 'border-rose-500 bg-rose-50/20' : 'border-[#e5dac4]'
+                    }`}>
                       <div>
                         <label className="block text-xs font-black text-[#17324D] mb-2">
-                          9. Furnishing Amenities <span className="text-slate-400 font-semibold">(Optional)</span>
+                          9. Furnishing Amenities <span className="text-rose-500">*</span>
                         </label>
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
                           {[...new Set(['AC', 'TV', 'Beds', 'Wardrobe', 'Light', 'Fans', 'Geyser', 'Fridge', 'Curtains', 'Study Table', ...customFurnishingList])].map((item) => {
@@ -2515,6 +2522,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                   onChange={(e) => {
                                     if (e.target.checked) setFurnishingItems([...furnishingItems, item]);
                                     else setFurnishingItems(furnishingItems.filter((x) => x !== item));
+                                    if (stepErrors.furnishingItems) setStepErrors((prev) => ({ ...prev, furnishingItems: '' }));
                                   }}
                                   className="rounded text-[#1f4d3f]"
                                 />
@@ -2523,6 +2531,9 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                             );
                           })}
                         </div>
+                        {stepErrors.furnishingItems && (
+                          <p className="text-rose-600 text-[11px] font-bold mt-2">⚠️ {stepErrors.furnishingItems}</p>
+                        )}
                       </div>
 
                       <div className="flex gap-2 pt-1">
@@ -2563,7 +2574,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div className="p-4 rounded-2xl bg-white border border-[#e5dac4] space-y-4">
                     <div className="space-y-2">
                       <label className="block text-xs font-black text-[#17324D]">
-                        Some Rules <span className="text-slate-400 font-semibold">(Optional)</span>
+                        Some Rules <span className="text-rose-500">*</span>
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         {[

@@ -576,7 +576,13 @@ export default function Navbar({
     if (nameStr) return nameStr.slice(0, 2).toUpperCase();
     return 'U';
   })();
-  const profileDisplayName = user?.email?.split('@')[0] || user?.full_name || user?.name || 'User';
+  const rawFullName = String(user?.full_name || user?.name || '').trim();
+  const isAutoPlaceholderName = !rawFullName || /^(user(\s*\d+)?|tenant|owner|member)$/i.test(rawFullName);
+  const profileDisplayName =
+    (isAutoPlaceholderName ? user?.email?.split('@')[0] : rawFullName) ||
+    user?.email?.split('@')[0] ||
+    rawFullName ||
+    'User';
   const nearbyCityOptions = CITY_AREAS[selectedLocationName] || [];
 
   return (
@@ -1924,7 +1930,7 @@ export default function Navbar({
                       <b style={{ fontSize: '13px', color: '#0b2545', display: 'block' }}>
                         Profile
                       </b>
-                      <small style={{ color: '#64748b', fontSize: '11px' }}>Hi {user.full_name || profileDisplayName}</small>
+                      <small style={{ color: '#64748b', fontSize: '11px' }}>Hi {profileDisplayName}</small>
                     </div>
 
                     {user.role === 'ADMIN' && (

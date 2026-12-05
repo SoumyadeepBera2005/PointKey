@@ -1573,12 +1573,16 @@ export default function TenantHome() {
           overflow: visible;
           --mx: 50%;
           --my: 50%;
-          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.25s ease;
+          background: #f8fafc;
+          color: #0b2545;
+          border: 1px solid #e2e8f0;
+          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease;
         }
         .pk-ai-search-btn::before {
           content: '';
           position: absolute;
-          inset: -4px;
+          inset: -5px;
           border-radius: inherit;
           background: conic-gradient(
             from 0deg at var(--mx) var(--my),
@@ -1589,11 +1593,11 @@ export default function TenantHome() {
             #a855f7,
             #4285f4
           );
-          -webkit-mask: radial-gradient(78px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.45) 48%, transparent 82%);
-          mask: radial-gradient(78px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.45) 48%, transparent 82%);
-          filter: blur(7px);
+          -webkit-mask: radial-gradient(88px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.5) 48%, transparent 82%);
+          mask: radial-gradient(88px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.5) 48%, transparent 82%);
+          filter: blur(8px);
           opacity: 0;
-          z-index: -1;
+          z-index: -2;
           pointer-events: none;
           transition: opacity 0.22s ease;
         }
@@ -1604,50 +1608,40 @@ export default function TenantHome() {
           border-radius: inherit;
           padding: 2px;
           background: radial-gradient(
-            66px circle at var(--mx) var(--my),
-            #ffffff 0%,
-            #fbbc05 22%,
-            #34a853 46%,
-            #4285f4 70%,
-            #ea4335 90%,
+            75px circle at var(--mx) var(--my),
+            #ea4335 0%,
+            #fbbc05 28%,
+            #34a853 55%,
+            #4285f4 80%,
             transparent 100%
           );
           -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
           -webkit-mask-composite: xor;
           mask-composite: exclude;
           opacity: 0;
-          z-index: 1;
+          z-index: -1;
           pointer-events: none;
           transition: opacity 0.2s ease;
         }
         .pk-ai-search-btn:hover {
-          transform: translateY(-1px) scale(1.03);
+          background: #ffffff;
+          border-color: transparent;
+          transform: translateY(-1px);
         }
         .pk-ai-search-btn:hover::before {
-          opacity: 0.95;
+          opacity: 0.9;
         }
         .pk-ai-search-btn:hover::after {
           opacity: 1;
         }
-        .pk-ai-search-btn .pk-ai-search-sheen {
-          position: absolute;
-          inset: 0;
-          border-radius: inherit;
-          background: radial-gradient(52px circle at var(--mx) var(--my), rgba(255, 255, 255, 0.34), transparent 72%);
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.2s ease;
-        }
-        .pk-ai-search-btn:hover .pk-ai-search-sheen {
-          opacity: 1;
-        }
-        .pk-ai-search-btn i {
+        .pk-ai-search-btn i,
+        .pk-ai-search-btn span {
           position: relative;
           z-index: 2;
           transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .pk-ai-search-btn:hover i {
-          transform: scale(1.12) rotate(-6deg);
+          transform: scale(1.1);
         }
 
         .pk-search-input-wrap {
@@ -2894,11 +2888,11 @@ export default function TenantHome() {
                 e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
               }}
               onClick={() => { setShowLocationSuggestions(false); scrollToListings(); }}
-              className="pk-ai-search-btn col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-[#FF9A1F] text-white shadow-md hover:bg-[#ea8408] sm:mt-0 sm:ml-2 sm:w-auto sm:px-6 cursor-pointer"
+              className="pk-ai-search-btn col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full px-5 text-xs font-bold sm:mt-0 sm:ml-2 sm:w-auto sm:min-w-[112px] sm:text-sm cursor-pointer"
               aria-label="Search Properties"
             >
-              <span className="pk-ai-search-sheen" aria-hidden="true" />
-              <i className="fa-solid fa-magnifying-glass text-sm"></i>
+              <i className="fa-solid fa-magnifying-glass text-xs sm:text-sm"></i>
+              <span>Search</span>
             </button>
           </div>
         </div>
@@ -3039,12 +3033,11 @@ export default function TenantHome() {
                   setShowLocationSuggestions(false);
                   scrollToListings();
                 }}
-                className="pk-ai-search-btn w-full sm:w-auto shrink-0 h-10 sm:h-11 px-6 rounded-xl sm:rounded-full bg-[#FF9A1F] hover:bg-[#ea8408] text-white font-black text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                className="pk-ai-search-btn w-full sm:w-auto sm:min-w-[116px] shrink-0 h-10 sm:h-11 px-5 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                 aria-label="Search Properties"
               >
-                <span className="pk-ai-search-sheen" aria-hidden="true" />
-                <i className="fa-solid fa-magnifying-glass text-sm"></i>
-                <span className="relative z-[2] sm:hidden">Search Properties</span>
+                <i className="fa-solid fa-magnifying-glass text-xs sm:text-sm"></i>
+                <span>Search</span>
               </button>
             </div>
           </div>

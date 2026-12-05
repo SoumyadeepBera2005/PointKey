@@ -249,6 +249,103 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
   const [inputText, setInputText] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Movable robot position + welcome wave + drag animation state
+  const [botPos, setBotPos] = useState(() => {
+    if (typeof window === 'undefined') return { x: 24, y: 24, isDefault: true };
+    const isMobile = window.innerWidth <= 768;
+    return {
+      x: Math.max(12, window.innerWidth - (isMobile ? 84 : 110)),
+      y: Math.max(80, window.innerHeight - (isMobile ? 148 : 120)),
+      isDefault: false,
+    };
+  });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragTilt, setDragTilt] = useState(0);
+  const [isWelcoming, setIsWelcoming] = useState(true);
+  const [showWelcomeBubble, setShowWelcomeBubble] = useState(true);
+  const dragStateRef = useRef({ active: false, startX: 0, startY: 0, origX: 0, origY: 0, moved: false, lastX: 0 });
+
+  useEffect(() => {
+    const t1 = window.setTimeout(() => {
+      setIsWelcoming(false);
+      setShowWelcomeBubble(false);
+    }, 4800);
+    return () => window.clearTimeout(t1);
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => {
+      setBotPos((prev) => ({
+        x: Math.min(Math.max(8, prev.x), Math.max(8, window.innerWidth - 96)),
+        y: Math.min(Math.max(72, prev.y), Math.max(72, window.innerHeight - 108)),
+        isDefault: prev.isDefault,
+      }));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    const handlePointerMove = (e) => {
+      const ds = dragStateRef.current;
+      if (!ds.active) return;
+      const dx = e.clientX - ds.startX;
+      const dy = e.clientY - ds.startY;
+      if (!ds.moved && Math.hypot(dx, dy) > 6) {
+        ds.moved = true;
+        setIsDragging(true);
+        setShowWelcomeBubble(false);
+      }
+      if (ds.moved) {
+        const vx = e.clientX - ds.lastX;
+        ds.lastX = e.clientX;
+        setDragTilt(Math.max(-16, Math.min(16, vx * 1.4)));
+        const maxX = Math.max(8, window.innerWidth - 92);
+        const maxY = Math.max(72, window.innerHeight - 104);
+        setBotPos({
+          x: Math.min(Math.max(8, ds.origX + dx), maxX),
+          y: Math.min(Math.max(72, ds.origY + dy), maxY),
+          isDefault: false,
+        });
+      }
+    };
+
+    const handlePointerUp = () => {
+      const ds = dragStateRef.current;
+      if (!ds.active) return;
+      const wasMoved = ds.moved;
+      ds.active = false;
+      ds.moved = false;
+      setIsDragging(false);
+      setDragTilt(0);
+      if (!wasMoved) {
+        handleOpen();
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  });
+
+  const handleBotPointerDown = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    dragStateRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      origX: botPos.x,
+      origY: botPos.y,
+      moved: false,
+    };
+  };
+
   const setChatLanguage = useCallback((nextLang) => {
     const valid = ['en', 'bn', 'hi'].includes(nextLang) ? nextLang : 'en';
     langRef.current = valid;
@@ -1486,60 +1583,164 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
     showMainMenu(detectedLang);
   };
 
+  const openOnLeft = typeof window !== 'undefined' ? botPos.x > window.innerWidth / 2 : true;
+  const openAbove = typeof window !== 'undefined' ? botPos.y > window.innerHeight / 2 : true;
+
   return (
-    <div className="pointkey-homemate-wrap">
+    <div
+      className="pointkey-homemate-wrap"
+      style={{
+        left: `${botPos.x}px`,
+        top: `${botPos.y}px`,
+        right: 'auto',
+        bottom: 'auto',
+      }}
+    >
       <style>{`
         .pointkey-homemate-wrap {
           position: fixed;
-          right: 24px;
-          bottom: 24px;
           z-index: 99999;
           font-family: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+          user-select: none;
         }
 
-        .homemate-btn {
-          min-width: 60px;
-          height: 56px;
+        .homemate-robot-btn {
+          position: relative;
+          width: 82px;
+          height: 92px;
+          padding: 0;
           border: 0;
-          border-radius: 32px;
-          padding: 0 20px;
-          background: linear-gradient(135deg, #1f4d3f 0%, #15382e 100%);
-          color: #fff;
-          font-size: 15px;
-          font-weight: 700;
-          cursor: pointer;
-          box-shadow: 0 10px 28px rgba(20, 20, 20, 0.35);
-          transition: transform .2s, box-shadow .2s;
+          background: transparent;
+          cursor: grab;
+          touch-action: none;
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 9px;
+          outline: none;
+          transition: transform 0.18s ease;
+        }
+        .homemate-robot-btn:active,
+        .homemate-robot-btn.is-dragging {
+          cursor: grabbing;
+        }
+        .homemate-robot-btn:hover:not(.is-dragging) {
+          transform: scale(1.07);
         }
 
-        .homemate-btn:hover {
-          transform: translateY(-2px) scale(1.03);
-          box-shadow: 0 14px 34px rgba(20, 20, 20, 0.45);
+        .homemate-robot-svg {
+          width: 82px;
+          height: 92px;
+          overflow: visible;
+          filter: drop-shadow(0 8px 16px rgba(11, 37, 69, 0.22));
         }
 
-        .homemate-btn .chat-icon {
-          font-size: 20px;
+        .robot-float-group {
+          animation: robotFloat 3s ease-in-out infinite;
+          transform-origin: center center;
+        }
+        .is-dragging .robot-float-group {
+          animation: none;
         }
 
-        .homemate-btn .chat-label {
-          font-size: 13px;
-          font-weight: 800;
-          letter-spacing: .02em;
+        .robot-head-group {
+          transform-origin: 60px 56px;
+          animation: robotHeadIdle 6.5s ease-in-out infinite;
+        }
+        .is-welcoming .robot-head-group {
+          animation: robotHeadWelcome 1.4s ease-in-out infinite;
+        }
+        .is-dragging .robot-head-group {
+          animation: robotHeadDrag 0.45s ease-in-out infinite alternate;
+        }
+
+        .robot-arm-left {
+          transform-origin: 36px 65px;
+          transition: transform 0.2s ease;
+        }
+        .robot-arm-right {
+          transform-origin: 84px 65px;
+          transition: transform 0.2s ease;
+        }
+        .is-welcoming .robot-arm-right {
+          animation: robotWaveRight 0.55s ease-in-out infinite alternate;
+        }
+        .is-dragging .robot-arm-left {
+          animation: robotArmDragLeft 0.32s ease-in-out infinite alternate;
+        }
+        .is-dragging .robot-arm-right {
+          animation: robotArmDragRight 0.32s ease-in-out infinite alternate;
+        }
+
+        .robot-eye {
+          transform-origin: center center;
+          transform-box: fill-box;
+          animation: robotBlink 4.6s infinite;
+        }
+
+        .homemate-welcome-bubble {
+          position: absolute;
+          bottom: 94px;
+          right: 6px;
+          background: #0b2545;
+          color: #ffffff;
+          font-size: 11px;
+          font-weight: 700;
+          padding: 7px 12px;
+          border-radius: 14px 14px 4px 14px;
           white-space: nowrap;
+          box-shadow: 0 8px 22px rgba(11, 37, 69, 0.28);
+          border: 1px solid rgba(91, 231, 255, 0.45);
+          pointer-events: auto;
+          cursor: pointer;
+          animation: bubblePop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes robotFloat {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-5px); }
+        }
+        @keyframes robotHeadIdle {
+          0%, 100% { transform: rotate(0deg) translateX(0px); }
+          20% { transform: rotate(-6deg) translateX(-2px); }
+          45% { transform: rotate(0deg) translateX(0px); }
+          65% { transform: rotate(6deg) translateX(2px); }
+          85% { transform: rotate(-2deg) translateX(0px); }
+        }
+        @keyframes robotHeadWelcome {
+          0%, 100% { transform: rotate(-5deg) translateY(0px); }
+          50% { transform: rotate(7deg) translateY(-2px); }
+        }
+        @keyframes robotHeadDrag {
+          0% { transform: rotate(-10deg) translateY(-2px); }
+          100% { transform: rotate(10deg) translateY(1px); }
+        }
+        @keyframes robotWaveRight {
+          0% { transform: rotate(-24deg); }
+          100% { transform: rotate(-62deg); }
+        }
+        @keyframes robotArmDragLeft {
+          0% { transform: rotate(12deg); }
+          100% { transform: rotate(42deg); }
+        }
+        @keyframes robotArmDragRight {
+          0% { transform: rotate(-12deg); }
+          100% { transform: rotate(-42deg); }
+        }
+        @keyframes robotBlink {
+          0%, 44%, 48%, 94%, 98%, 100% { transform: scaleY(1); }
+          46%, 96% { transform: scaleY(0.15); }
+        }
+        @keyframes bubblePop {
+          0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+          100% { opacity: 1; transform: translateY(0px) scale(1); }
         }
 
         /* CHAT WINDOW */
         .homemate-window {
-          position: absolute;
-          right: 0;
-          bottom: 72px;
+          position: fixed;
           width: 380px;
-          max-width: calc(100vw - 28px);
-          height: 580px;
+          max-width: calc(100vw - 24px);
+          height: min(560px, calc(100dvh - 110px));
           background: #fff;
           border: 1px solid #ebe1c9;
           border-radius: 20px;
@@ -1806,32 +2007,20 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
         }
 
         @media (max-width: 768px) {
-          .pointkey-homemate-wrap {
-            right: 12px;
-            bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);
-          }
           .homemate-window {
-            width: calc(100vw - 24px);
+            width: calc(100vw - 20px);
             max-width: 420px;
-            height: min(520px, calc(100dvh - 145px));
-            bottom: 58px;
-            right: 0;
+            height: min(510px, calc(100dvh - 140px));
             border-radius: 18px;
           }
           .homemate-input {
             font-size: 16px;
             padding: 9px 12px;
           }
-          .homemate-btn {
-            width: 48px;
-            height: 48px;
-            min-width: 48px;
-            padding: 0;
-            border-radius: 50%;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-          }
-          .homemate-btn .chat-label {
-            display: none;
+          .homemate-robot-btn,
+          .homemate-robot-svg {
+            width: 68px;
+            height: 76px;
           }
         }
 
@@ -2081,7 +2270,15 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
 
       {/* CHAT WINDOW */}
       {isOpen && (
-        <div className="homemate-window">
+        <div
+          className="homemate-window"
+          style={{
+            left: openOnLeft ? 'auto' : '12px',
+            right: openOnLeft ? '12px' : 'auto',
+            bottom: openAbove ? '96px' : 'auto',
+            top: openAbove ? 'auto' : '84px',
+          }}
+        >
           <div className="homemate-head">
             <div className="homemate-avatar">pR</div>
             <div>
@@ -2374,14 +2571,123 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
         </div>
       )}
 
-      {/* FLOATING ACTION BUTTON */}
+      {/* WELCOME BUBBLE ON FIRST VISIT */}
+      {!isOpen && showWelcomeBubble && (
+        <div
+          className="homemate-welcome-bubble"
+          onClick={handleOpen}
+          role="button"
+          tabIndex={0}
+        >
+          Hi! 👋 Welcome to PointKey
+        </div>
+      )}
+
+      {/* MOVABLE 3D-STYLE ROBOT LAUNCHER (TRANSPARENT BACKGROUND) */}
       <button
-        className="homemate-btn"
-        onClick={handleOpen}
-        aria-label="Open NestAI Assistant"
+        type="button"
+        className={`homemate-robot-btn ${isDragging ? 'is-dragging' : ''} ${isWelcoming && !isOpen ? 'is-welcoming' : ''}`}
+        onPointerDown={handleBotPointerDown}
+        aria-label="Open NestAI Robot Assistant (Drag to move)"
+        title="Click to chat · Drag to move"
+        style={{
+          transform: isDragging ? `rotate(${dragTilt}deg) scale(1.06)` : undefined,
+        }}
       >
-        <span className="chat-icon">💬</span>
-        <span className="chat-label">Ask NestAI</span>
+        <svg
+          viewBox="0 0 120 132"
+          className="homemate-robot-svg"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="pkRobotShell" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="55%" stopColor="#e5ecf4" />
+              <stop offset="100%" stopColor="#b8c4d6" />
+            </linearGradient>
+            <linearGradient id="pkRobotBody" x1="15%" y1="0%" x2="85%" y2="100%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="50%" stopColor="#e8eef6" />
+              <stop offset="100%" stopColor="#b4c0d2" />
+            </linearGradient>
+            <radialGradient id="pkRobotVisor" cx="50%" cy="40%" r="65%">
+              <stop offset="0%" stopColor="#123047" />
+              <stop offset="100%" stopColor="#07121d" />
+            </radialGradient>
+            <linearGradient id="pkRobotArm" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#f5f8fc" />
+              <stop offset="100%" stopColor="#c3cddc" />
+            </linearGradient>
+          </defs>
+
+          {/* Ground shadow */}
+          <ellipse cx="60" cy="122" rx="20" ry="4" fill="rgba(15, 23, 42, 0.18)" />
+
+          <g className="robot-float-group">
+            {/* Left Arm */}
+            <g className="robot-arm-left">
+              <path
+                d="M36 65 C24 67, 17 85, 21 97 C24 104, 32 103, 35 95 C38 87, 39 74, 36 65 Z"
+                fill="url(#pkRobotArm)"
+              />
+            </g>
+
+            {/* Right Arm (waves on welcome & swings on drag) */}
+            <g className="robot-arm-right">
+              <path
+                d="M84 65 C96 67, 103 85, 99 97 C96 104, 88 103, 85 95 C82 87, 81 74, 84 65 Z"
+                fill="url(#pkRobotArm)"
+              />
+            </g>
+
+            {/* Floating Torso */}
+            <path
+              d="M36 62 C36 56, 84 56, 84 62 C85 88, 76 109, 60 109 C44 109, 35 88, 36 62 Z"
+              fill="url(#pkRobotBody)"
+            />
+            {/* Gloss highlight on chest */}
+            <ellipse cx="47" cy="72" rx="6" ry="11" transform="rotate(-18 47 72)" fill="rgba(255,255,255,0.65)" />
+            {/* Chest seam */}
+            <path d="M37 83 L51 83 L53 86 L67 86 L69 83 L83 83" fill="none" stroke="#b3bfd0" strokeWidth="1.5" strokeLinecap="round" />
+
+            {/* Neck */}
+            <rect x="49" y="51" width="22" height="10" rx="5" fill="#bcc6d6" />
+
+            {/* Head Group (turns, tilts, nods) */}
+            <g className="robot-head-group">
+              {/* Top head cap */}
+              <rect x="47" y="13" width="26" height="9" rx="4.5" fill="url(#pkRobotShell)" />
+              {/* Left & right ear pods */}
+              <rect x="20" y="29" width="10" height="18" rx="5" fill="#c7d1e0" />
+              <rect x="90" y="29" width="10" height="18" rx="5" fill="#c7d1e0" />
+              {/* Outer head shell */}
+              <rect x="25" y="17" width="70" height="41" rx="18" fill="url(#pkRobotShell)" />
+              {/* Gloss highlight on forehead */}
+              <path d="M34 23 Q44 19 56 20" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="2.5" strokeLinecap="round" />
+              {/* Dark visor */}
+              <rect x="32" y="23" width="56" height="29" rx="13" fill="url(#pkRobotVisor)" />
+              {/* Happy glowing cyan eyes */}
+              <path
+                className="robot-eye"
+                d="M42 36 Q47 30 52 36 Z"
+                fill="#5be7ff"
+                style={{ filter: 'drop-shadow(0 0 4px rgba(91,231,255,0.85))' }}
+              />
+              <path
+                className="robot-eye"
+                d="M68 36 Q73 30 78 36 Z"
+                fill="#5be7ff"
+                style={{ filter: 'drop-shadow(0 0 4px rgba(91,231,255,0.85))' }}
+              />
+              {/* Happy smiling cyan mouth */}
+              <path
+                d="M55 41 Q60 47 65 41 Z"
+                fill="#5be7ff"
+                style={{ filter: 'drop-shadow(0 0 4px rgba(91,231,255,0.85))' }}
+              />
+            </g>
+          </g>
+        </svg>
       </button>
     </div>
   );

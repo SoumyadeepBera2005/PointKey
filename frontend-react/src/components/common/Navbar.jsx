@@ -651,7 +651,7 @@ export default function Navbar({
           height: 42px;
           width: 42px;
           padding: 0;
-          border-radius: 12px;
+          border-radius: 9999px;
           overflow: hidden;
           background: #ffffff;
           border: 1px solid rgba(255, 255, 255, 0.25);
@@ -697,7 +697,7 @@ export default function Navbar({
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          border-radius: 12px;
+          border-radius: 9999px;
           background: #153858;
           color: #ffffff;
           border: 1px solid rgba(255, 255, 255, 0.14);
@@ -761,7 +761,7 @@ export default function Navbar({
           gap: 7px;
           padding: 0 12px;
           border: 1px solid transparent;
-          border-radius: 12px;
+          border-radius: 9999px;
           background: transparent;
           color: #ffffff;
           font-size: 13px;
@@ -1004,7 +1004,7 @@ export default function Navbar({
           background: #FF9A1F;
           color: #ffffff;
           border: none;
-          border-radius: 12px;
+          border-radius: 9999px;
           padding: 9px 16px;
           font-size: 13px;
           font-weight: 800;
@@ -1034,7 +1034,7 @@ export default function Navbar({
           align-items: center;
           gap: 6px;
           padding: 8px 16px;
-          border-radius: 12px;
+          border-radius: 9999px;
           background: #ffffff;
           border: 1px solid rgba(255, 255, 255, 0.4);
           color: #0b2545;

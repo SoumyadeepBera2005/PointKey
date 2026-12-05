@@ -2721,7 +2721,7 @@ export default function TenantHome() {
         .pk-footer-inner { max-width: 1400px; margin: 0 auto; }
         .pk-footer-brand { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0 auto 42px; }
         .pk-footer-logo { display: flex; align-items: center; gap: 14px; }
-        .pk-footer-logo-mark { width: 72px; height: 72px; border-radius: 18px; background: #fff; padding: 7px; object-fit: contain; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+        .pk-footer-logo-mark { width: 72px; height: 72px; border-radius: 9999px; background: #fff; padding: 2px; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
         .pk-footer-brand-name { font-size: 36px; line-height: 1; font-weight: 800; letter-spacing: -.04em; color: #f8fafc; }
         .pk-footer-brand-name span { color: #f99b22; }
         .pk-footer-tag { margin-top: 16px; color: #f99b22; font-size: 12px; font-weight: 900; letter-spacing: .28em; }

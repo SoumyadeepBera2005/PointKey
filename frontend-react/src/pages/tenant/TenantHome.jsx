@@ -1567,6 +1567,89 @@ export default function TenantHome() {
           }
         }
 
+        .pk-ai-search-btn {
+          position: relative;
+          isolation: isolate;
+          overflow: visible;
+          --mx: 50%;
+          --my: 50%;
+          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.25s ease;
+        }
+        .pk-ai-search-btn::before {
+          content: '';
+          position: absolute;
+          inset: -4px;
+          border-radius: inherit;
+          background: conic-gradient(
+            from 0deg at var(--mx) var(--my),
+            #4285f4,
+            #34a853,
+            #fbbc05,
+            #ea4335,
+            #a855f7,
+            #4285f4
+          );
+          -webkit-mask: radial-gradient(78px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.45) 48%, transparent 82%);
+          mask: radial-gradient(78px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.45) 48%, transparent 82%);
+          filter: blur(7px);
+          opacity: 0;
+          z-index: -1;
+          pointer-events: none;
+          transition: opacity 0.22s ease;
+        }
+        .pk-ai-search-btn::after {
+          content: '';
+          position: absolute;
+          inset: -2px;
+          border-radius: inherit;
+          padding: 2px;
+          background: radial-gradient(
+            66px circle at var(--mx) var(--my),
+            #ffffff 0%,
+            #fbbc05 22%,
+            #34a853 46%,
+            #4285f4 70%,
+            #ea4335 90%,
+            transparent 100%
+          );
+          -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          -webkit-mask-composite: xor;
+          mask-composite: exclude;
+          opacity: 0;
+          z-index: 1;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+        }
+        .pk-ai-search-btn:hover {
+          transform: translateY(-1px) scale(1.03);
+        }
+        .pk-ai-search-btn:hover::before {
+          opacity: 0.95;
+        }
+        .pk-ai-search-btn:hover::after {
+          opacity: 1;
+        }
+        .pk-ai-search-btn .pk-ai-search-sheen {
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          background: radial-gradient(52px circle at var(--mx) var(--my), rgba(255, 255, 255, 0.34), transparent 72%);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+        }
+        .pk-ai-search-btn:hover .pk-ai-search-sheen {
+          opacity: 1;
+        }
+        .pk-ai-search-btn i {
+          position: relative;
+          z-index: 2;
+          transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .pk-ai-search-btn:hover i {
+          transform: scale(1.12) rotate(-6deg);
+        }
+
         .pk-search-input-wrap {
           flex: 1;
           display: flex;
@@ -2803,7 +2886,18 @@ export default function TenantHome() {
               </select>
             </div>
 
-            <button type="button" onClick={() => { setShowLocationSuggestions(false); scrollToListings(); }} className="col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-[#FF9A1F] text-white shadow-md transition hover:bg-[#ea8408] sm:mt-0 sm:ml-2 sm:w-auto sm:px-6" aria-label="Search Properties">
+            <button
+              type="button"
+              onMouseMove={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+                e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+              }}
+              onClick={() => { setShowLocationSuggestions(false); scrollToListings(); }}
+              className="pk-ai-search-btn col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-[#FF9A1F] text-white shadow-md hover:bg-[#ea8408] sm:mt-0 sm:ml-2 sm:w-auto sm:px-6 cursor-pointer"
+              aria-label="Search Properties"
+            >
+              <span className="pk-ai-search-sheen" aria-hidden="true" />
               <i className="fa-solid fa-magnifying-glass text-sm"></i>
             </button>
           </div>
@@ -2936,15 +3030,21 @@ export default function TenantHome() {
               {/* 5. Search Button */}
               <button
                 type="button"
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+                  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+                }}
                 onClick={() => {
                   setShowLocationSuggestions(false);
                   scrollToListings();
                 }}
-                className="w-full sm:w-auto shrink-0 h-10 sm:h-11 px-6 rounded-xl sm:rounded-full bg-[#FF9A1F] hover:bg-[#ea8408] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                className="pk-ai-search-btn w-full sm:w-auto shrink-0 h-10 sm:h-11 px-6 rounded-xl sm:rounded-full bg-[#FF9A1F] hover:bg-[#ea8408] text-white font-black text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 aria-label="Search Properties"
               >
+                <span className="pk-ai-search-sheen" aria-hidden="true" />
                 <i className="fa-solid fa-magnifying-glass text-sm"></i>
-                <span className="sm:hidden">Search Properties</span>
+                <span className="relative z-[2] sm:hidden">Search Properties</span>
               </button>
             </div>
           </div>

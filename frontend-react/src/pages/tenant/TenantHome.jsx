@@ -1282,6 +1282,13 @@ export default function TenantHome() {
         .hero-slide:nth-child(6) { animation-delay: 28.2s; }
         .hero-slide:nth-child(7) { animation-delay: 34.2s; }
 
+        @media (max-width: 640px) {
+          .hero-slide {
+            background-position: center center !important;
+            background-size: cover;
+          }
+        }
+
         @keyframes heroFade {
           0%   { opacity: 0; transform: scale(1.02); }
           4%   { opacity: 1; }
@@ -1562,8 +1569,8 @@ export default function TenantHome() {
           }
 
           .pk-sticky-card {
-            border-radius: 24px;
-            padding: 8px;
+            border-radius: 999px;
+            padding: 5px 6px;
           }
         }
 
@@ -2813,15 +2820,15 @@ export default function TenantHome() {
         aria-hidden={!isSearchSticky}
       >
         <div className="pk-sticky-card">
-          <div className="grid w-full grid-cols-2 items-center sm:flex">
-            <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-1.5 px-3 py-2 sm:border-r sm:border-slate-200 sm:px-4">
-              <button type="button" onClick={useCurrentLocation} disabled={isFetchingCurrentLocation} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50" aria-label="Use my current location" title={isFetchingCurrentLocation ? 'Getting your location…' : 'Use my current location'}>
-                {isFetchingCurrentLocation ? <i className="fa-solid fa-spinner fa-spin text-xs"></i> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+          <div className="flex w-full flex-row items-center gap-1">
+            <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-1 px-1.5 py-1 sm:border-r sm:border-slate-200 sm:gap-1.5 sm:px-4 sm:py-2">
+              <button type="button" onClick={useCurrentLocation} disabled={isFetchingCurrentLocation} className="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50" aria-label="Use my current location" title={isFetchingCurrentLocation ? 'Getting your location…' : 'Use my current location'}>
+                {isFetchingCurrentLocation ? <i className="fa-solid fa-spinner fa-spin text-xs"></i> : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
                   <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
                   <circle cx="12" cy="10" r="2.5" />
                 </svg>}
               </button>
-              <select value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setSelectedSearchAreas([]); setSelectedAreaPoints({}); setSelectedAreaKinds({}); setLocationInput(''); }} className="max-w-[118px] bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer truncate sm:text-sm" aria-label="Select Location">
+              <select value={selectedCity} onChange={(e) => { setSelectedCity(e.target.value); setSelectedSearchAreas([]); setSelectedAreaPoints({}); setSelectedAreaKinds({}); setLocationInput(''); }} className="max-w-[74px] sm:max-w-[118px] bg-transparent text-[11px] font-bold text-[#0b2545] outline-none cursor-pointer truncate sm:text-sm" aria-label="Select Location">
                 <option value="All Cities">Select Location</option>
                 <option value="All Locations">All Locations</option>
                 {!LOCATION_PICKER_OPTIONS.includes(selectedCity) && <option value={selectedCity}>{selectedCity}</option>}
@@ -2850,8 +2857,8 @@ export default function TenantHome() {
                   }
                   if (event.key === 'Escape') setShowLocationSuggestions(false);
                 }}
-                placeholder="Add more locations..."
-                className="min-w-[90px] flex-1 border-0 bg-transparent px-1 py-1 text-xs font-medium text-[#0b2545] outline-none placeholder:text-slate-400 sm:text-sm"
+                placeholder="Add more..."
+                className="min-w-[60px] flex-1 border-0 bg-transparent px-1 py-1 text-[11px] font-medium text-[#0b2545] outline-none placeholder:text-slate-400 sm:min-w-[90px] sm:text-sm"
                 aria-label="Search city localities"
               />
               {showLocationSuggestions && (locationInput.trim() || locationSuggestionOptions.length > 0 || isSearchingLocations) && (
@@ -2876,7 +2883,21 @@ export default function TenantHome() {
               )}
             </div>
 
-            <div className="flex min-w-0 items-center gap-1.5 border-t border-slate-200 px-3 py-2 sm:w-[125px] sm:flex-none sm:border-t-0 sm:border-r sm:px-3">
+            {/* Mobile icon-only Budget selector */}
+            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center border-l border-slate-200 pl-1 sm:hidden">
+              <span className={`text-sm font-black ${budgetFilter !== 'ALL' ? 'text-[#FF9A1F]' : 'text-[#0b2545]'}`}>&#8377;</span>
+              {budgetFilter !== 'ALL' && <span className="absolute right-0.5 top-1 h-1.5 w-1.5 rounded-full bg-[#FF9A1F]" />}
+              <select value={budgetFilter} onChange={(e) => setBudgetFilter(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="Budget">
+                <option value="ALL">Budget</option>
+                <option value="under_5k">Under &#8377;5,000</option>
+                <option value="5k_10k">&#8377;5,000 &ndash; &#8377;10,000</option>
+                <option value="10k_20k">&#8377;10,000 &ndash; &#8377;20,000</option>
+                <option value="20k_plus">&#8377;20,000+</option>
+              </select>
+            </div>
+
+            {/* Desktop Budget selector */}
+            <div className="hidden min-w-0 items-center gap-1.5 sm:flex sm:w-[125px] sm:flex-none sm:border-r sm:border-slate-200 sm:px-3 sm:py-2">
               <span className="shrink-0 text-xs font-black text-slate-500">&#8377;</span>
               <select value={budgetFilter} onChange={(e) => setBudgetFilter(e.target.value)} className="w-full min-w-0 bg-transparent text-xs font-bold text-[#0b2545] outline-none cursor-pointer sm:text-sm" aria-label="Budget">
                 <option value="ALL">Budget</option>
@@ -2895,19 +2916,19 @@ export default function TenantHome() {
                 e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
               }}
               onClick={() => { setShowLocationSuggestions(false); scrollToListings(); }}
-              className="pk-ai-search-btn col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full px-5 text-xs font-bold sm:mt-0 sm:ml-2 sm:w-auto sm:min-w-[112px] sm:text-sm cursor-pointer"
+              className="pk-ai-search-btn flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-3.5 text-xs font-bold sm:ml-2 sm:h-11 sm:min-w-[112px] sm:px-5 sm:text-sm cursor-pointer"
               aria-label="Search Properties"
             >
               <span className="pk-ai-search-fill" aria-hidden="true" />
               <i className="fa-solid fa-magnifying-glass text-xs sm:text-sm"></i>
-              <span className="pk-ai-search-label">Search</span>
+              <span className="pk-ai-search-label hidden sm:inline">Search</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* ==================== 2. HERO SECTION WITH 7-IMAGE LOOPING SLIDESHOW ==================== */}
-      <section id="top" className="relative overflow-hidden bg-[#0b2545] flex min-h-[100svh] -mt-[68px] lg:-mt-[74px] pt-[68px] lg:pt-[74px]">
+      <section id="top" className="relative overflow-hidden bg-[#0b2545] flex min-h-[100svh] -mt-[68px] lg:-mt-[74px] pt-[84px] pb-16 sm:pt-[68px] sm:pb-0 lg:pt-[74px]">
         {/* Animated background slideshow (7 images, looping) */}
         <div className="hero-bg" aria-hidden="true">
           <div className="hero-slide" style={{ backgroundImage: "url('/assets/images/hero-slide-1.jpg')" }} />
@@ -2931,12 +2952,12 @@ export default function TenantHome() {
           </div>
 
           {/* Hero Multi-Filter Search Box (Doc Design) */}
-          <div ref={heroSearchRef} className="max-w-4xl w-full mx-auto bg-white rounded-2xl sm:rounded-full shadow-2xl border border-white/90 p-2 sm:p-2">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0">
+          <div ref={heroSearchRef} className="max-w-4xl w-full mx-auto bg-white rounded-full shadow-2xl border border-white/90 p-1.5 sm:p-2">
+            <div className="flex flex-row items-center gap-1 sm:gap-0">
               {/* 1. Select Location */}
-              <div className="relative flex flex-1 min-w-0 flex-wrap items-center gap-1.5 px-3 py-2 sm:border-r border-slate-200">
-                <button type="button" onClick={useCurrentLocation} disabled={isFetchingCurrentLocation} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50" aria-label="Use my current location" title={isFetchingCurrentLocation ? 'Getting your location…' : 'Use my current location'}>
-                  {isFetchingCurrentLocation ? <i className="fa-solid fa-spinner fa-spin text-xs"></i> : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+              <div className="relative flex flex-1 min-w-0 flex-wrap items-center gap-1 sm:gap-1.5 px-1.5 py-1 sm:px-3 sm:py-2 sm:border-r border-slate-200">
+                <button type="button" onClick={useCurrentLocation} disabled={isFetchingCurrentLocation} className="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full text-rose-600 transition hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50" aria-label="Use my current location" title={isFetchingCurrentLocation ? 'Getting your location…' : 'Use my current location'}>
+                  {isFetchingCurrentLocation ? <i className="fa-solid fa-spinner fa-spin text-xs"></i> : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
                     <path d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" />
                     <circle cx="12" cy="10" r="2.5" />
                   </svg>}
@@ -2950,7 +2971,7 @@ export default function TenantHome() {
                     setSelectedAreaKinds({});
                     setLocationInput('');
                   }}
-                  className="max-w-[118px] bg-transparent text-xs sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer truncate"
+                  className="max-w-[74px] sm:max-w-[118px] bg-transparent text-[11px] sm:text-sm font-bold text-[#0b2545] outline-none cursor-pointer truncate"
                   aria-label="Select Location"
                 >
                   <option value="All Cities">Select Location</option>
@@ -2984,8 +3005,8 @@ export default function TenantHome() {
                     }
                     if (event.key === 'Escape') setShowLocationSuggestions(false);
                   }}
-                  placeholder="Add more locations..."
-                  className="min-w-[90px] flex-1 border-0 bg-transparent px-1 py-1 text-xs font-medium text-[#0b2545] outline-none placeholder:text-slate-400 sm:text-sm"
+                  placeholder="Add more..."
+                  className="min-w-[60px] flex-1 border-0 bg-transparent px-1 py-1 text-[11px] font-medium text-[#0b2545] outline-none placeholder:text-slate-400 sm:min-w-[90px] sm:text-sm"
                   aria-label="Search city localities"
                 />
                 {showLocationSuggestions && (locationInput.trim() || locationSuggestionOptions.length > 0 || isSearchingLocations) && (
@@ -3012,8 +3033,24 @@ export default function TenantHome() {
                 )}
               </div>
 
-              {/* 3. Budget */}
-              <div className="flex min-w-0 items-center gap-1.5 border-t border-slate-200 px-3 py-2 sm:w-[125px] sm:flex-none sm:border-t-0 sm:border-r sm:px-3">
+              {/* 3. Budget (Icon-only on mobile, full on desktop) */}
+              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center border-l border-slate-200 pl-1 sm:hidden">
+                <span className={`text-sm font-black ${budgetFilter !== 'ALL' ? 'text-[#FF9A1F]' : 'text-[#0b2545]'}`}>₹</span>
+                {budgetFilter !== 'ALL' && <span className="absolute right-0.5 top-1 h-1.5 w-1.5 rounded-full bg-[#FF9A1F]" />}
+                <select
+                  value={budgetFilter}
+                  onChange={(e) => setBudgetFilter(e.target.value)}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  aria-label="Budget"
+                >
+                  <option value="ALL">Budget</option>
+                  <option value="under_5k">Under &#8377;5,000</option>
+                  <option value="5k_10k">&#8377;5,000 &ndash; &#8377;10,000</option>
+                  <option value="10k_20k">&#8377;10,000 &ndash; &#8377;20,000</option>
+                  <option value="20k_plus">&#8377;20,000+</option>
+                </select>
+              </div>
+              <div className="hidden min-w-0 items-center gap-1.5 sm:flex sm:w-[125px] sm:flex-none sm:border-r sm:border-slate-200 sm:px-3 sm:py-2">
                 <span className="text-xs font-black text-slate-500">₹</span>
                 <select
                   value={budgetFilter}
@@ -3041,12 +3078,12 @@ export default function TenantHome() {
                   setShowLocationSuggestions(false);
                   scrollToListings();
                 }}
-                className="pk-ai-search-btn w-full sm:w-auto sm:min-w-[116px] shrink-0 h-10 sm:h-11 px-5 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                className="pk-ai-search-btn shrink-0 h-9 sm:h-11 px-3.5 sm:px-5 sm:min-w-[116px] sm:ml-2 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                 aria-label="Search Properties"
               >
                 <span className="pk-ai-search-fill" aria-hidden="true" />
                 <i className="fa-solid fa-magnifying-glass text-xs sm:text-sm"></i>
-                <span className="pk-ai-search-label">Search</span>
+                <span className="pk-ai-search-label hidden sm:inline">Search</span>
               </button>
             </div>
           </div>

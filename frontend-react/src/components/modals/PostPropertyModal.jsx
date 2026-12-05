@@ -1602,26 +1602,35 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="p-3 rounded-xl bg-white border border-[#e5dac4] space-y-2">
                         <label className="block text-[11px] font-black text-[#17324D]">
-                          ⚡ Quick Delivery Available <span className="text-slate-400 font-semibold">(Optional)</span>
+                          ⚡ 10-Min &amp; Quick Delivery Available <span className="text-slate-400 font-semibold">(Optional)</span>
                         </label>
                         <div className="flex flex-wrap gap-1.5">
-                          {['Blinkit', 'Swiggy', 'Zomato', 'Flipkart Minutes', 'Amazon Minutes'].map((svc) => {
-                            const active = deliveryServices.includes(svc);
+                          {[
+                            { name: 'Blinkit', icon: '⚡' },
+                            { name: 'Zepto', icon: '🟣' },
+                            { name: 'Swiggy Instamart', icon: '🛒' },
+                            { name: 'Zomato', icon: '🍽️' },
+                            { name: 'Flipkart Minutes', icon: '📦' },
+                            { name: 'Amazon Now', icon: '🚚' },
+                            { name: 'BigBasket Now', icon: '🥬' },
+                            { name: 'JioMart Express', icon: '🛍️' },
+                          ].map((svc) => {
+                            const active = deliveryServices.includes(svc.name);
                             return (
                               <button
-                                key={svc}
+                                key={svc.name}
                                 type="button"
                                 onClick={() =>
-                                  setDeliveryServices((prev) => (active ? prev.filter((x) => x !== svc) : [...prev, svc]))
+                                  setDeliveryServices((prev) => (active ? prev.filter((x) => x !== svc.name) : [...prev, svc.name]))
                                 }
-                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
                                   active
                                     ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
                                     : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
                                 }`}
                               >
-                                {active ? '✓ ' : '+ '}
-                                {svc}
+                                <span>{svc.icon}</span>
+                                <span>{svc.name}</span>
                               </button>
                             );
                           })}
@@ -1633,23 +1642,30 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                           🚦 Nearby Transport Available <span className="text-slate-400 font-semibold">(Optional)</span>
                         </label>
                         <div className="flex flex-wrap gap-1.5">
-                          {['Auto', 'Bus', 'Metro', 'Train / Station', 'Toto / E-Rickshaw', 'Cab / Bike Taxi'].map((tr) => {
-                            const active = transportModes.includes(tr);
+                          {[
+                            { name: 'Auto', icon: '🛺' },
+                            { name: 'Bus', icon: '🚌' },
+                            { name: 'Metro', icon: '🚇' },
+                            { name: 'Train / Station', icon: '🚆' },
+                            { name: 'Toto / E-Rickshaw', icon: '🛞' },
+                            { name: 'Cab / Bike Taxi', icon: '🚕' },
+                          ].map((tr) => {
+                            const active = transportModes.includes(tr.name);
                             return (
                               <button
-                                key={tr}
+                                key={tr.name}
                                 type="button"
                                 onClick={() =>
-                                  setTransportModes((prev) => (active ? prev.filter((x) => x !== tr) : [...prev, tr]))
+                                  setTransportModes((prev) => (active ? prev.filter((x) => x !== tr.name) : [...prev, tr.name]))
                                 }
-                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
                                   active
                                     ? 'bg-[#0b2545] text-white border-[#0b2545]'
                                     : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
                                 }`}
                               >
-                                {active ? '✓ ' : '+ '}
-                                {tr}
+                                <span>{tr.icon}</span>
+                                <span>{tr.name}</span>
                               </button>
                             );
                           })}

@@ -842,6 +842,19 @@ export default function PropertyDetails() {
     })
     .filter(Boolean);
 
+  const getDeliveryBadge = (name = '') => {
+    const s = String(name).toLowerCase();
+    if (s.includes('blinkit')) return { icon: '⚡', bg: 'bg-amber-100 border-amber-300 text-amber-900', tag: '10-Min Delivery' };
+    if (s.includes('zepto') || s.includes('zipto')) return { icon: '🟣', bg: 'bg-purple-100 border-purple-300 text-purple-900', tag: '10-Min Delivery' };
+    if (s.includes('swiggy')) return { icon: '🛒', bg: 'bg-orange-100 border-orange-300 text-orange-900', tag: '10-Min Delivery' };
+    if (s.includes('flipkart')) return { icon: '📦', bg: 'bg-blue-100 border-blue-300 text-blue-900', tag: '10-Min Delivery' };
+    if (s.includes('amazon')) return { icon: '🚚', bg: 'bg-cyan-100 border-cyan-300 text-cyan-900', tag: 'Quick Delivery' };
+    if (s.includes('bigbasket')) return { icon: '🥬', bg: 'bg-emerald-100 border-emerald-300 text-emerald-900', tag: '10-Min Delivery' };
+    if (s.includes('jiomart')) return { icon: '🛍️', bg: 'bg-indigo-100 border-indigo-300 text-indigo-900', tag: 'Quick Delivery' };
+    if (s.includes('zomato')) return { icon: '🍽️', bg: 'bg-rose-100 border-rose-300 text-rose-900', tag: 'Food Delivery' };
+    return { icon: '⚡', bg: 'bg-emerald-100 border-emerald-300 text-emerald-900', tag: 'Available' };
+  };
+
   const deliveryServices = (
     Array.isArray(p.delivery_services)
       ? p.delivery_services
@@ -849,8 +862,12 @@ export default function PropertyDetails() {
       ? landmarks.delivery_services
       : []
   )
-    .map((item) => (typeof item === 'string' ? item.trim() : item?.name))
-    .filter(hasDisplayValue);
+    .map((item) => {
+      const name = typeof item === 'string' ? item.trim() : item?.name;
+      if (!hasDisplayValue(name)) return null;
+      return { name: String(name).trim(), ...getDeliveryBadge(name) };
+    })
+    .filter(Boolean);
   const ownerDetails = unlockedForCurrentProperty ? [
     { label: 'Owner name', value: firstProvided(p.owner_name, p.owner) },
     { label: 'Contact number', value: firstProvided(p.owner_phone, p.owner_whatsapp, p.contact) },
@@ -1248,78 +1265,84 @@ export default function PropertyDetails() {
           </div>
         </section>}
 
-        {/* SECTION 5: 📍 Nearby places, delivery & transport (Only what Owner provided) */}
-        {(nearbyPlaces.length > 0 || transportModes.length > 0 || deliveryServices.length > 0) && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
+        {/* SECTION 5A: 🚦 Transportation Available (Shown ONLY if Owner added transport) */}
+        {transportModes.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
             <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f2f6b] to-[#1f4d3f]" />
-            <span>📍 Nearby places, delivery &amp; transport</span>
+            <span>🚦 Transportation available</span>
           </h2>
-
-          {nearbyPlaces.length > 0 && (
-            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {nearbyPlaces.map((pl, idx) => (
-                <div key={idx} className="property-hover-card rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-4 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-start gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-white border border-[#ebe1c9] flex items-center justify-center text-xl shrink-0 shadow-xs">
-                        {pl.icon || '📍'}
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-800 leading-tight">{pl.name}</h4>
-                        {pl.distance && (
-                          <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-white border border-[#ebe1c9] text-[10px] font-bold text-[#1f2f6b]">
-                            📍 {pl.distance} away
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {pl.desc && <p className="mt-2 text-[11px] text-[#5b5547] leading-relaxed">{pl.desc}</p>}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${pl.name} ${p.locality || ''} ${p.city || 'Kolkata'}`)}`, '_blank')}
-                    className="mt-3 w-full rounded-xl py-2 px-3 bg-gradient-to-r from-[#1f2f6b] to-[#1f4d3f] text-white text-[11px] font-black hover:opacity-90 shadow-sm transition flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <ExternalLink size={12} />
-                    <span>🗺️ View on Google Maps</span>
-                  </button>
+          <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            {transportModes.map((t, idx) => (
+              <div key={idx} className="property-hover-card rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3.5 text-center flex flex-col items-center justify-center">
+                <div className="w-11 h-11 rounded-2xl bg-white border border-[#ebe1c9] flex items-center justify-center text-2xl shadow-2xs">
+                  {t.icon}
                 </div>
-              ))}
-            </div>
-          )}
-
-          {deliveryServices.length > 0 && (
-            <div className="mt-5 rounded-2xl border border-[#ebe1c9] bg-gradient-to-r from-[#f4fbf7] to-[#eef6ff] p-4 sm:p-5">
-              <h3 className="text-sm sm:text-base font-black text-[#1f4d3f] flex items-center gap-2">
-                <span>⚡ Quick Delivery Available</span>
-              </h3>
-              <div className="mt-3 flex flex-wrap gap-2.5">
-                {deliveryServices.map((svc, idx) => (
-                  <span key={idx} className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8cba9] bg-white px-3.5 py-2 text-xs font-black text-slate-800 shadow-2xs">
-                    <span className="text-emerald-600">✓</span>
-                    <span>{svc}</span>
-                  </span>
-                ))}
+                <b className="mt-2 block text-xs font-black text-slate-800">{t.name}</b>
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                  ✓ Available
+                </span>
               </div>
-            </div>
-          )}
+            ))}
+          </div>
+        </section>}
 
-          {transportModes.length > 0 && (
-            <div className="mt-5 rounded-2xl border border-[#ebe1c9] bg-gradient-to-r from-[#fbf7f0] to-[#f4ebe0] p-4 sm:p-5">
-              <h3 className="text-sm sm:text-base font-black text-[#1f4d3f] flex items-center gap-2">
-                <span>🚦 Transport available</span>
-              </h3>
-              <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
-                {transportModes.map((t, idx) => (
-                  <div key={idx} className="property-hover-card rounded-xl border border-[#ebe1c9] bg-white p-3 text-center">
-                    <div className="text-2xl">{t.icon}</div>
-                    <b className="mt-1 block text-xs font-black text-slate-800">{t.name}</b>
-                    {t.desc && <span className="mt-0.5 block text-[10px] text-[#5b5547]">{t.desc}</span>}
+        {/* SECTION 5B: ⚡ 10-Minute & Quick Delivery Available (Shown ONLY if Owner added delivery services) */}
+        {deliveryServices.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
+          <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
+            <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#e08a1e] to-[#1f4d3f]" />
+            <span>⚡ 10-Min &amp; Quick Delivery Available</span>
+          </h2>
+          <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {deliveryServices.map((svc, idx) => (
+              <div key={idx} className="property-hover-card rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-3.5 flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-xl border flex items-center justify-center text-xl shrink-0 shadow-2xs ${svc.bg}`}>
+                  {svc.icon}
+                </div>
+                <div className="min-w-0">
+                  <b className="block text-xs font-black text-slate-800 truncate">{svc.name}</b>
+                  <span className="mt-0.5 inline-block text-[10px] font-bold text-emerald-700">✓ {svc.tag}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>}
+
+        {/* SECTION 5C: 📍 Nearby Landmarks (Shown ONLY if Owner added landmarks) */}
+        {nearbyPlaces.length > 0 && <section className="rounded-3xl bg-white/95 border border-[#1f4d3f]/25 p-4 sm:p-7 shadow-md">
+          <h2 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-3">
+            <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#1f2f6b] to-[#1f4d3f]" />
+            <span>📍 Nearby landmarks</span>
+          </h2>
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {nearbyPlaces.map((pl, idx) => (
+              <div key={idx} className="property-hover-card rounded-2xl border border-[#ebe1c9] bg-[#fbf7f0] p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-white border border-[#ebe1c9] flex items-center justify-center text-xl shrink-0 shadow-xs">
+                      {pl.icon || '📍'}
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-black text-slate-800 leading-tight">{pl.name}</h4>
+                      {pl.distance && (
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-white border border-[#ebe1c9] text-[10px] font-bold text-[#1f2f6b]">
+                          📍 {pl.distance} away
+                        </span>
+                      )}
+                    </div>
                   </div>
-                ))}
+                  {pl.desc && <p className="mt-2 text-[11px] text-[#5b5547] leading-relaxed">{pl.desc}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${pl.name} ${p.locality || ''} ${p.city || 'Kolkata'}`)}`, '_blank')}
+                  className="mt-3 w-full rounded-xl py-2 px-3 bg-gradient-to-r from-[#1f2f6b] to-[#1f4d3f] text-white text-[11px] font-black hover:opacity-90 shadow-sm transition flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <ExternalLink size={12} />
+                  <span>🗺️ View on Google Maps</span>
+                </button>
               </div>
-            </div>
-          )}
+            ))}
+          </div>
         </section>}
 
         {/* SECTION 7: 🔐 Exact location & owner details matching video */}

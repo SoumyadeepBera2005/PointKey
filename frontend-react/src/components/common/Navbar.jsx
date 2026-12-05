@@ -213,6 +213,20 @@ export default function Navbar({
     setActiveMega(key);
   };
 
+  const handleOwnerFeatureAction = (actionFn, loginRole, loginMsg) => {
+    if (!user) {
+      openAuthModal?.('input', loginRole, loginMsg);
+      return;
+    }
+    if (!isOwnerOrHasPosted) {
+      onSwitchPillar?.('SearchKart');
+      navigate('/');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    actionFn();
+  };
+
   const scheduleCloseMegaMenu = () => {
     if (megaCloseTimerRef.current) clearTimeout(megaCloseTimerRef.current);
     megaCloseTimerRef.current = setTimeout(() => {
@@ -1515,22 +1529,22 @@ export default function Navbar({
                         </button>
                       </li>
                       <li>
-                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'owner', 'Please log in to manage properties.'); return; } setShowMyPropertiesModal(true); }}>
+                        <button type="button" className="nav-mega-btn" onClick={() => handleOwnerFeatureAction(() => setShowMyPropertiesModal(true), 'owner', 'Please log in to manage properties.')}>
                           Manage My Properties &amp; Verification
                         </button>
                       </li>
                       <li>
-                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'owner', 'Please log in to view visit requests.'); return; } setShowVisitRequestsModal(true); }}>
+                        <button type="button" className="nav-mega-btn" onClick={() => handleOwnerFeatureAction(() => setShowVisitRequestsModal(true), 'owner', 'Please log in to view visit requests.')}>
                           Tenant Visit Requests
                         </button>
                       </li>
                       <li>
-                        <button type="button" className="nav-mega-btn" onClick={handleProtectedLocker}>
+                        <button type="button" className="nav-mega-btn" onClick={() => handleOwnerFeatureAction(handleProtectedLocker, 'owner', 'Please log in to access Rent & Payment Tracker.')}>
                           Rent &amp; Payment Tracker
                         </button>
                       </li>
                       <li>
-                        <button type="button" className="nav-mega-btn" onClick={handleProtectedServices}>
+                        <button type="button" className="nav-mega-btn" onClick={() => handleOwnerFeatureAction(handleProtectedServices, 'owner', 'Please log in to access Home Care & Maintenance.')}>
                           Home Care &amp; Maintenance
                         </button>
                       </li>
@@ -1586,17 +1600,17 @@ export default function Navbar({
                         </button>
                       </li>
                       <li>
-                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in to manage units.'); return; } setShowMyPropertiesModal(true); }}>
+                        <button type="button" className="nav-mega-btn" onClick={() => handleOwnerFeatureAction(() => setShowMyPropertiesModal(true), 'builder', 'Please log in to manage units.')}>
                           Manage Multiple Units &amp; Inventory
                         </button>
                       </li>
                       <li>
-                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in to view tenant enquiries.'); return; } setShowVisitRequestsModal(true); }}>
+                        <button type="button" className="nav-mega-btn" onClick={() => handleOwnerFeatureAction(() => setShowVisitRequestsModal(true), 'builder', 'Please log in to view tenant enquiries.')}>
                           Tenant Visit Requests &amp; Enquiries
                         </button>
                       </li>
                       <li>
-                        <button type="button" className="nav-mega-btn" onClick={() => { if (!user) { openAuthModal?.('input', 'builder', 'Please log in.'); return; } setShowMyPropertiesModal(true); }}>
+                        <button type="button" className="nav-mega-btn" onClick={() => handleOwnerFeatureAction(() => setShowMyPropertiesModal(true), 'builder', 'Please log in.')}>
                           Project Profile &amp; Verification
                         </button>
                       </li>

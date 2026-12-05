@@ -1573,16 +1573,29 @@ export default function TenantHome() {
           overflow: visible;
           --mx: 50%;
           --my: 50%;
-          background: #f8fafc;
+          background: transparent;
           color: #0b2545;
+          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .pk-ai-search-btn .pk-ai-search-fill {
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          background: #f8fafc;
           border: 1px solid #e2e8f0;
           box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease;
+          z-index: 1;
+          pointer-events: none;
+          transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+        .pk-ai-search-btn:hover .pk-ai-search-fill {
+          background: #ffffff;
+          border-color: rgba(255, 255, 255, 0.9);
         }
         .pk-ai-search-btn::before {
           content: '';
           position: absolute;
-          inset: -5px;
+          inset: -6px;
           border-radius: inherit;
           background: conic-gradient(
             from 0deg at var(--mx) var(--my),
@@ -1593,11 +1606,11 @@ export default function TenantHome() {
             #a855f7,
             #4285f4
           );
-          -webkit-mask: radial-gradient(88px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.5) 48%, transparent 82%);
-          mask: radial-gradient(88px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.5) 48%, transparent 82%);
+          -webkit-mask: radial-gradient(88px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.55) 48%, transparent 82%);
+          mask: radial-gradient(88px circle at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.55) 48%, transparent 82%);
           filter: blur(8px);
           opacity: 0;
-          z-index: -2;
+          z-index: 0;
           pointer-events: none;
           transition: opacity 0.22s ease;
         }
@@ -1606,36 +1619,30 @@ export default function TenantHome() {
           position: absolute;
           inset: -2px;
           border-radius: inherit;
-          padding: 2px;
           background: radial-gradient(
-            75px circle at var(--mx) var(--my),
+            76px circle at var(--mx) var(--my),
             #ea4335 0%,
             #fbbc05 28%,
             #34a853 55%,
             #4285f4 80%,
             transparent 100%
           );
-          -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-          -webkit-mask-composite: xor;
-          mask-composite: exclude;
           opacity: 0;
-          z-index: -1;
+          z-index: 0;
           pointer-events: none;
           transition: opacity 0.2s ease;
         }
         .pk-ai-search-btn:hover {
-          background: #ffffff;
-          border-color: transparent;
           transform: translateY(-1px);
         }
         .pk-ai-search-btn:hover::before {
-          opacity: 0.9;
+          opacity: 0.95;
         }
         .pk-ai-search-btn:hover::after {
           opacity: 1;
         }
         .pk-ai-search-btn i,
-        .pk-ai-search-btn span {
+        .pk-ai-search-btn .pk-ai-search-label {
           position: relative;
           z-index: 2;
           transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
@@ -2891,8 +2898,9 @@ export default function TenantHome() {
               className="pk-ai-search-btn col-span-2 mt-1 flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full px-5 text-xs font-bold sm:mt-0 sm:ml-2 sm:w-auto sm:min-w-[112px] sm:text-sm cursor-pointer"
               aria-label="Search Properties"
             >
+              <span className="pk-ai-search-fill" aria-hidden="true" />
               <i className="fa-solid fa-magnifying-glass text-xs sm:text-sm"></i>
-              <span>Search</span>
+              <span className="pk-ai-search-label">Search</span>
             </button>
           </div>
         </div>
@@ -3036,8 +3044,9 @@ export default function TenantHome() {
                 className="pk-ai-search-btn w-full sm:w-auto sm:min-w-[116px] shrink-0 h-10 sm:h-11 px-5 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                 aria-label="Search Properties"
               >
+                <span className="pk-ai-search-fill" aria-hidden="true" />
                 <i className="fa-solid fa-magnifying-glass text-xs sm:text-sm"></i>
-                <span>Search</span>
+                <span className="pk-ai-search-label">Search</span>
               </button>
             </div>
           </div>

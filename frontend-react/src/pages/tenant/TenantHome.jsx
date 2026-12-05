@@ -948,13 +948,25 @@ export default function TenantHome() {
     const ranked = [];
 
     for (const prop of allProperties) {
+      const nl = prop.nearby_landmarks && typeof prop.nearby_landmarks === 'object' ? prop.nearby_landmarks : {};
+      const extraLandmarks = [
+        ...(Array.isArray(prop.extra_nearby_locations) ? prop.extra_nearby_locations : []),
+        ...(Array.isArray(nl.extra_nearby_locations) ? nl.extra_nearby_locations : []),
+        ...(Array.isArray(prop.delivery_services) ? prop.delivery_services : []),
+        ...(Array.isArray(nl.delivery_services) ? nl.delivery_services : []),
+        ...(Array.isArray(prop.transport) ? prop.transport : []),
+        ...(Array.isArray(nl.transport) ? nl.transport : []),
+        nl.landmark,
+      ];
       const searchableText = [
         prop.title,
         prop.locality,
         prop.location,
         prop.address,
         prop.city,
+        prop.landmark,
         prop.nearby_places,
+        ...extraLandmarks,
         prop.keywords,
         prop.type,
         prop.subtype,

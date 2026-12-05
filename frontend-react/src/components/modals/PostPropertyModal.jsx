@@ -96,6 +96,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [streetRoad, setStreetRoad] = useState('');
   const [locality, setLocality] = useState('Rajpur Sonarpur');
   const [landmark, setLandmark] = useState('');
+  const [extraNearbyLocations, setExtraNearbyLocations] = useState([]);
+  const [nearbyInput, setNearbyInput] = useState('');
+  const [deliveryServices, setDeliveryServices] = useState([]);
+  const [transportModes, setTransportModes] = useState([]);
 
   // 6. Property Area
   const [propertyArea, setPropertyArea] = useState('450');
@@ -109,10 +113,8 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   // 9. Roof Types: RCC / Concrete Roof | Asbestos Roof | Tin / Corrugated Sheet | Tile Roof
   const [roofType, setRoofType] = useState('RCC / Concrete Roof');
 
-  // 10. Rules & Regulations
-  const [rulesAndRegulations, setRulesAndRegulations] = useState(
-    '1. Not allowed alcohol or smoking inside premises\n2. Quiet hours after 10:30 PM\n3. 1 Month advance notice before vacating'
-  );
+  // 10. Rules & Regulations (blank by default so only owner-entered rules show)
+  const [rulesAndRegulations, setRulesAndRegulations] = useState('');
 
   // --- Type-Specific Conditional Fields (Step 1) ---
   // When Room
@@ -608,12 +610,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     const depositNum = depositOption === 'none' ? 0 : Number(depositAmount || rentNum * 2);
 
     // Format full exact address
+    const allNearbySpots = [landmark.trim(), ...extraNearbyLocations].filter(Boolean);
     const fullAddress = [
       houseFlatNo && `House/Room: ${houseFlatNo.trim()}`,
       buildingName && buildingName.trim(),
       streetRoad && streetRoad.trim(),
       locality.trim(),
       landmark && `Near ${landmark.trim()}`,
+      extraNearbyLocations.length ? `Nearby: ${extraNearbyLocations.join(', ')}` : '',
       `${city.trim()}, ${state.trim()} - ${pincode.trim()}`
     ].filter(Boolean).join(', ');
 
@@ -696,6 +700,11 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       pincode: pincode.trim(),
       locality: locality.trim(),
       landmark: landmark.trim(),
+      extra_nearby_locations: extraNearbyLocations,
+      nearby_places: allNearbySpots.join(', '),
+      keywords: [propertyTitle.trim(), locality.trim(), city.trim(), ...allNearbySpots, ...deliveryServices, ...transportModes].filter(Boolean).join(', '),
+      delivery_services: deliveryServices,
+      transport: transportModes,
       exact_address: fullAddress,
       location: `${locality.trim()}, ${city.trim()}`,
       lat: liveLocation?.lat || 22.5726,
@@ -801,6 +810,9 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         early_leaving_charges: earlyLeavingCharges,
         house_rules_map: houseRulesMap,
         last_entry_time: lastEntryTime,
+        extra_nearby_locations: extraNearbyLocations,
+        delivery_services: deliveryServices,
+        transport: transportModes,
         youtube_link: youtubeLink.trim() || null,
         ownership_doc: ownershipDocType,
         ownership_doc_name: ownershipDoc?.name || null,
@@ -1526,6 +1538,123 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         placeholder="Nearby Landmark (e.g. Near Metro / Market)"
                         className="sm:col-span-2 px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
                       />
+                    </div>
+
+                    {/* Add more nearby locations (used for Tenant search bar filtering) */}
+                    <div className="mt-2.5 p-3 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-2">
+                      <label className="block text-[11px] font-black text-[#17324D]">
+                        Add More Nearby Locations (More, Bazaar, School, College)
+                        <FieldInfoTip text="Add multiple nearby landmarks so tenants searching these names find your property." example="Rakshiter More, Boral High School, Sonarpur Bazar" />
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={nearbyInput}
+                          onChange={(e) => setNearbyInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && nearbyInput.trim()) {
+                              e.preventDefault();
+                              const val = nearbyInput.trim();
+                              if (!extraNearbyLocations.some((x) => x.toLowerCase() === val.toLowerCase())) {
+                                setExtraNearbyLocations((prev) => [...prev, val]);
+                              }
+                              setNearbyInput('');
+                            }
+                          }}
+                          placeholder="e.g. Rakshiter More, Boral Bazaar, School..."
+                          className="flex-1 px-3 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const val = nearbyInput.trim();
+                            if (!val) return;
+                            if (!extraNearbyLocations.some((x) => x.toLowerCase() === val.toLowerCase())) {
+                              setExtraNearbyLocations((prev) => [...prev, val]);
+                            }
+                            setNearbyInput('');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#1f4d3f] text-white text-xs font-bold cursor-pointer hover:bg-[#15382e]"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                      {extraNearbyLocations.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {extraNearbyLocations.map((loc) => (
+                            <span key={loc} className="inline-flex items-center gap-1 rounded-full bg-white border border-[#d8cba9] px-2.5 py-1 text-[11px] font-bold text-[#0b2545]">
+                              <span>📍 {loc}</span>
+                              <button
+                                type="button"
+                                onClick={() => setExtraNearbyLocations((prev) => prev.filter((x) => x !== loc))}
+                                className="text-rose-600 font-black ml-0.5 cursor-pointer"
+                                aria-label={`Remove ${loc}`}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Quick-Commerce Delivery & Transport Availability */}
+                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-white border border-[#e5dac4] space-y-2">
+                        <label className="block text-[11px] font-black text-[#17324D]">
+                          ⚡ Quick Delivery Available <span className="text-slate-400 font-semibold">(Optional)</span>
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {['Blinkit', 'Swiggy', 'Zomato', 'Flipkart Minutes', 'Amazon Minutes'].map((svc) => {
+                            const active = deliveryServices.includes(svc);
+                            return (
+                              <button
+                                key={svc}
+                                type="button"
+                                onClick={() =>
+                                  setDeliveryServices((prev) => (active ? prev.filter((x) => x !== svc) : [...prev, svc]))
+                                }
+                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer ${
+                                  active
+                                    ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
+                                    : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
+                                }`}
+                              >
+                                {active ? '✓ ' : '+ '}
+                                {svc}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-white border border-[#e5dac4] space-y-2">
+                        <label className="block text-[11px] font-black text-[#17324D]">
+                          🚦 Nearby Transport Available <span className="text-slate-400 font-semibold">(Optional)</span>
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {['Auto', 'Bus', 'Metro', 'Train / Station', 'Toto / E-Rickshaw', 'Cab / Bike Taxi'].map((tr) => {
+                            const active = transportModes.includes(tr);
+                            return (
+                              <button
+                                key={tr}
+                                type="button"
+                                onClick={() =>
+                                  setTransportModes((prev) => (active ? prev.filter((x) => x !== tr) : [...prev, tr]))
+                                }
+                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer ${
+                                  active
+                                    ? 'bg-[#0b2545] text-white border-[#0b2545]'
+                                    : 'bg-[#fcfaf5] text-slate-700 border-[#d8cba9]'
+                                }`}
+                              >
+                                {active ? '✓ ' : '+ '}
+                                {tr}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
                   </div>
 

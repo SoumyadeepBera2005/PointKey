@@ -111,6 +111,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
   // 8. Floor: Ground Floor | 1st | 2nd | 3rd | 4+
   const [floorLevel, setFloorLevel] = useState('2nd');
+  const [customFloorNumber, setCustomFloorNumber] = useState('');
 
   // 9. Roof Types: RCC / Concrete Roof | Asbestos Roof | Tin / Corrugated Sheet | Tile Roof
   const [roofType, setRoofType] = useState('RCC / Concrete Roof');
@@ -489,6 +490,9 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     if (!propertyArea || Number(propertyArea) <= 0) {
       errors.propertyArea = 'Please enter approximate property area in sq ft.';
     }
+    if (floorLevel === '4+' && (!customFloorNumber || Number(customFloorNumber) < 4)) {
+      errors.customFloorNumber = 'Please enter the floor number (4 or higher).';
+    }
     setStepErrors(errors);
     if (Object.keys(errors).length > 0) {
       formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -748,7 +752,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       furnishing: furnishing,
       size_sqft: Number(propertyArea) || 120,
       property_age: propertyAge,
-      floor: floorLevel,
+      floor: floorLevel === '4+' && customFloorNumber ? `${customFloorNumber}th Floor` : floorLevel,
       roof_floor_type: roofType,
       roof_type: roofType,
       rules_and_regulations: rulesAndRegulations,
@@ -852,7 +856,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         furnishing,
         area_sqft: propertyArea,
         age: propertyAge,
-        floor: floorLevel,
+        floor: floorLevel === '4+' && customFloorNumber ? `${customFloorNumber}th Floor` : floorLevel,
         roof: roofType,
         deposit_option: depositOption,
         deposit_amount: depositNum,
@@ -1469,14 +1473,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </div>
                     )}
 
-                    {/* Shared Room Member Count (if Shared / Double / Triple selected) */}
+                    {/* Shared Room Roommates Count (if Shared / Double / Triple selected) */}
                     {isSharedOccupancySelected() && (
                       <div className="pt-2 border-t border-[#e5dac4]">
                         <label className="block text-xs font-bold text-[#17324D] mb-1">
-                          How many members in this shared room? <span className="text-rose-500">*</span>
-                          <FieldInfoTip text="Enter total number of members sharing one room." example="2, 3, or 4" />
+                          How many roommates in this shared room? <span className="text-rose-500">*</span>
+                          <FieldInfoTip text="Enter how many roommates are staying in this shared room." example="2" />
                         </label>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-2">
                           <input
                             type="number"
                             min="1"
@@ -1487,26 +1491,11 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                               if (stepErrors.sharedMembersCount) setStepErrors((prev) => ({ ...prev, sharedMembersCount: '' }));
                             }}
                             placeholder="e.g. 2"
-                            className={`w-28 px-3 py-1.5 rounded-xl border bg-white text-xs font-semibold ${
+                            className={`w-36 px-3 py-2 rounded-xl border bg-white text-xs font-semibold ${
                               stepErrors.sharedMembersCount ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
                             }`}
                           />
-                          <div className="flex gap-1.5">
-                            {['2', '3', '4', '5'].map((cnt) => (
-                              <button
-                                key={cnt}
-                                type="button"
-                                onClick={() => setSharedMembersCount(cnt)}
-                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
-                                  String(sharedMembersCount) === cnt
-                                    ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]'
-                                    : 'bg-white text-slate-700 border-[#d8cba9]'
-                                }`}
-                              >
-                                {cnt} Members
-                              </button>
-                            ))}
-                          </div>
+                          <span className="text-xs font-semibold text-slate-500">roommates</span>
                         </div>
                         {stepErrors.sharedMembersCount && (
                           <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.sharedMembersCount}</p>
@@ -1950,7 +1939,12 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         <button
                           key={flr}
                           type="button"
-                          onClick={() => setFloorLevel(flr)}
+                          onClick={() => {
+                            setFloorLevel(flr);
+                            if (flr !== '4+' && stepErrors.customFloorNumber) {
+                              setStepErrors((prev) => ({ ...prev, customFloorNumber: '' }));
+                            }
+                          }}
                           className={`py-1.5 px-3.5 rounded-xl border font-bold transition cursor-pointer ${
                             floorLevel === flr
                               ? 'bg-[#1f4d3f] text-white border-[#1f4d3f] shadow-xs'
@@ -1961,6 +1955,33 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         </button>
                       ))}
                     </div>
+                    {floorLevel === '4+' && (
+                      <div className="mt-2.5">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Enter Floor Number <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="4"
+                            max="100"
+                            value={customFloorNumber}
+                            onChange={(e) => {
+                              setCustomFloorNumber(e.target.value);
+                              if (stepErrors.customFloorNumber) setStepErrors((prev) => ({ ...prev, customFloorNumber: '' }));
+                            }}
+                            placeholder="e.g. 5"
+                            className={`w-40 px-3 py-2 rounded-xl border bg-white text-xs font-semibold ${
+                              stepErrors.customFloorNumber ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
+                            }`}
+                          />
+                          <span className="text-xs font-bold text-slate-500">Floor</span>
+                        </div>
+                        {stepErrors.customFloorNumber && (
+                          <p className="text-rose-600 text-[11px] font-bold mt-1">⚠️ {stepErrors.customFloorNumber}</p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* 9. Roof Types */}

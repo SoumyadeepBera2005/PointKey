@@ -824,6 +824,11 @@ export default function Navbar({
           to { opacity: 1; transform: translateY(0); }
         }
 
+        @keyframes popFadeMega {
+          from { opacity: 0; transform: translateX(-50%) translateY(-4px); }
+          to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+
         /* PRIMARY MEGA NAVIGATION */
         .pk-mega-nav {
           display: none;
@@ -912,7 +917,7 @@ export default function Navbar({
 
         .nav-group.is-open .nav-mega {
           display: block;
-          animation: popFade 0.14s ease-out;
+          animation: popFadeMega 0.14s ease-out;
         }
 
         /* Keep the first and last mega menus cleanly inside the viewport */
@@ -920,6 +925,7 @@ export default function Navbar({
           .pk-mega-nav > .nav-group:first-child > .nav-mega {
             left: 0;
             transform: none;
+            animation: popFade 0.14s ease-out;
             width: min(820px, calc(100vw - 32px)) !important;
             max-height: calc(100vh - 100px);
             overflow-y: auto;
@@ -928,6 +934,7 @@ export default function Navbar({
             left: auto;
             right: 0;
             transform: none;
+            animation: popFade 0.14s ease-out;
             width: min(780px, calc(100vw - 32px)) !important;
           }
         }

@@ -1983,11 +1983,11 @@ export default function Navbar({
                       Post Property Free
                     </button>
                     <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); navigate('/tenant/profile'); }}>
-                      Manage Profile
+                      Account Settings
                     </button>
                     {isOwnerOrBuilder ? (
                       <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowVisitRequestsModal(true); }}>
-                        View Tenant Responses
+                        My Enquiries
                       </button>
                     ) : (
                       <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowBookedPropertiesModal(true); }}>
@@ -1998,7 +1998,7 @@ export default function Navbar({
                       My Payments &amp; Refunds
                     </button>
                     <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActiveModal('support'); }}>
-                      Help and Support
+                      Help Centre
                     </button>
                     <div
                       style={{ borderTop: '1px solid #e8e0d3', marginTop: '6px', paddingTop: '6px' }}
@@ -2006,15 +2006,15 @@ export default function Navbar({
                       onMouseLeave={() => setProfileActivityOpen(false)}
                     >
                       <button type="button" className="nav-mega-btn" aria-expanded={profileActivityOpen} style={{ padding: '8px 12px', borderRadius: '8px', fontWeight: 800 }} onClick={() => setProfileActivityOpen(true)}>
-                        My Activity <span style={{ float: 'right' }}>{profileActivityOpen ? '−' : '+'}</span>
+                        Dashboard <span style={{ float: 'right' }}>{profileActivityOpen ? '−' : '+'}</span>
                       </button>
                       {profileActivityOpen && (
                         <div style={{ paddingBottom: '4px' }}>
                           <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('recent'); }}>
-                            Recent Searches
+                            Search History
                           </button>
                           <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('saved'); }}>
-                            Saved Properties
+                            My Favourites
                           </button>
                           <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('contacted'); }}>
                             Contacted Properties
@@ -2022,13 +2022,13 @@ export default function Navbar({
                           {isOwnerOrBuilder && (
                             <>
                               <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('PENDING'); setShowMyPropertiesModal(true); }}>
-                                Under Review (Pending)
+                                Pending Approvals
                               </button>
                               <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('UNBOOKED'); setShowMyPropertiesModal(true); }}>
-                                My Listings (Unbooked)
+                                Active Listings
                               </button>
                               <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('BOOKED'); setShowMyPropertiesModal(true); }}>
-                                My Bookings (Booked)
+                                Booked Properties
                               </button>
                             </>
                           )}

@@ -322,28 +322,28 @@ export default function TenantProfile() {
   return (
     <div className="min-h-screen bg-surface pb-24 md:pb-0">
       <Navbar />
-      <main className="mx-auto max-w-2xl px-3 sm:px-4 py-5 sm:py-6">
-        <div className="glass-card flex items-center gap-3 sm:gap-4 p-4 sm:p-5">
-          {profilePhoto ? (
-            <img src={profilePhoto} alt={user?.full_name || 'Profile'} className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 rounded-2xl object-cover border border-slate-200" />
-          ) : (
-            <div className="flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl bg-trust text-xl sm:text-2xl font-black text-white">
-              {user?.full_name?.[0]?.toUpperCase() || 'U'}
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base sm:text-lg font-extrabold text-slate-800">{user?.full_name}</h1>
-            <p className="truncate text-xs text-slate-500">{user?.email}</p>
-            <p className="text-xs text-slate-500">{user?.phone}</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {user?.verification_status === 'VERIFIED' && <Badge tone="green">Verified</Badge>}
-              <Badge tone="slate">{user?.tenant_gender || 'TENANT'}</Badge>
-              {user?.tenant_occupation && <Badge tone="blue">{String(user.tenant_occupation).replace('_', ' ')}</Badge>}
+      <main className="mx-auto max-w-4xl px-3 sm:px-6 py-6">
+        <form onSubmit={handleSaveProfileForm} className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-sm space-y-6">
+          <div className="flex items-center gap-3 sm:gap-4 p-4 rounded-2xl bg-[#fbf7ee] border border-[#e5dac4]">
+            {profilePhoto ? (
+              <img src={profilePhoto} alt={user?.full_name || 'Profile'} className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 rounded-2xl object-cover border border-slate-200" />
+            ) : (
+              <div className="flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl bg-trust text-xl sm:text-2xl font-black text-white">
+                {user?.full_name?.[0]?.toUpperCase() || 'U'}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-base sm:text-lg font-extrabold text-slate-800">{user?.full_name}</h1>
+              <p className="truncate text-xs text-slate-500">{user?.email}</p>
+              <p className="text-xs text-slate-500">{user?.phone}</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {user?.verification_status === 'VERIFIED' && <Badge tone="green">Verified</Badge>}
+                <Badge tone="slate">{user?.tenant_gender || 'TENANT'}</Badge>
+                {user?.tenant_occupation && <Badge tone="blue">{String(user.tenant_occupation).replace('_', ' ')}</Badge>}
+              </div>
             </div>
           </div>
-        </div>
 
-        <form onSubmit={handleSaveProfileForm} className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-6">
           <div>
             <span className="text-[11px] font-black tracking-wider uppercase text-blue-600 block">
               PERSONAL INFORMATION
@@ -631,23 +631,6 @@ export default function TenantProfile() {
             </div>
           </div>
         </form>
-
-        <div className="glass-card mt-4 divide-y divide-slate-100 overflow-hidden">
-          {MENU.map(({ key, label, sub, icon: Icon, tone }) => (
-            <button key={key} onClick={() => open(key)} className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition hover:bg-slate-50">
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon size={20} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-slate-800">{label}</span>
-                <span className="block truncate text-[11px] text-slate-400">{sub}</span>
-              </span>
-              <ChevronRight size={18} className="text-slate-300" />
-            </button>
-          ))}
-        </div>
-
-        <button onClick={() => { logout(); navigate('/role-selection'); }} className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 py-3 text-sm font-bold text-red-500 transition hover:bg-red-100">
-          <LogOut size={18} /> Logout
-        </button>
       </main>
 
       {/* Modals */}

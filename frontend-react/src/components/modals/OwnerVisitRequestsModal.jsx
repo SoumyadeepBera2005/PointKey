@@ -897,7 +897,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
               return (
                 <div
                   key={property.id}
-                  className="bg-white rounded-2xl border border-[#E7DDC8] shadow-sm overflow-hidden"
+                  className="group bg-white rounded-2xl border border-[#E7DDC8] shadow-sm overflow-hidden transition-all duration-200 hover:border-[#0B2545]/35 hover:shadow-lg hover:-translate-y-0.5"
                 >
                   {/* Property Banner */}
                   <div className="p-4 bg-gradient-to-r from-slate-50 to-amber-50/40 border-b border-[#E7DDC8] flex flex-wrap items-center justify-between gap-3">

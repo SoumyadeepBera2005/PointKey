@@ -475,7 +475,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                Live &amp; Available ({properties.filter((p) => String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase() === 'VERIFIED' && String(p.booking_status || '').toUpperCase() !== 'BOOKED').length})
+                My Listings (Unbooked) ({properties.filter((p) => String(p.booking_status || '').toUpperCase() !== 'BOOKED').length})
               </button>
               <button
                 type="button"
@@ -499,7 +499,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                Under Review ({properties.filter((p) => ['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase())).length})
+                Under Review ({properties.filter((p) => ['PENDING', 'UNDER_REVIEW'].includes(String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase())).length})
               </button>
             </div>
           )}
@@ -535,8 +535,8 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
             ) : (() => {
               const filteredProperties = properties.filter((p) => {
                 const verification = String(p.verification_status || (p.verified ? 'VERIFIED' : 'PENDING')).toUpperCase();
-                if (viewFilter === 'PENDING') return ['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(verification);
-                if (viewFilter === 'UNBOOKED' || bookingFilter === 'UNBOOKED') return verification === 'VERIFIED' && String(p.booking_status || '').toUpperCase() !== 'BOOKED';
+                if (viewFilter === 'PENDING') return ['PENDING', 'UNDER_REVIEW'].includes(verification);
+                if (viewFilter === 'UNBOOKED' || bookingFilter === 'UNBOOKED') return String(p.booking_status || '').toUpperCase() !== 'BOOKED';
                 if (viewFilter === 'BOOKED' || bookingFilter === 'BOOKED') return String(p.booking_status || '').toUpperCase() === 'BOOKED';
                 return true;
               });

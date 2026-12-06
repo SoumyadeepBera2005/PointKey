@@ -207,7 +207,13 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
         });
       }
 
-      setItems(Array.from(propMap.values()));
+      const newestFirst = (a, b) => {
+        const timeOf = (item) => Date.parse(
+          item.visit?.updated_at || item.visit?.created_at || item.visit?.requested_at || item.visit?.visit_date || 0
+        ) || 0;
+        return timeOf(b) - timeOf(a);
+      };
+      setItems(Array.from(propMap.values()).sort(newestFirst));
     } catch (err) {
       console.warn('Failed loading booked properties:', err);
     } finally {

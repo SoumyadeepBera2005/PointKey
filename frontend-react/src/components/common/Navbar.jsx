@@ -188,6 +188,9 @@ export default function Navbar({
     user?.is_owner ||
     hasPostedProps
   );
+  const isOwnerOrBuilder = Boolean(
+    ['OWNER', 'BUILDER', 'TENANT+OWNER', 'TENANT+BUILDER'].includes((user?.role || '').toUpperCase()) || user?.is_owner
+  );
   const [showServiceDrawer, setShowServiceDrawer] = useState(false);
   const [serviceCartCount, setServiceCartCount] = useState(() => {
     try {
@@ -2005,7 +2008,7 @@ export default function Navbar({
                           <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('contacted'); }}>
                             Contacted Properties
                           </button>
-                          {isOwnerOrHasPosted && (
+                          {isOwnerOrBuilder && (
                             <>
                               <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setMyPropertiesView('PENDING'); setShowMyPropertiesModal(true); }}>
                                 Under Review (Pending)
@@ -2021,9 +2024,15 @@ export default function Navbar({
                         </div>
                       )}
                     </div>
-                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowVisitRequestsModal(true); }}>
-                      View Responses
-                    </button>
+                    {isOwnerOrBuilder ? (
+                      <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowVisitRequestsModal(true); }}>
+                        View Tenant Responses
+                      </button>
+                    ) : (
+                      <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowBookedPropertiesModal(true); }}>
+                        View Responses &amp; Visit Schedule
+                      </button>
+                    )}
                     <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); navigate('/tenant/profile?tab=payments'); }}>
                       My Payments &amp; Refunds
                     </button>

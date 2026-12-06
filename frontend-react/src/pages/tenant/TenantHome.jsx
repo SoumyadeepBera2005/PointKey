@@ -3307,7 +3307,7 @@ export default function TenantHome() {
                 const isFav = favorites.some((f) => String(typeof f === 'object' ? f.id : f) === String(prop.id));
                 const typeText =
                   prop.type === 'PG' || prop.type === 'pg'
-                    ? 'PG / Hostel'
+                    ? 'PG'
                     : prop.type === 'Room' || prop.type === 'room'
                       ? 'Room'
                       : 'Flat';

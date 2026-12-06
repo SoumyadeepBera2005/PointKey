@@ -980,6 +980,10 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                               String(property.owner_id) === String(user.id))
                         );
 
+                        const emailPrefix = req.tenant_email && req.tenant_email.includes('@') ? req.tenant_email.split('@')[0] : '';
+                        const isPlaceholderName = !req.tenant_name || /^user\s*\d*$/i.test(String(req.tenant_name).trim());
+                        const displayTenantName = isPlaceholderName ? (emailPrefix || req.tenant_name || 'Interested Tenant') : req.tenant_name;
+
                         return (
                           <div
                             key={req.id}
@@ -988,7 +992,7 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                                 ? 'bg-purple-50/50 border-purple-200'
                                 : isConfirmed
                                 ? 'bg-emerald-50/40 border-emerald-300 shadow-xs'
-                                : req.status === 'RESCHEDULED'
+                                : reqStatus === 'RESCHEDULED'
                                 ? 'bg-blue-50/40 border-blue-200'
                                 : isUnbooked
                                 ? 'bg-slate-50/70 border-slate-200'
@@ -999,12 +1003,12 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                               {/* Tenant Details */}
                               <div className="flex items-start gap-3">
                                 <div className="w-10 h-10 rounded-full bg-[#0B2545] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
-                                  {req.tenant_name ? req.tenant_name.charAt(0).toUpperCase() : 'T'}
+                                  {displayTenantName ? displayTenantName.charAt(0).toUpperCase() : 'T'}
                                 </div>
                                 <div>
                                   <div className="flex items-center gap-2">
                                     <h4 className="text-sm font-black text-slate-800">
-                                      {req.tenant_name || 'Interested Tenant'}
+                                      {displayTenantName}
                                     </h4>
                                     {req.tenant_rating && (
                                       <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black">

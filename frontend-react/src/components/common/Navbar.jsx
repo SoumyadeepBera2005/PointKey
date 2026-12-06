@@ -189,7 +189,9 @@ export default function Navbar({
     hasPostedProps
   );
   const isOwnerOrBuilder = Boolean(
-    ['OWNER', 'BUILDER', 'TENANT+OWNER', 'TENANT+BUILDER'].includes((user?.role || '').toUpperCase()) || user?.is_owner
+    ['OWNER', 'BUILDER', 'TENANT+OWNER', 'TENANT+BUILDER'].includes((user?.role || '').toUpperCase()) ||
+    user?.is_owner ||
+    hasPostedProps
   );
   const [showServiceDrawer, setShowServiceDrawer] = useState(false);
   const [serviceCartCount, setServiceCartCount] = useState(() => {

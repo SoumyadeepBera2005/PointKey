@@ -73,25 +73,47 @@ async function requestVisit(req, res, next) {
     }
 
     await conn.beginTransaction();
-    // Slot conflict prevention: lock active bookings for this property+date+slot
+    // Slot conflict prevention: lock active bookings by OTHER tenants for this property+date+slot
     const [active] = await conn.query(
       `SELECT id FROM visit_bookings
        WHERE property_id = ? AND visit_date = ? AND time_slot = ?
+         AND tenant_id <> ?
          AND status IN ('REQUESTED','CONFIRMED','RESCHEDULED')
        FOR UPDATE`,
-      [property_id, visit_date, cleanSlot]
+      [property_id, visit_date, cleanSlot, req.user.id]
     );
     if (active.length) {
       await conn.rollback();
       return res.status(409).json({ message: 'This slot is already booked for that date' });
     }
 
-    const visitId = crypto.randomUUID();
-    await conn.query(
-      `INSERT INTO visit_bookings (id, property_id, tenant_id, owner_id, payment_id, visit_date, time_window, time_slot, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED')`,
-      [visitId, property_id, req.user.id, property.owner_id, payment.id, visit_date, resolveTimeWindow(cleanSlot), cleanSlot]
+    // If this tenant already has an active REQUESTED/RESCHEDULED visit for this property, update it instead of creating a duplicate
+    const [[existingVisit]] = await conn.query(
+      `SELECT id FROM visit_bookings
+       WHERE property_id = ? AND tenant_id = ? AND status IN ('REQUESTED', 'RESCHEDULED')
+       ORDER BY created_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [property_id, req.user.id]
     );
+
+    let visitId;
+    if (existingVisit) {
+      visitId = existingVisit.id;
+      await conn.query(
+        `UPDATE visit_bookings
+         SET visit_date = ?, time_window = ?, time_slot = ?, status = 'REQUESTED', rescheduled_at = NOW()
+         WHERE id = ?`,
+        [visit_date, resolveTimeWindow(cleanSlot), cleanSlot, visitId]
+      );
+    } else {
+      visitId = crypto.randomUUID();
+      await conn.query(
+        `INSERT INTO visit_bookings (id, property_id, tenant_id, owner_id, payment_id, visit_date, time_window, time_slot, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED')`,
+        [visitId, property_id, req.user.id, property.owner_id, payment.id, visit_date, resolveTimeWindow(cleanSlot), cleanSlot]
+      );
+    }
     await conn.commit();
 
     const io = req.app.get('io');

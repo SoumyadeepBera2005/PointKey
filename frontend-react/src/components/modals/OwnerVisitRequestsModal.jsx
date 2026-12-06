@@ -186,10 +186,17 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         if (resOwnerVisits.status === 'fulfilled' && Array.isArray(resOwnerVisits.value.data?.requests)) {
           // Backend is authoritative for owner visit requests; clear stale cached requests for this owner
           reqMap.clear();
+          const seenActiveTenantProp = new Set();
           resOwnerVisits.value.data.requests.forEach((av) => {
-            if (av?.id) {
-              reqMap.set(String(av.id), av);
+            if (!av?.id) return;
+            const st = String(av.status || '').toUpperCase();
+            // Keep only the latest REQUESTED/RESCHEDULED visit per (property_id, tenant_id) so schedule changes never show duplicates
+            if ((st === 'REQUESTED' || st === 'RESCHEDULED') && av.property_id && av.tenant_id) {
+              const pairKey = `${av.property_id}:${av.tenant_id}`;
+              if (seenActiveTenantProp.has(pairKey)) return;
+              seenActiveTenantProp.add(pairKey);
             }
+            reqMap.set(String(av.id), av);
           });
         }
       } catch {}
@@ -682,12 +689,15 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
     const matchedPropIds = new Set();
     const result = targetProperties.map((prop) => {
       const propRequests = sortNewestFirst(
-        filteredRequests.filter(
-          (r) =>
-            String(r.property_id) === String(prop.id) ||
+        filteredRequests.filter((r) => {
+          if (r.property_id) {
+            return String(r.property_id) === String(prop.id);
+          }
+          return (
             (prop.property_code && String(r.property_code) === String(prop.property_code)) ||
             (prop.title && r.property_title && prop.title.trim().toLowerCase() === r.property_title.trim().toLowerCase())
-        )
+          );
+        })
       );
       propRequests.forEach((pr) => matchedPropIds.add(pr.id));
       return {

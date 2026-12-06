@@ -33,12 +33,13 @@ export default function VisitBooking() {
     if (!date || !slot) { setToast({ type: 'error', message: 'Pick a date and a time slot' }); return; }
     setBusy(true);
     try {
-      await api.post('/visits/request', { property_id: id, visit_date: date, time_slot: slot });
+      const { data: visitRes } = await api.post('/visits/request', { property_id: id, visit_date: date, time_slot: slot });
       try {
         const existingVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
         const newVisit = {
-          id: `visit-${Date.now()}`,
+          id: visitRes?.id || `visit-${Date.now()}`,
           property_id: id,
+          tenant_id: user?.id,
           tenant_name: user?.full_name || user?.name || 'Interested Tenant',
           tenant_phone: user?.phone || '+91 98765 43210',
           tenant_email: user?.email || '',
@@ -48,8 +49,18 @@ export default function VisitBooking() {
           created_at: new Date().toISOString(),
           notes: 'Visit booked via property visit page.',
         };
-        existingVisits.unshift(newVisit);
-        localStorage.setItem('prent_visit_requests', JSON.stringify(existingVisits));
+        const cleaned = Array.isArray(existingVisits)
+          ? existingVisits.filter(
+              (v) =>
+                !(
+                  String(v.property_id) === String(id) &&
+                  (!user?.id || !v.tenant_id || String(v.tenant_id) === String(user.id)) &&
+                  ['REQUESTED', 'RESCHEDULED'].includes(String(v.status || '').toUpperCase())
+                )
+            )
+          : [];
+        cleaned.unshift(newVisit);
+        localStorage.setItem('prent_visit_requests', JSON.stringify(cleaned));
       } catch {}
       setToast({ type: 'success', message: 'Visit requested — the owner will confirm shortly.' });
       setTimeout(() => navigate(`/tenant/property/${id}`), 1500);

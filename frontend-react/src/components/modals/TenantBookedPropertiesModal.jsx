@@ -223,6 +223,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
 
   useEffect(() => {
     if (!isOpen) return;
+    setEditingKey(null);
     loadBookedAndScheduled(true);
     const onSync = () => loadBookedAndScheduled(false);
     window.addEventListener('prent_visit_updated', onSync);
@@ -363,7 +364,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Track owner confirmation status and update your visit schedule anytime.
+                Check your requested visit schedule and whether the owner confirmed it.
               </p>
             </div>
           </div>
@@ -413,7 +414,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
               return (
                 <div
                   key={item.property_id}
-                  className="bg-white rounded-2xl border border-[#E7DDC8] shadow-sm overflow-hidden"
+                  className="bg-white rounded-2xl border-2 border-[#E7DDC8] ring-1 ring-[#E7DDC8] shadow-md overflow-hidden transition-all duration-200 hover:border-[#0B2545]/40 hover:shadow-lg"
                 >
                   {/* Property Header */}
                   <div className="p-4 bg-gradient-to-r from-slate-50 to-amber-50/40 border-b border-[#E7DDC8] flex flex-wrap items-center justify-between gap-3">
@@ -446,17 +447,6 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        navigate(`/tenant/property/${item.property_id}`);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 transition cursor-pointer"
-                    >
-                      <span>View Property</span>
-                      <ArrowRight size={13} />
-                    </button>
                   </div>
 
                   {/* Schedule & Confirmation Body */}
@@ -465,16 +455,8 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
                       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-amber-200">
                         <div className="text-xs text-slate-600">
                           <strong className="block text-slate-800 font-bold">Payment Completed · Visit Not Scheduled Yet</strong>
-                          <span>Pick a date and time slot to request your visit with the owner.</span>
+                          <span>No visit schedule has been submitted for this property.</span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => startEditSchedule(item)}
-                          className="px-4 py-2 rounded-xl bg-[#1f4d3f] hover:bg-[#173a2f] text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
-                        >
-                          <CalendarDays size={14} />
-                          <span>Schedule Visit</span>
-                        </button>
                       </div>
                     ) : (
                       <div
@@ -526,18 +508,8 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
                             </span>
                           </div>
 
-                          {!isEditing && !isConfirmed && vStatus !== 'BOOKED' && vStatus !== 'UNBOOKED' && (
-                            <button
-                              type="button"
-                              onClick={() => startEditSchedule(item)}
-                              className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <Edit3 size={13} />
-                              <span>Change Schedule</span>
-                            </button>
-                          )}
                         </div>
-                        {(vStatus === 'UNBOOKED' || item.refund_eligible || visit.refund_eligible || ['REFUND_REQUESTED', 'REFUNDED'].includes(String(item.payment_status || visit.payment_status || '').toUpperCase())) && (
+                        {false && (vStatus === 'UNBOOKED' || item.refund_eligible || visit.refund_eligible || ['REFUND_REQUESTED', 'REFUNDED'].includes(String(item.payment_status || visit.payment_status || '').toUpperCase())) && (
                           <div className="mt-3 pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                             {String(item.payment_status || visit.payment_status || '').toUpperCase() === 'REFUNDED' ? (
                               <span className="text-xs font-black text-emerald-700">✅ 100% Refund Processed</span>
@@ -571,7 +543,7 @@ export default function TenantBookedPropertiesModal({ isOpen, onClose }) {
                     )}
 
                     {/* Inline Change Schedule Drawer */}
-                    {isEditing && (
+                    {false && isEditing && (
                       <div className="p-4 rounded-xl bg-white border border-[#E7DDC8] space-y-3 animate-in fade-in duration-150">
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-black text-[#0B2545]">Select New Visit Date &amp; Time Slot</h4>

@@ -413,18 +413,18 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
       >
         <SafeModalBoundary onRetry={loadUserProperties}>
           {/* Header */}
-          <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#e5dac4] shrink-0">
+            <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#e5dac4] shrink-0">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-full bg-[#e0ece6] text-[#1f4d3f] text-[10px] font-extrabold uppercase tracking-wide">
-                  MY LISTINGS &amp; VERIFICATION TRACKER
+                  {initialView === 'PENDING' ? 'UNDER REVIEW' : initialView === 'UNBOOKED' ? 'MY LISTINGS' : initialView === 'BOOKED' ? 'MY BOOKINGS' : 'MY LISTINGS & VERIFICATION TRACKER'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black">
                   {properties.length} {properties.length === 1 ? 'Property' : 'Properties'}
                 </span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black text-[#17324D] mt-1 flex items-center gap-2">
-                <span>🏠 My Posted Properties</span>
+                <span>{initialView === 'UNBOOKED' ? 'My Listings' : initialView === 'BOOKED' ? 'My Bookings' : '🏠 My Posted Properties'}</span>
               </h2>
               <p className="text-xs text-slate-600 mt-0.5">
                 Track real-time admin review status, electricity bill verification, and live tenant visibility.
@@ -452,7 +452,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
           </div>
 
           {/* Booking & Status Filter Tabs */}
-          {properties.length > 0 && (
+          {properties.length > 0 && initialView === 'ALL' && (
             <div className="flex flex-wrap items-center gap-2 pt-2 border-b border-[#e5dac4] pb-2 text-xs shrink-0">
               <button
                 type="button"
@@ -546,15 +546,14 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                   <div className="py-10 px-4 text-center space-y-3 my-auto">
                     <h3 className="text-sm font-black text-slate-700">No properties in this tab</h3>
                     <p className="text-xs text-slate-500">
-                      You have {properties.length} posted {properties.length === 1 ? 'property' : 'properties'}. Switch tabs above or view all properties.
+                      {initialView === 'PENDING'
+                        ? 'No properties are waiting for review.'
+                        : initialView === 'UNBOOKED'
+                        ? 'You have no unbooked listings.'
+                        : initialView === 'BOOKED'
+                        ? 'You have no booked properties.'
+                        : `You have ${properties.length} posted ${properties.length === 1 ? 'property' : 'properties'}.`}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => { setViewFilter('ALL'); setBookingFilter('ALL'); }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#17324D] hover:bg-slate-900 text-white text-xs font-bold transition cursor-pointer"
-                    >
-                      <span>Show All ({properties.length})</span>
-                    </button>
                   </div>
                 );
               }
@@ -572,7 +571,7 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                 return (
                   <div
                     key={prop.id || Math.random()}
-                    className="bg-white border border-[#e5dac4] rounded-2xl p-4 shadow-xs hover:border-[#1f4d3f]/40 transition space-y-3"
+                    className="bg-white border-2 border-[#d8cba9] rounded-2xl p-4 shadow-md ring-1 ring-[#e5dac4] hover:border-[#1f4d3f]/60 hover:shadow-lg hover:ring-[#1f4d3f]/20 transition-all duration-200 space-y-3"
                   >
                     {/* Top Bar: Code, Category, Price & Live Status Badge */}
                     <div className="flex flex-wrap items-center justify-between gap-2">

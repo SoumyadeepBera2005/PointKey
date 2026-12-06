@@ -82,10 +82,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   // 3. Property Title
   const [propertyTitle, setPropertyTitle] = useState('');
 
-  // 4. Location (Automatically / Live GPS)
-  const [city, setCity] = useState('Kolkata');
-  const [state, setState] = useState('West Bengal');
-  const [pincode, setPincode] = useState('700149');
+  // 4. Location (Automatically / Live GPS - empty until user clicks Current Location or types)
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
+  const [pincode, setPincode] = useState('');
   const [liveLocation, setLiveLocation] = useState(null); // { lat, lng, accuracy, address, timestamp }
   const [isFetchingLocation, setIsFetchingLocation] = useState(false);
   const [locationError, setLocationError] = useState('');
@@ -94,7 +94,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [houseFlatNo, setHouseFlatNo] = useState('');
   const [buildingName, setBuildingName] = useState('');
   const [streetRoad, setStreetRoad] = useState('');
-  const [locality, setLocality] = useState('Rajpur Sonarpur');
+  const [locality, setLocality] = useState('');
   const [landmark, setLandmark] = useState('');
   const [extraNearbyLocations, setExtraNearbyLocations] = useState([]);
   const [nearbyInput, setNearbyInput] = useState('');
@@ -246,11 +246,15 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [idProofType, setIdProofType] = useState('Aadhar Card');
   const [idProof, setIdProof] = useState(null); // { name, size, dataUrl }
 
-  // 4 Declarations
+  // 7 Declarations (6 items + master agreement)
   const [declAccurate, setDeclAccurate] = useState(false);
   const [declPermission, setDeclPermission] = useState(false);
+  const [declVerificationDocs, setDeclVerificationDocs] = useState(false);
+  const [declGenuineMedia, setDeclGenuineMedia] = useState(false);
+  const [declUpdateRemoved, setDeclUpdateRemoved] = useState(false);
   const [declTerms, setDeclTerms] = useState(false);
-  const [declNoFraud, setDeclNoFraud] = useState(false);
+  const [declAllAgreed, setDeclAllAgreed] = useState(false);
+  const videoUploadPromiseRef = useRef(null);
 
   // Submission State
   const [stepErrors, setStepErrors] = useState({});
@@ -259,28 +263,20 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [createdProperty, setCreatedProperty] = useState(null);
   const [showSubmittedSummary, setShowSubmittedSummary] = useState(false);
 
-  // Live Property Score (0% - 100%) — computed after all state declarations
+  // Live Property Score (0% - 100%) — reaches 100% when all essential (*) fields are filled
   const propertyScore = (() => {
-    let score = 9;
-    if (propertyTitle.trim()) score += 8;
-    if (locality.trim() && city.trim()) score += 8;
-    if (houseFlatNo.trim() || buildingName.trim()) score += 5;
-    if (ownerFullName.trim() && ownerPhone.trim()) score += 10;
-    if (monthlyRent && Number(monthlyRent) > 0) score += 11;
-    if (furnishingItems.length > 0 || otherRooms.length > 0 || coveredParking > 0 || openParking > 0) score += 8;
-    if (rulesAndRegulations.trim()) score += 5;
-    if (photoBedroom && photoBathroom && photoKitchen && photoLiving && photoOutside) score += 18;
-    if (videoFile || youtubeLink.trim()) score += 10;
-    if (idProof && taxReceipt && electricityBill) score += 8;
+    let score = 0;
+    if (ownerFullName.trim() && ownerPhone.replace(/\D/g, '').length >= 10 && ownerEmail.trim().includes('@')) score += 15;
+    if (propertyTitle.trim()) score += 10;
+    if (houseFlatNo.trim() && buildingName.trim() && streetRoad.trim() && locality.trim() && landmark.trim()) score += 10;
+    if (city.trim() && state.trim() && pincode.trim()) score += 10;
+    if (propertyArea && Number(propertyArea) > 0) score += 10;
+    if (monthlyRent && Number(monthlyRent) > 0 && (furnishing === 'Unfurnished' || furnishingItems.length > 0)) score += 10;
+    if (photoBedroom && photoBathroom && photoKitchen && photoOutside) score += 15;
+    if (videoFile) score += 10;
+    if (taxReceipt && electricityBill && idProof) score += 10;
     return Math.min(100, score);
   })();
-
-  // Auto-fetch GPS on opening if not available
-  useEffect(() => {
-    if (isOpen && user && !liveLocation && !isFetchingLocation) {
-      fetchLiveLocation();
-    }
-  }, [isOpen, user]);
 
   // This modal remains mounted while closed. Clear the previous success state
   // whenever the user opens it again to start another listing.
@@ -447,6 +443,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       sizeMB,
       preview: previewUrl,
     });
+
+    // Start background upload immediately so clicking Submit finishes fast
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    videoUploadPromiseRef.current = api
+      .post('/upload', formData, { timeout: 120000 })
+      .then((res) => res.data?.relativeUrl || res.data?.url || null)
+      .catch(() => null);
   };
 
   // Step 2 (Property Details) validation
@@ -518,9 +522,6 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     }
     if (!ownerEmail.trim() || !ownerEmail.includes('@')) {
       errors.ownerEmail = 'Valid email address is required for tenant updates.';
-    }
-    if (!ownerCityAddress.trim()) {
-      errors.ownerCityAddress = 'Owner residential area / city is required.';
     }
     setStepErrors(errors);
     if (Object.keys(errors).length > 0) {
@@ -606,12 +607,20 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
     // 5. ID Proof is mandatory
     if (!idProof) {
-      errors.idProof = 'Owner / Lister Government ID proof is required (Aadhar, Voter, Pan, Ration Card).';
+      errors.idProof = 'Owner / Builder ID proof (Aadhar / Voter) is required.';
     }
 
-    // 6. All 4 declarations are mandatory
-    if (!declAccurate || !declPermission || !declTerms || !declNoFraud) {
-      errors.declaration = 'All 4 declarations must be checked before submitting.';
+    // 6. All declarations + master confirmation are mandatory
+    if (
+      !declAccurate ||
+      !declPermission ||
+      !declVerificationDocs ||
+      !declGenuineMedia ||
+      !declUpdateRemoved ||
+      !declTerms ||
+      !declAllAgreed
+    ) {
+      errors.declaration = 'Please check all declarations and confirm the final agreement.';
     }
 
     setStepErrors(errors);
@@ -622,11 +631,21 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       if (!photoBathroom) missingList.push('2. Bathroom Photo');
       if (!photoKitchen) missingList.push('3. Kitchen Photo');
       if (!photoOutside) missingList.push('4. Outside of House Photo');
-      if (!videoFile) missingList.push('5. Property Walkthrough Video');
-      if (!electricityBill) missingList.push('6. Previous Month Electricity Bill');
-      if (!taxReceipt) missingList.push('7. Property Tax Receipt');
-      if (!idProof) missingList.push('8. Government ID Proof');
-      if (!declAccurate || !declPermission || !declTerms || !declNoFraud) missingList.push('9. All 4 Declarations');
+      if (!videoFile) missingList.push('5. Full Property Video');
+      if (!taxReceipt) missingList.push('6. Property Tax Receipt');
+      if (!electricityBill) missingList.push('7. Electricity Bill Receipt');
+      if (!idProof) missingList.push('8. ID Proof (Aadhar / Voter)');
+      if (
+        !declAccurate ||
+        !declPermission ||
+        !declVerificationDocs ||
+        !declGenuineMedia ||
+        !declUpdateRemoved ||
+        !declTerms ||
+        !declAllAgreed
+      ) {
+        missingList.push('9. Owner / Builder Declarations');
+      }
 
       alert(`⚠️ Please upload all required fields before submitting. Missing:\n\n${missingList.join('\n')}`);
       formContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -725,10 +744,15 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     let uploadedVideoUrl = null;
     if (videoFile?.file) {
       try {
-        const formData = new FormData();
-        formData.append('file', videoFile.file, videoFile.name);
-        const uploadResponse = await api.post('/upload', formData, { timeout: 120000 });
-        uploadedVideoUrl = uploadResponse.data?.relativeUrl || uploadResponse.data?.url;
+        if (videoUploadPromiseRef.current) {
+          uploadedVideoUrl = await videoUploadPromiseRef.current;
+        }
+        if (!uploadedVideoUrl) {
+          const formData = new FormData();
+          formData.append('file', videoFile.file, videoFile.name);
+          const uploadResponse = await api.post('/upload', formData, { timeout: 120000 });
+          uploadedVideoUrl = uploadResponse.data?.relativeUrl || uploadResponse.data?.url;
+        }
         if (!uploadedVideoUrl) throw new Error('The server did not return a video URL.');
       } catch (err) {
         setVideoError(`Video upload failed: ${err.response?.data?.message || err.message || 'Please try again.'}`);
@@ -1114,7 +1138,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>1. Owner Details</span>
+                  <span>1. {ownerRole === 'Builder' ? 'Builder Identification' : 'Owner Identification'}</span>
                 </div>
                 <div
                   className={`py-2 px-1.5 rounded-xl transition border truncate ${
@@ -1125,7 +1149,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       : 'bg-white/60 text-slate-500 border-slate-200'
                   }`}
                 >
-                  <span>2. Property Details</span>
+                  <span>2. Location and Property Details</span>
                 </div>
                 <div
                   className={`py-2 px-1.5 rounded-xl transition border truncate ${
@@ -1156,10 +1180,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
               <aside className="hidden md:flex md:w-64 shrink-0 flex-col gap-3.5">
                 <div className="p-4 rounded-2xl bg-[#f4f7fb] border border-[#dce4f0] space-y-3">
                   {[
-                    { step: 1, title: 'Owner Details', sub: `${listerType} · Name & Contact` },
-                    { step: 2, title: 'Property Details', sub: `${propertyType} · Location & Specs` },
+                    { step: 1, title: ownerRole === 'Builder' ? 'Builder Identification' : 'Owner Identification', sub: `${listerType} · Name & Contact` },
+                    { step: 2, title: 'Location and Property Details', sub: `${propertyType} · Location & Specs` },
                     { step: 3, title: 'Pricing & Rules', sub: 'Rent, Deposit & Amenities' },
-                    { step: 4, title: 'Photos, Videos & Docs', sub: 'Max 100MB Walkthrough' },
+                    { step: 4, title: 'Photos, Videos & Docs', sub: 'Max 100MB Full Video' },
                   ].map((s) => {
                     const isActive = currentStep === s.step;
                     const isDone = currentStep > s.step;
@@ -1311,7 +1335,8 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                   <div className="p-3.5 rounded-2xl bg-[#f4ebe0] border border-[#d8cba9] space-y-3">
                     <div className="flex items-center justify-between border-b border-[#e5dac4] pb-2">
                       <b className="text-xs text-[#0b2545] flex items-center gap-1.5">
-                        <span>⚙️</span> Specific Details for: <span className="text-[#FF9A1F] font-black">{propertyType}</span>
+                        <span>4.</span>
+                        <span>Specific Details for: <span className="text-[#FF9A1F] font-black">{propertyType}</span></span>
                       </b>
                       <span className="text-[10px] bg-white px-2 py-0.5 rounded-full text-slate-600 font-bold border border-[#e5dac4]">
                         Conditional Requirements
@@ -1324,12 +1349,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         <div>
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             Room Occupancy &amp; Facilities <span className="text-rose-500">*</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#1f4d3f]">(Click to choose option)</span>
                           </label>
-                          <select
-                            value={roomOccupancy}
-                            onChange={(e) => setRoomOccupancy(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
-                          >
+                          <div className="relative">
+                            <select
+                              value={roomOccupancy}
+                              onChange={(e) => setRoomOccupancy(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none text-xs font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
                             <option value="Single Room + Attached Bathroom + Private Kitchen">Single Room + Attached Bathroom + Private Kitchen</option>
                             <option value="Single Room + Shared Bathroom + Shared Kitchen">Single Room + Shared Bathroom + Shared Kitchen</option>
                             <option value="Double Sharing + Shared Bathroom + Shared Kitchen">Double Sharing + Shared Bathroom + Shared Kitchen</option>
@@ -1337,6 +1364,8 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                             <option value="(4+) Sharing + Shared Bathroom + Shared Kitchen">(4+) Sharing + Shared Bathroom + Shared Kitchen</option>
                             <option value="Family Rooms + Private Bathroom + Private Kitchen">Family Rooms + Private Bathroom + Private Kitchen</option>
                           </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1527,10 +1556,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* 4. Unified Address & Live GPS Location */}
+                  {/* 5. Unified Address & Current Location */}
                   <div className="p-4 rounded-2xl bg-white border border-[#d8cba9] space-y-3.5">
                     <label className="block text-xs font-black text-[#17324D]">
-                      4. Address <span className="text-rose-500">*</span>
+                      5. Address <span className="text-rose-500">*</span>
                       <FieldInfoTip text="Enter full property address, nearby More/Bazaar/School/College, and tap Current Location for GPS." example="Flat 2B, Shanti Niketan, Boral Main Road, Rajpur Sonarpur" />
                     </label>
 
@@ -1687,27 +1716,26 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       )}
                     </div>
 
-                    {/* Live GPS Property Location (Google Maps Pin) inside Unified Address */}
+                    {/* Current Location inside Unified Address */}
                     <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
-                          <MapPin size={15} className="text-emerald-700" />
-                          <span>Live GPS Property Location (Google Maps Pin) *</span>
-                          <FieldInfoTip text="Tap Current Location at the property to auto-fill City, State & Pincode." example="Kolkata, West Bengal - 700096" />
-                        </label>
-
                         <button
                           type="button"
                           onClick={fetchLiveLocation}
                           disabled={isFetchingLocation}
-                          className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1 shadow-xs"
+                          className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1.5 shadow-xs"
                         >
                           <Navigation size={12} className={isFetchingLocation ? 'animate-spin' : ''} />
-                          <span>{isFetchingLocation ? 'Fetching...' : 'Current Location'}</span>
+                          <span>{isFetchingLocation ? 'Fetching Current Location...' : 'Current Location'}</span>
                         </button>
+                        {!liveLocation && (
+                          <span className="text-[11px] text-slate-600">
+                            {locationError || 'Click "Current Location" to auto-fill City, State & Pincode.'}
+                          </span>
+                        )}
                       </div>
 
-                      {liveLocation ? (
+                      {liveLocation && (
                         <div className="p-2.5 rounded-xl bg-white border border-emerald-200 text-xs text-emerald-950 font-semibold space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -1715,10 +1743,6 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                           </div>
                           <p className="text-[11px] text-slate-500">{liveLocation.address}</p>
                         </div>
-                      ) : (
-                        <p className="text-[11px] text-slate-600">
-                          {locationError || 'Click "Current Location" to automatically capture exact Google Maps coordinates.'}
-                        </p>
                       )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
@@ -1877,10 +1901,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* 5. Property Area */}
+                  {/* 6. Property Area */}
                   <div>
                     <label className="block text-xs font-black text-[#17324D] mb-1">
-                      5. Property Area (in sq ft) <span className="text-rose-500">*</span>
+                      6. Property Area (in sq ft) <span className="text-rose-500">*</span>
                       <FieldInfoTip text="Enter approximate carpet area (Length × Width in feet)." example="120 (10 ft × 12 ft)" />
                     </label>
                     <div className="flex items-center gap-2">
@@ -2181,47 +2205,6 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                           className="w-full pl-12 pr-3.5 py-2.5 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f] outline-none"
                         />
                       </div>
-                    </div>
-                  </div>
-
-                  {/* 5. Owner City / Address & Preferred Time */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-black text-[#17324D]">
-                        7. Owner / Builder City &amp; Residential Area *
-                        <FieldInfoTip text="Enter the city and area where you currently live." example="Salt Lake, Kolkata" />
-                      </label>
-                      <input
-                        type="text"
-                        value={ownerCityAddress}
-                        onChange={(e) => {
-                          setOwnerCityAddress(e.target.value);
-                          if (stepErrors.ownerCityAddress) setStepErrors((prev) => ({ ...prev, ownerCityAddress: '' }));
-                        }}
-                        placeholder="e.g. Salt Lake, Kolkata"
-                        className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f] outline-none ${
-                          stepErrors.ownerCityAddress ? 'border-rose-500 bg-rose-50/30' : 'border-[#d8cba9]'
-                        }`}
-                      />
-                      {stepErrors.ownerCityAddress && (
-                        <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.ownerCityAddress}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-black text-[#17324D]">
-                        8. Preferred Contact &amp; Visit Discussion Time
-                      </label>
-                      <select
-                        value={contactTimePreference}
-                        onChange={(e) => setContactTimePreference(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold focus:ring-2 focus:ring-[#1f4d3f]"
-                      >
-                        <option value="Any Time (9 AM – 9 PM)">Any Time (9 AM – 9 PM)</option>
-                        <option value="Morning (9 AM – 12 PM)">Morning (9 AM – 12 PM)</option>
-                        <option value="Afternoon (12 PM – 5 PM)">Afternoon (12 PM – 5 PM)</option>
-                        <option value="Evening (5 PM – 9 PM)">Evening (5 PM – 9 PM)</option>
-                      </select>
                     </div>
                   </div>
                 </div>
@@ -2637,6 +2620,19 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                           </select>
                         </div>
                       </div>
+
+                      <div className="pt-2 border-t border-[#efe7d6]">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Additional Rules <span className="text-slate-400 font-semibold">(Optional)</span>
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={rulesAndRegulations}
+                          onChange={(e) => setRulesAndRegulations(e.target.value)}
+                          placeholder="Optional extra rules (e.g. Quiet hours after 10:30 PM)"
+                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#1f4d3f]"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2720,14 +2716,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     )}
                   </div>
 
-                  {/* 2. Video Upload */}
+                  {/* 2. Full Property Video */}
                   <div className={`p-3.5 rounded-2xl bg-white border space-y-2 transition ${
                     stepErrors.video && !videoFile ? 'border-rose-500 bg-rose-50/20 ring-1 ring-rose-400' : 'border-[#d8cba9]'
                   }`}>
                     <label className="text-xs font-black text-[#17324D] flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Video size={15} className="text-[#FF9A1F]" />
-                        <span>2. Property Walkthrough Video (Max 100MB) <span className="text-rose-500">*</span></span>
+                        <span>2. Full Property Video (Max 100MB) <span className="text-rose-500">*</span></span>
                       </span>
                       <span className="text-[10px] text-slate-500">Cover all portions of the property</span>
                     </label>
@@ -2741,7 +2737,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setVideoFile(null)}
+                          onClick={() => {
+                            setVideoFile(null);
+                            videoUploadPromiseRef.current = null;
+                          }}
                           className="text-rose-600 hover:text-rose-800 p-1"
                         >
                           <Trash2 size={15} />
@@ -2752,7 +2751,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         stepErrors.video ? 'border-rose-400 bg-rose-50 hover:border-rose-600' : 'border-[#d8cba9] hover:border-[#FF9A1F] bg-[#fbf7ee]'
                       }`}>
                         <Upload size={22} className={stepErrors.video ? 'text-rose-500 mb-1' : 'text-slate-400 mb-1'} />
-                        <b className={`text-xs ${stepErrors.video ? 'text-rose-900' : 'text-[#0b2545]'}`}>Upload Walkthrough Video *</b>
+                        <b className={`text-xs ${stepErrors.video ? 'text-rose-900' : 'text-[#0b2545]'}`}>Upload Full Property Video *</b>
                         <span className={`text-[10px] ${stepErrors.video ? 'text-rose-700' : 'text-slate-500'}`}>MP4, WebM or MOV up to 100MB (Mandatory)</span>
                         <input
                           type="file"
@@ -2764,65 +2763,16 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     )}
                     {videoError && <p className="text-rose-600 text-[11px] font-bold">⚠️ {videoError}</p>}
                     {stepErrors.video && !videoFile && <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.video}</p>}
-                    <div className="pt-2 border-t border-[#efe7d6]">
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                        YouTube Video Link (Optional)
-                      </label>
-                      <input
-                        type="url"
-                        value={youtubeLink}
-                        onChange={(e) => setYoutubeLink(e.target.value)}
-                        placeholder="Paste YouTube link of your property video (optional)"
-                        className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-[#fcfaf5] text-xs font-semibold outline-none focus:border-[#1f4d3f]"
-                      />
-                    </div>
                   </div>
 
-                  {/* 3. Supporting Documents (Electricity Bill & Tax Receipt) */}
-                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-2">
+                  {/* 3. Owner Verification Documents (Tax Receipt Left, Electricity Bill Right, ID Proof Aadhar/Voter) */}
+                  <div className="p-3.5 rounded-2xl bg-white border border-[#d8cba9] space-y-3">
                     <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
                       <FileText size={15} className="text-[#FF9A1F]" />
-                      <span>3. Supporting Verification Documents <span className="text-rose-500">*</span></span>
+                      <span>3. {ownerRole === 'Builder' ? 'Builder' : 'Owner'} Verification Documents <span className="text-rose-500">*</span></span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      {/* Electricity Bill */}
-                      <div className={`p-2.5 rounded-xl border space-y-1.5 transition ${
-                        stepErrors.electricityBill && !electricityBill ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-400' : 'bg-[#fbf7ee] border-[#e5dac4]'
-                      }`}>
-                        <b className="text-[11px] text-[#0b2545] block">
-                          Previous Month Electricity Bill <span className="text-rose-500">*</span>
-                        </b>
-                        {electricityBill ? (
-                          <div className="flex items-center justify-between p-1.5 bg-white rounded-lg border border-emerald-200">
-                            <span className="font-bold text-emerald-900 truncate">{electricityBill.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => setElectricityBill(null)}
-                              className="text-rose-600 ml-2"
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                        ) : (
-                          <label className={`py-2 px-3 rounded-lg border border-dashed bg-white flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
-                            stepErrors.electricityBill ? 'border-rose-400 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] text-slate-600 hover:border-[#1f4d3f]'
-                          }`}>
-                            <Upload size={14} />
-                            <span>Upload Electric Bill (Required)</span>
-                            <input
-                              type="file"
-                              accept="image/*,.pdf"
-                              onChange={(e) => handleDocSelect(e, setElectricityBill)}
-                              className="hidden"
-                            />
-                          </label>
-                        )}
-                        {stepErrors.electricityBill && !electricityBill && (
-                          <p className="text-rose-600 text-[10px] font-bold">⚠️ {stepErrors.electricityBill}</p>
-                        )}
-                      </div>
-
-                      {/* Tax Receipt */}
+                      {/* Left: Property Tax Receipt */}
                       <div className={`p-2.5 rounded-xl border space-y-1.5 transition ${
                         stepErrors.taxReceipt && !taxReceipt ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-400' : 'bg-[#fbf7ee] border-[#e5dac4]'
                       }`}>
@@ -2858,89 +2808,152 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                           <p className="text-rose-600 text-[10px] font-bold">⚠️ {stepErrors.taxReceipt}</p>
                         )}
                       </div>
-                    </div>
-                  </div>
 
-                  {/* 5. ID Proof */}
-                  <div className={`p-3.5 rounded-2xl bg-white border space-y-2 transition ${
-                    stepErrors.idProof && !idProof ? 'border-rose-500 bg-rose-50/20 ring-1 ring-rose-400' : 'border-[#d8cba9]'
-                  }`}>
-                    <label className="text-xs font-black text-[#17324D] flex items-center gap-1.5">
-                      <ShieldCheck size={15} className="text-emerald-700" />
-                      <span>5. Owner / Lister ID Proof <span className="text-rose-500">*</span></span>
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Select ID Type:</span>
-                        <select
-                          value={idProofType}
-                          onChange={(e) => setIdProofType(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
-                        >
-                          <option value="Aadhar Card">Aadhar Card</option>
-                          <option value="Voter Card">Voter Card</option>
-                          <option value="Pan Card">Pan Card</option>
-                          <option value="Ration Card">Ration Card</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <span className="text-[11px] font-bold text-slate-600 block mb-1">Upload ID Proof (Required) *</span>
-                        {idProof ? (
-                          <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200">
-                            <span className="font-bold text-emerald-900 truncate">{idProof.name}</span>
+                      {/* Right: Electricity Bill Receipt */}
+                      <div className={`p-2.5 rounded-xl border space-y-1.5 transition ${
+                        stepErrors.electricityBill && !electricityBill ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-400' : 'bg-[#fbf7ee] border-[#e5dac4]'
+                      }`}>
+                        <b className="text-[11px] text-[#0b2545] block">
+                          Electricity Bill Receipt <span className="text-rose-500">*</span>
+                        </b>
+                        {electricityBill ? (
+                          <div className="flex items-center justify-between p-1.5 bg-white rounded-lg border border-emerald-200">
+                            <span className="font-bold text-emerald-900 truncate">{electricityBill.name}</span>
                             <button
                               type="button"
-                              onClick={() => setIdProof(null)}
+                              onClick={() => setElectricityBill(null)}
                               className="text-rose-600 ml-2"
                             >
                               <X size={14} />
                             </button>
                           </div>
                         ) : (
-                          <label className={`w-full py-2 px-3 rounded-xl border border-dashed flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
-                            stepErrors.idProof ? 'border-rose-400 bg-rose-50 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] hover:border-[#1f4d3f] bg-[#fbf7ee] text-slate-600'
+                          <label className={`py-2 px-3 rounded-lg border border-dashed bg-white flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
+                            stepErrors.electricityBill ? 'border-rose-400 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] text-slate-600 hover:border-[#1f4d3f]'
                           }`}>
                             <Upload size={14} />
-                            <span>Choose ID File (Required)</span>
+                            <span>Upload Electricity Bill (Required)</span>
                             <input
                               type="file"
                               accept="image/*,.pdf"
-                              onChange={(e) => handleDocSelect(e, setIdProof)}
+                              onChange={(e) => handleDocSelect(e, setElectricityBill)}
                               className="hidden"
                             />
                           </label>
                         )}
+                        {stepErrors.electricityBill && !electricityBill && (
+                          <p className="text-rose-600 text-[10px] font-bold">⚠️ {stepErrors.electricityBill}</p>
+                        )}
                       </div>
                     </div>
-                    {stepErrors.idProof && !idProof && (
-                      <p className="text-rose-600 text-[11px] font-bold">⚠️ {stepErrors.idProof}</p>
-                    )}
+
+                    {/* 3rd Doc: ID Proof (Aadhar / Voter) */}
+                    <div className={`p-2.5 rounded-xl border space-y-2 transition ${
+                      stepErrors.idProof && !idProof ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-400' : 'bg-[#fbf7ee] border-[#e5dac4]'
+                    }`}>
+                      <b className="text-[11px] text-[#0b2545] flex items-center gap-1.5">
+                        <ShieldCheck size={14} className="text-emerald-700" />
+                        <span>ID Proof (Aadhar / Voter) <span className="text-rose-500">*</span></span>
+                      </b>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 block mb-1">Select ID Type:</label>
+                          <select
+                            value={idProofType === 'Voter Card' ? 'Voter Card' : 'Aadhar Card'}
+                            onChange={(e) => setIdProofType(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
+                          >
+                            <option value="Aadhar Card">Aadhar Card</option>
+                            <option value="Voter Card">Voter Card</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 block mb-1">Upload ID Proof (Required) *</label>
+                          {idProof ? (
+                            <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                              <span className="font-bold text-emerald-900 truncate">{idProof.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => setIdProof(null)}
+                                className="text-rose-600 ml-2"
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
+                          ) : (
+                            <label className={`w-full py-2 px-3 rounded-xl border border-dashed flex items-center justify-center gap-1.5 cursor-pointer font-bold transition ${
+                              stepErrors.idProof ? 'border-rose-400 bg-rose-50 text-rose-700 hover:border-rose-600' : 'border-[#d8cba9] hover:border-[#1f4d3f] bg-white text-slate-600'
+                            }`}>
+                              <Upload size={14} />
+                              <span>Choose ID File (Required)</span>
+                              <input
+                                type="file"
+                                accept="image/*,.pdf"
+                                onChange={(e) => handleDocSelect(e, setIdProof)}
+                                className="hidden"
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                      {stepErrors.idProof && !idProof && (
+                        <p className="text-rose-600 text-[10px] font-bold">⚠️ {stepErrors.idProof}</p>
+                      )}
+                    </div>
                   </div>
 
-                  {/* 6. 4 Declarations (All Required by Document) */}
+                  {/* 4. Owner / Builder – Terms & Conditions & Declaration */}
                   <div className={`p-3.5 rounded-2xl border space-y-2 text-xs transition ${
                     stepErrors.declaration ? 'bg-rose-50/70 border-rose-300 ring-1 ring-rose-400' : 'bg-amber-50/70 border-amber-200'
                   }`}>
                     <b className={`font-black block ${stepErrors.declaration ? 'text-rose-950' : 'text-amber-950'}`}>
-                      6. Required Owner Declarations (All 4 Mandatory) *
+                      4. {ownerRole === 'Builder' ? 'Builder' : 'Owner'} – Terms &amp; Conditions · Declaration <span className="text-rose-500">*</span>
                     </b>
                     {[
-                      { state: declAccurate, setter: setDeclAccurate, text: 'I confirm that the information provided is accurate.' },
-                      { state: declPermission, setter: setDeclPermission, text: 'I confirm that I have the right/permission to list this property.' },
-                      { state: declTerms, setter: setDeclTerms, text: "I agree to the platform's Terms & Conditions and Listing Policy." },
-                      { state: declNoFraud, setter: setDeclNoFraud, text: 'I understand that misleading or fraudulent listings may be removed.' },
+                      { state: declAccurate, setter: setDeclAccurate, text: 'I confirm that all property details provided are true and accurate.' },
+                      { state: declPermission, setter: setDeclPermission, text: 'I am the legal owner or authorized person to list this property.' },
+                      { state: declVerificationDocs, setter: setDeclVerificationDocs, text: 'I agree to provide valid ownership or authorization documents for verification.' },
+                      { state: declGenuineMedia, setter: setDeclGenuineMedia, text: 'I confirm that the property images, rent and security deposit details are genuine.' },
+                      { state: declUpdateRemoved, setter: setDeclUpdateRemoved, text: 'I agree to update or remove the listing once the property is rented or unavailable.' },
+                      { state: declTerms, setter: setDeclTerms, text: "I agree to the platform's Terms & Conditions and Privacy Policy." },
                     ].map((item, i) => (
                       <label key={i} className="flex items-start gap-2.5 cursor-pointer font-semibold text-slate-800">
                         <input
                           type="checkbox"
                           checked={item.state}
-                          onChange={(e) => setItemState(e, item.setter)}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            item.setter(checked);
+                            if (!checked) setDeclAllAgreed(false);
+                            if (stepErrors.declaration) setStepErrors((prev) => ({ ...prev, declaration: '' }));
+                          }}
                           className="mt-0.5 rounded text-[#1f4d3f] focus:ring-[#1f4d3f]"
                         />
                         <span>{item.text} <span className="text-rose-500">*</span></span>
                       </label>
                     ))}
+                    <div className="pt-2 border-t border-amber-200/80">
+                      <label className="flex items-start gap-2.5 cursor-pointer font-black text-[#0b2545]">
+                        <input
+                          type="checkbox"
+                          checked={declAllAgreed}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setDeclAllAgreed(checked);
+                            setDeclAccurate(checked);
+                            setDeclPermission(checked);
+                            setDeclVerificationDocs(checked);
+                            setDeclGenuineMedia(checked);
+                            setDeclUpdateRemoved(checked);
+                            setDeclTerms(checked);
+                            if (stepErrors.declaration) setStepErrors((prev) => ({ ...prev, declaration: '' }));
+                          }}
+                          className="mt-0.5 rounded text-[#1f4d3f] focus:ring-[#1f4d3f]"
+                        />
+                        <span>I have read and agree to all the above declarations. <span className="text-rose-500">*</span></span>
+                      </label>
+                    </div>
                     {stepErrors.declaration && (
                       <p className="text-rose-600 text-[11px] font-bold pt-1">⚠️ {stepErrors.declaration}</p>
                     )}

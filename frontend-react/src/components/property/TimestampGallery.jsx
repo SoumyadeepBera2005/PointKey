@@ -219,38 +219,6 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
           </div>
         </div>
 
-        {/* Cinematic Property Details Overlay written inside the Automated Video Tour */}
-        {isTourMode && !showRealVideo && (
-          <div className="absolute top-12 left-3 z-20 max-w-[270px] sm:max-w-[340px] rounded-2xl bg-black/75 backdrop-blur-md border border-white/20 p-2.5 sm:p-3 text-white shadow-2xl transition-all">
-            <div className="flex items-center gap-1.5">
-              <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-[9px] font-black uppercase text-white flex items-center gap-1">
-                <ShieldCheck size={10} /> VERIFIED
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-white/20 text-[9px] font-bold text-white/90">
-                {property?.category || 'FLAT'} · {property?.sub_type || property?.type || '2 BHK'}
-              </span>
-            </div>
-            <h4 className="mt-1 font-black text-xs sm:text-sm text-white truncate drop-shadow-md">
-              {propertyTitle || property?.title || 'Verified Property'}
-            </h4>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xs sm:text-sm font-extrabold text-[#FF9A1F]">
-                ₹{Number(property?.rent_amount || property?.price || 12000).toLocaleString('en-IN')}<span className="text-[9px] text-white/70">/mo</span>
-              </span>
-              <span className="text-[9px] text-white/75">
-                Deposit: ₹{Number(property?.advance_amount || property?.deposit || 24000).toLocaleString('en-IN')}
-              </span>
-            </div>
-            <div className="mt-1 flex items-center gap-2 text-[9px] text-white/80 border-t border-white/10 pt-1">
-              <span>📐 {property?.roomSize || (property?.size_sqft ? `${property.size_sqft} sq ft` : '424 sq ft')}</span>
-              <span>•</span>
-              <span>🏢 {property?.floor || property?.roof_floor_type || '3rd floor / 8 floors'}</span>
-              <span>•</span>
-              <span>📍 {property?.locality || property?.location || 'Kolkata'}</span>
-            </div>
-          </div>
-        )}
-
         {/* Next / Prev Buttons in manual mode */}
         {!isTourMode && !showRealVideo && items.length > 1 && (
           <>
@@ -273,86 +241,6 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
           </>
         )}
 
-        {/* ============================================================== */}
-        {/* AUTOMATED VIDEO WALKTHROUGH CONTROLS OVERLAY (CINEMA MODE)     */}
-        {/* ============================================================== */}
-        {isTourMode && !showRealVideo && (
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/65 to-transparent p-3 pt-10 flex flex-col gap-2 z-20">
-            {/* Video Scrubber & Timeline Bar */}
-            <div className="flex items-center gap-2">
-              <div 
-                className="relative flex-1 h-2 bg-white/20 rounded-full overflow-hidden cursor-pointer group"
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const clickX = e.clientX - rect.left;
-                  const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-                  const targetSec = Math.floor(ratio * TOTAL_TOUR_SECONDS);
-                  setTourTimeSec(targetSec);
-                  setActive(Math.floor(targetSec / SECONDS_PER_ANGLE));
-                }}
-              >
-                <div 
-                  className="h-full bg-gradient-to-r from-emerald-500 to-[#FF9A1F] transition-all duration-300"
-                  style={{ width: `${(tourTimeSec / TOTAL_TOUR_SECONDS) * 100}%` }}
-                />
-              </div>
-              <span className="text-[10px] font-mono font-bold text-white/90 shrink-0">
-                {formatSec(tourTimeSec)} / {formatSec(TOTAL_TOUR_SECONDS)}
-              </span>
-            </div>
-
-            {/* Video Controls Bar */}
-            <div className="flex items-center justify-between text-white text-xs pt-0.5">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition flex items-center justify-center cursor-pointer"
-                  title={isPlaying ? 'Pause' : 'Play'}
-                >
-                  {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTourTimeSec(0);
-                    setActive(0);
-                    setIsPlaying(true);
-                  }}
-                  className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition cursor-pointer"
-                  title="Replay Video Tour"
-                >
-                  <RotateCcw size={13} />
-                </button>
-                <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
-                  <Film size={12} />
-                  <span>Automated Video Tour ({items.length} Angles)</span>
-                </span>
-              </div>
-
-              {/* Angle chapter pills */}
-              <div className="hidden sm:flex items-center gap-1">
-                {items.map((m, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => jumpToAngle(idx)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition ${
-                      idx === active ? 'bg-[#FF9A1F] text-slate-900' : 'bg-white/10 hover:bg-white/20 text-white/70'
-                    }`}
-                  >
-                    Angle {idx + 1}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <p className="text-[10px] text-white/75 text-center flex items-center justify-center gap-1 pt-0.5">
-              <ShieldCheck size={12} className="text-emerald-400 shrink-0" />
-              <span>Automated video tour created by PointKey from owner&apos;s genuine site photos. Zero brokerage verified.</span>
-            </p>
-          </div>
-        )}
       </div>
 
       {/* Thumbnails strip */}

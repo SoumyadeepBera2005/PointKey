@@ -263,14 +263,37 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
   const [dragTilt, setDragTilt] = useState(0);
   const [isWelcoming, setIsWelcoming] = useState(true);
   const [showWelcomeBubble, setShowWelcomeBubble] = useState(true);
+  const [isHeadSpinning, setIsHeadSpinning] = useState(false);
   const dragStateRef = useRef({ active: false, startX: 0, startY: 0, origX: 0, origY: 0, moved: false, lastX: 0 });
+
+  const getTimeGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) return 'Good Morning';
+    if (hour >= 12 && hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  };
 
   useEffect(() => {
     const t1 = window.setTimeout(() => {
       setIsWelcoming(false);
       setShowWelcomeBubble(false);
-    }, 4800);
+    }, 5200);
     return () => window.clearTimeout(t1);
+  }, []);
+
+  // 360-degree head spin once every 5 minutes (not continuously)
+  useEffect(() => {
+    let resetTimer = null;
+    const spinInterval = window.setInterval(() => {
+      setIsHeadSpinning(true);
+      resetTimer = window.setTimeout(() => {
+        setIsHeadSpinning(false);
+      }, 1150);
+    }, 5 * 60 * 1000);
+    return () => {
+      window.clearInterval(spinInterval);
+      if (resetTimer) window.clearTimeout(resetTimer);
+    };
   }, []);
 
   useEffect(() => {
@@ -938,13 +961,48 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
       food: '',
       step: 'menu',
     };
-    addBotMessage(t.welcome);
+    addBotMessage(`${getTimeGreeting()}! ${t.welcome}`);
     showMainMenu();
   };
 
+  const resetChat = useCallback(() => {
+    setMessages([]);
+    setCurrentOptions(null);
+    setShowBudgetSlider(false);
+    setBudgetVal(15000);
+    setMatchedResults([]);
+    setInputText('');
+    setBusy(false);
+    stateRef.current = {
+      location: '',
+      sublocation: '',
+      person: '',
+      gender: '',
+      type: '',
+      subtype: '',
+      bathroom: '',
+      kitchen: '',
+      budget: 15000,
+      food: '',
+      step: 'menu',
+    };
+  }, []);
+
+  // Clear previous chat whenever chatbot is closed so reopening starts fresh
+  useEffect(() => {
+    if (!isOpen) {
+      resetChat();
+    }
+  }, [isOpen, resetChat]);
+
   const handleOpen = () => {
-    setIsOpen(!isOpen);
-    if (!isOpen && messages.length === 0) {
+    if (isOpen) {
+      setIsOpen(false);
+      resetChat();
+      return;
+    }
+    setIsOpen(true);
+    if (true) {
       if (isBlocked) {
         addBotMessage(
           `⛔ Account Permanently Blocked (Strike 2)\n\nYour account has been permanently terminated due to repeated or critical rule violations.\n\nReason recorded: "${user?.block_reason || 'Repeated rule violations'}".\n\nUnder PointKey Community Safety Guidelines, Strike 2 bans cannot be appealed or restored. If you have questions about our policies, feel free to ask me.`
@@ -1652,6 +1710,10 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
         .is-dragging .robot-head-group {
           animation: robotHeadDrag 0.45s ease-in-out infinite alternate;
         }
+        .is-head-spinning .robot-head-group {
+          transform-origin: 60px 40px;
+          animation: robotHeadSpin360 1.1s cubic-bezier(0.4, 0, 0.2, 1) 1;
+        }
 
         .robot-arm-left {
           transform-origin: 36px 65px;
@@ -1714,9 +1776,13 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
           0% { transform: rotate(-10deg) translateY(-2px); }
           100% { transform: rotate(10deg) translateY(1px); }
         }
+        @keyframes robotHeadSpin360 {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
         @keyframes robotWaveRight {
-          0% { transform: rotate(-24deg); }
-          100% { transform: rotate(-62deg); }
+          0% { transform: rotate(-45deg); }
+          100% { transform: rotate(-95deg); }
         }
         @keyframes robotArmDragLeft {
           0% { transform: rotate(12deg); }
@@ -2579,14 +2645,14 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
           role="button"
           tabIndex={0}
         >
-          Hi! 👋 Welcome to PointKey
+          Hi! 👋 {getTimeGreeting()}! Welcome to PointKey
         </div>
       )}
 
       {/* MOVABLE 3D-STYLE ROBOT LAUNCHER (TRANSPARENT BACKGROUND) */}
       <button
         type="button"
-        className={`homemate-robot-btn ${isDragging ? 'is-dragging' : ''} ${isWelcoming && !isOpen ? 'is-welcoming' : ''}`}
+        className={`homemate-robot-btn ${isDragging ? 'is-dragging' : ''} ${isWelcoming && !isOpen ? 'is-welcoming' : ''} ${isHeadSpinning && !isDragging ? 'is-head-spinning' : ''}`}
         onPointerDown={handleBotPointerDown}
         aria-label="Open NestAI Robot Assistant (Drag to move)"
         title="Click to chat · Drag to move"

@@ -190,8 +190,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
           resOwnerVisits.value.data.requests.forEach((av) => {
             if (!av?.id) return;
             const st = String(av.status || '').toUpperCase();
-            // Keep only the latest REQUESTED/RESCHEDULED visit per (property_id, tenant_id) so schedule changes never show duplicates
-            if ((st === 'REQUESTED' || st === 'RESCHEDULED') && av.property_id && av.tenant_id) {
+            // Keep only ONE active visit per (property_id, tenant_id) so a tenant never appears twice on the same property
+            if (!['CANCELLED', 'UNBOOKED'].includes(st) && av.property_id && av.tenant_id) {
               const pairKey = `${av.property_id}:${av.tenant_id}`;
               if (seenActiveTenantProp.has(pairKey)) return;
               seenActiveTenantProp.add(pairKey);

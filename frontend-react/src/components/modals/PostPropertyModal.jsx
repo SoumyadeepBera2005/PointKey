@@ -100,6 +100,8 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [nearbyInput, setNearbyInput] = useState('');
   const [hasQuickDelivery, setHasQuickDelivery] = useState('no');
   const [deliveryServices, setDeliveryServices] = useState([]);
+  const [customDeliveryInput, setCustomDeliveryInput] = useState('');
+  const [customDeliveryList, setCustomDeliveryList] = useState([]);
   const [nearbyMore, setNearbyMore] = useState('');
   const [nearbyBazaar, setNearbyBazaar] = useState('');
   const [nearbySchool, setNearbySchool] = useState('');
@@ -1790,18 +1792,16 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </div>
                     </div>
 
-                    {/* Nearby Locations (More, Bazaar, School, College) right after Nearby Landmark with Google Maps */}
+                    {/* Nearby Locations (2 fields + Add More) right after Nearby Landmark with Google Maps */}
                     <div className="p-3 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-2">
                       <label className="block text-[11px] font-black text-[#17324D]">
-                        📍 Nearby Locations (More, Bazaar, School, College)
-                        <FieldInfoTip text="Enter nearby More, Bazaar, School & College names with Google Maps location links so tenants can easily locate your property." example="Rakshiter More, Boral Bazaar, Boral High School, Sonarpur College" />
+                        📍 Nearby Locations (More, Bazaar &amp; Add More)
+                        <FieldInfoTip text="Enter nearby More & Bazaar with distance & time from room, and use + Add to add School, College, Hospital or other landmarks." example="Rakshiter More, Boral Bazaar, Boral High School" />
                       </label>
                       <div className="space-y-2 text-xs">
                         {[
                           { key: 'more', label: '1. Nearby More / Crossing', val: nearbyMore, set: setNearbyMore, ph: 'e.g. Rakshiter More' },
                           { key: 'bazaar', label: '2. Nearby Bazaar', val: nearbyBazaar, set: setNearbyBazaar, ph: 'e.g. Boral Bazaar' },
-                          { key: 'school', label: '3. Nearby School', val: nearbySchool, set: setNearbySchool, ph: 'e.g. Boral High School' },
-                          { key: 'college', label: '4. Nearby College', val: nearbyCollege, set: setNearbyCollege, ph: 'e.g. Sonarpur Mahavidyalaya' },
                         ].map((item) => (
                           <div key={item.label} className="space-y-1">
                             <label className="block text-[10px] font-bold text-slate-600">{item.label}</label>
@@ -1850,7 +1850,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </div>
 
                       <div className="pt-1 border-t border-[#e5dac4]/70">
-                        <label className="block text-[10px] font-bold text-slate-600 mb-1">Add More Nearby Locations (Optional)</label>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-1">Add More Nearby Locations (School, College, Hospital, Station, etc.)</label>
                         <div className="flex gap-2">
                           <input
                             type="text"
@@ -1866,7 +1866,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                 setNearbyInput('');
                               }
                             }}
-                            placeholder="e.g. Park, Temple, Gym..."
+                            placeholder="e.g. Boral High School, Sonarpur College, Metro..."
                             className="flex-1 px-3 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
                           />
                           <button
@@ -2001,37 +2001,37 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </div>
                     </div>
 
-                    {/* 10-Min Delivery (Yes / No) & Nearby Transport Availability */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="p-3 rounded-xl bg-[#fcfaf5] border border-[#e5dac4] space-y-2">
-                        <label className="block text-[11px] font-black text-[#17324D]">
-                          ⚡ 10-Min &amp; Quick Delivery Available?
-                        </label>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setHasQuickDelivery('yes')}
-                            className={`px-3.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition ${
-                              hasQuickDelivery === 'yes' ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]' : 'bg-white text-slate-700 border-[#d8cba9]'
-                            }`}
-                          >
-                            Yes
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setHasQuickDelivery('no');
-                              setDeliveryServices([]);
-                            }}
-                            className={`px-3.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition ${
-                              hasQuickDelivery === 'no' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-[#d8cba9]'
-                            }`}
-                          >
-                            No
-                          </button>
-                        </div>
-                        {hasQuickDelivery === 'yes' && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
+                    {/* 10-Min Delivery (Yes / No) with + Add custom delivery app */}
+                    <div className="p-3 rounded-xl bg-[#fcfaf5] border border-[#e5dac4] space-y-2">
+                      <label className="block text-[11px] font-black text-[#17324D]">
+                        ⚡ 10-Min &amp; Quick Delivery Available?
+                      </label>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setHasQuickDelivery('yes')}
+                          className={`px-3.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition ${
+                            hasQuickDelivery === 'yes' ? 'bg-[#1f4d3f] text-white border-[#1f4d3f]' : 'bg-white text-slate-700 border-[#d8cba9]'
+                          }`}
+                        >
+                          Yes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHasQuickDelivery('no');
+                            setDeliveryServices([]);
+                          }}
+                          className={`px-3.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition ${
+                            hasQuickDelivery === 'no' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-[#d8cba9]'
+                          }`}
+                        >
+                          No
+                        </button>
+                      </div>
+                      {hasQuickDelivery === 'yes' && (
+                        <div className="space-y-2 pt-1">
+                          <div className="flex flex-wrap gap-1.5">
                             {[
                               { name: 'Blinkit', icon: '⚡' },
                               { name: 'Zepto', icon: '🟣' },
@@ -2041,6 +2041,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                               { name: 'Amazon Now', icon: '🚚' },
                               { name: 'BigBasket Now', icon: '🥬' },
                               { name: 'JioMart Express', icon: '🛍️' },
+                              ...customDeliveryList.map((name) => ({ name, icon: '🚀' })),
                             ].map((svc) => {
                               const active = deliveryServices.includes(svc.name);
                               return (
@@ -2062,66 +2063,47 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                               );
                             })}
                           </div>
-                        )}
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-[#fcfaf5] border border-[#e5dac4] space-y-2">
-                        <label className="block text-[11px] font-black text-[#17324D]">
-                          📍 Nearby Market, Hospital, Station &amp; Bus Stop <span className="text-slate-400 font-semibold">(Optional)</span>
-                        </label>
-                        <div className="space-y-2 text-xs">
-                          {[
-                            { key: 'market', label: '🏪 Nearby Market', val: nearbyMarket, set: setNearbyMarket, ph: 'e.g. Sonarpur Bazar' },
-                            { key: 'hospital', label: '🏥 Nearby Hospital', val: nearbyHospital, set: setNearbyHospital, ph: 'e.g. Subhashgram Hospital' },
-                            { key: 'station', label: '🚆 Nearby Station / Metro', val: nearbyStation, set: setNearbyStation, ph: 'e.g. Sonarpur Station' },
-                            { key: 'bus_stop', label: '🚌 Nearby Bus Stop', val: nearbyBusStop, set: setNearbyBusStop, ph: 'e.g. Rakshiter More Bus Stop' },
-                          ].map((item) => (
-                            <div key={item.label} className="space-y-1">
-                              <label className="block text-[10px] font-bold text-slate-600">{item.label}</label>
-                              <div className="flex gap-1.5">
-                                <input
-                                  type="text"
-                                  value={item.val}
-                                  onChange={(e) => item.set(e.target.value)}
-                                  placeholder={item.ph}
-                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
-                                />
-                                {item.val.trim() && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      window.open(
-                                        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.val.trim()} ${locality} ${city}`)}`,
-                                        '_blank'
-                                      )
-                                    }
-                                    className="px-2.5 py-1.5 rounded-lg bg-[#1f2f6b] text-white text-[10px] font-bold cursor-pointer hover:opacity-90 shrink-0"
-                                    title="View on Google Maps"
-                                  >
-                                    🗺️ Map
-                                  </button>
-                                )}
-                              </div>
-                              <div className="grid grid-cols-2 gap-1.5">
-                                <input
-                                  type="text"
-                                  value={nearbyDistances[item.key]?.distance || ''}
-                                  onChange={(e) => updateNearbyDistance(item.key, 'distance', e.target.value)}
-                                  placeholder="Distance (e.g. 500 m)"
-                                  className="px-2.5 py-1 rounded-lg border border-[#e5dac4] bg-white text-[11px] font-medium"
-                                />
-                                <input
-                                  type="text"
-                                  value={nearbyDistances[item.key]?.minutes || ''}
-                                  onChange={(e) => updateNearbyDistance(item.key, 'minutes', e.target.value)}
-                                  placeholder="Time (e.g. 5 min)"
-                                  className="px-2.5 py-1 rounded-lg border border-[#e5dac4] bg-white text-[11px] font-medium"
-                                />
-                              </div>
-                            </div>
-                          ))}
+                          <div className="flex gap-2 pt-1">
+                            <input
+                              type="text"
+                              value={customDeliveryInput}
+                              onChange={(e) => setCustomDeliveryInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && customDeliveryInput.trim()) {
+                                  e.preventDefault();
+                                  const val = customDeliveryInput.trim();
+                                  if (!customDeliveryList.some((x) => x.toLowerCase() === val.toLowerCase())) {
+                                    setCustomDeliveryList((prev) => [...prev, val]);
+                                  }
+                                  if (!deliveryServices.includes(val)) {
+                                    setDeliveryServices((prev) => [...prev, val]);
+                                  }
+                                  setCustomDeliveryInput('');
+                                }
+                              }}
+                              placeholder="Add other delivery app (e.g. Dunzo, EatSure)..."
+                              className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const val = customDeliveryInput.trim();
+                                if (!val) return;
+                                if (!customDeliveryList.some((x) => x.toLowerCase() === val.toLowerCase())) {
+                                  setCustomDeliveryList((prev) => [...prev, val]);
+                                }
+                                if (!deliveryServices.includes(val)) {
+                                  setDeliveryServices((prev) => [...prev, val]);
+                                }
+                                setCustomDeliveryInput('');
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-[#1f4d3f] text-white text-xs font-bold cursor-pointer hover:bg-[#15382e]"
+                            >
+                              + Add
+                            </button>
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   </div>
 

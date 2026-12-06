@@ -803,7 +803,7 @@ export default function PropertyDetails() {
   const nearbyPlaces = [
     ...[
       ['market', 'Market'], ['atm', 'ATM'], ['station', 'Station'], ['metro', 'Metro'],
-      ['hospital', 'Hospital'], ['landmark', 'Landmark'],
+      ['bus_stop', 'Bus Stop'], ['hospital', 'Hospital'], ['landmark', 'Landmark'],
     ]
       .map(([key, label]) => ({
         name: firstProvided(p[key], landmarks[key]),

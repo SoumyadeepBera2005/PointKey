@@ -100,7 +100,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [nearbyInput, setNearbyInput] = useState('');
   const [hasQuickDelivery, setHasQuickDelivery] = useState('no');
   const [deliveryServices, setDeliveryServices] = useState([]);
-  const [transportModes, setTransportModes] = useState([]);
+  const [nearbyMarket, setNearbyMarket] = useState('');
+  const [nearbyHospital, setNearbyHospital] = useState('');
+  const [nearbyStation, setNearbyStation] = useState('');
+  const [nearbyBusStop, setNearbyBusStop] = useState('');
   const [sharedMembersCount, setSharedMembersCount] = useState('2');
 
   // 6. Property Area
@@ -790,11 +793,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       locality: locality.trim(),
       landmark: landmark.trim(),
       extra_nearby_locations: extraNearbyLocations,
-      nearby_places: allNearbySpots.join(', '),
-      keywords: [propertyTitle.trim(), locality.trim(), city.trim(), ...allNearbySpots, ...deliveryServices, ...transportModes].filter(Boolean).join(', '),
+      nearby_places: [landmark.trim(), ...extraNearbyLocations, nearbyMarket.trim(), nearbyHospital.trim(), nearbyStation.trim(), nearbyBusStop.trim()].filter(Boolean).join(', '),
+      keywords: [propertyTitle.trim(), locality.trim(), city.trim(), ...allNearbySpots, nearbyMarket.trim(), nearbyHospital.trim(), nearbyStation.trim(), nearbyBusStop.trim(), ...deliveryServices].filter(Boolean).join(', '),
+      market: nearbyMarket.trim() || null,
+      hospital: nearbyHospital.trim() || null,
+      station: nearbyStation.trim() || null,
+      bus_stop: nearbyBusStop.trim() || null,
       room_sharing_capacity: isSharedOccupancySelected() && sharedMembersCount ? `${sharedMembersCount} Members` : null,
       delivery_services: hasQuickDelivery === 'yes' ? deliveryServices : [],
-      transport: transportModes,
       exact_address: fullAddress,
       location: `${locality.trim()}, ${city.trim()}`,
       lat: liveLocation?.lat || 22.5726,
@@ -903,8 +909,11 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         extra_nearby_locations: extraNearbyLocations,
         delivery_services: hasQuickDelivery === 'yes' ? deliveryServices : [],
         room_sharing_capacity: isSharedOccupancySelected() && sharedMembersCount ? `${sharedMembersCount} Members` : null,
-        transport: transportModes,
-        youtube_link: youtubeLink.trim() || null,
+        market: nearbyMarket.trim() || null,
+        hospital: nearbyHospital.trim() || null,
+        station: nearbyStation.trim() || null,
+        bus_stop: nearbyBusStop.trim() || null,
+        youtube_link: null,
         ownership_doc: ownershipDocType,
         ownership_doc_name: ownershipDoc?.name || null,
         ownership_doc_url: ownershipDoc?.dataUrl || null,
@@ -1015,7 +1024,6 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   return (
     <div
       className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
-      onClick={handleResetAndClose}
     >
       <div
         className="bg-[#fffaf0] border border-[#d8cba9] rounded-2xl sm:rounded-3xl max-w-5xl w-full p-4 sm:p-7 shadow-2xl relative my-2 sm:my-6 text-[#17324D] animate-in fade-in zoom-in-95 duration-200 max-h-[94dvh] flex flex-col"
@@ -1403,48 +1411,60 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         <div>
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             PG Type <span className="text-rose-500">*</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#1f4d3f]">(Click to choose)</span>
                           </label>
-                          <select
-                            value={pgType}
-                            onChange={(e) => setPgType(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
-                          >
-                            <option value="Students & Working Bachelors PG">Students &amp; Working Bachelors PG</option>
-                            <option value="Students PG">Students PG</option>
-                            <option value="Working Bachelors PG">Working Bachelors PG</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={pgType}
+                              onChange={(e) => setPgType(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none text-xs font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
+                              <option value="Students & Working Bachelors PG">Students &amp; Working Bachelors PG</option>
+                              <option value="Students PG">Students PG</option>
+                              <option value="Working Bachelors PG">Working Bachelors PG</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
                         </div>
 
                         <div>
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             PG Occupancy <span className="text-rose-500">*</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#1f4d3f]">(Click to choose)</span>
                           </label>
-                          <select
-                            value={pgOccupancy}
-                            onChange={(e) => setPgOccupancy(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
-                          >
-                            <option value="Single Room + Attached Bathroom">Single Room + Attached Bathroom</option>
-                            <option value="Single Room + Shared Bathroom">Single Room + Shared Bathroom</option>
-                            <option value="Double Sharing + Shared Bathroom">Double Sharing + Shared Bathroom</option>
-                            <option value="Triple Sharing + Shared Bathroom">Triple Sharing + Shared Bathroom</option>
-                            <option value="(4+) Sharing + Shared Bathroom">(4+) Sharing + Shared Bathroom</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={pgOccupancy}
+                              onChange={(e) => setPgOccupancy(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none text-xs font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
+                              <option value="Single Room + Attached Bathroom">Single Room + Attached Bathroom</option>
+                              <option value="Single Room + Shared Bathroom">Single Room + Shared Bathroom</option>
+                              <option value="Double Sharing + Shared Bathroom">Double Sharing + Shared Bathroom</option>
+                              <option value="Triple Sharing + Shared Bathroom">Triple Sharing + Shared Bathroom</option>
+                              <option value="(4+) Sharing + Shared Bathroom">(4+) Sharing + Shared Bathroom</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
                         </div>
 
                         <div>
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             Food Plan (Include in Rent Amount) <span className="text-rose-500">*</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#1f4d3f]">(Click to choose)</span>
                           </label>
-                          <select
-                            value={pgFoodPlan}
-                            onChange={(e) => setPgFoodPlan(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
-                          >
-                            <option value="Breakfast + Lunch + Snacks + Dinner Included">Breakfast + Lunch + Snacks + Dinner Included</option>
-                            <option value="Breakfast + Lunch + Dinner Included">Breakfast + Lunch + Dinner Included</option>
-                            <option value="Lunch + Dinner Included">Lunch + Dinner Included</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={pgFoodPlan}
+                              onChange={(e) => setPgFoodPlan(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none text-xs font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
+                              <option value="Breakfast + Lunch + Snacks + Dinner Included">Breakfast + Lunch + Snacks + Dinner Included</option>
+                              <option value="Breakfast + Lunch + Dinner Included">Breakfast + Lunch + Dinner Included</option>
+                              <option value="Lunch + Dinner Included">Lunch + Dinner Included</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1455,49 +1475,61 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         <div>
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             Mess Type <span className="text-rose-500">*</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#1f4d3f]">(Click to choose)</span>
                           </label>
-                          <select
-                            value={messType}
-                            onChange={(e) => setMessType(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
-                          >
-                            <option value="Students & Working Bachelors Mess">Students &amp; Working Bachelors Mess</option>
-                            <option value="Students Mess">Students Mess</option>
-                            <option value="Working Bachelors Mess">Working Bachelors Mess</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={messType}
+                              onChange={(e) => setMessType(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none text-xs font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
+                              <option value="Students & Working Bachelors Mess">Students &amp; Working Bachelors Mess</option>
+                              <option value="Students Mess">Students Mess</option>
+                              <option value="Working Bachelors Mess">Working Bachelors Mess</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
                         </div>
 
                         <div>
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             Mess Occupancy <span className="text-rose-500">*</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#1f4d3f]">(Click to choose)</span>
                           </label>
-                          <select
-                            value={messOccupancy}
-                            onChange={(e) => setMessOccupancy(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
-                          >
-                            <option value="Single Room + Attached Bathroom">Single Room + Attached Bathroom</option>
-                            <option value="Single Room + Shared Bathroom">Single Room + Shared Bathroom</option>
-                            <option value="Double Sharing + Shared Bathroom">Double Sharing + Shared Bathroom</option>
-                            <option value="Triple Sharing + Shared Bathroom">Triple Sharing + Shared Bathroom</option>
-                            <option value="(4+) Sharing + Shared Bathroom">(4+) Sharing + Shared Bathroom</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={messOccupancy}
+                              onChange={(e) => setMessOccupancy(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none text-xs font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
+                              <option value="Single Room + Attached Bathroom">Single Room + Attached Bathroom</option>
+                              <option value="Single Room + Shared Bathroom">Single Room + Shared Bathroom</option>
+                              <option value="Double Sharing + Shared Bathroom">Double Sharing + Shared Bathroom</option>
+                              <option value="Triple Sharing + Shared Bathroom">Triple Sharing + Shared Bathroom</option>
+                              <option value="(4+) Sharing + Shared Bathroom">(4+) Sharing + Shared Bathroom</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
                         </div>
 
                         <div>
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             Food Plan (Exclude in Rent Amount) <span className="text-rose-500">*</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#1f4d3f]">(Click to choose)</span>
                           </label>
-                          <select
-                            value={messFoodPlan}
-                            onChange={(e) => setMessFoodPlan(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white text-xs font-semibold"
-                          >
-                            <option value="Breakfast + Lunch + Snacks + Dinner Excluded">Breakfast + Lunch + Snacks + Dinner Excluded (Available on demand)</option>
-                            <option value="Breakfast + Lunch + Dinner Excluded">Breakfast + Lunch + Dinner Excluded</option>
-                            <option value="Lunch + Dinner Excluded">Lunch + Dinner Excluded</option>
-                            <option value="Cook & Kitchen Facility Available">Cook &amp; Kitchen Facility Available</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={messFoodPlan}
+                              onChange={(e) => setMessFoodPlan(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none text-xs font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
+                              <option value="Breakfast + Lunch + Snacks + Dinner Excluded">Breakfast + Lunch + Snacks + Dinner Excluded (Available on demand)</option>
+                              <option value="Breakfast + Lunch + Dinner Excluded">Breakfast + Lunch + Dinner Excluded</option>
+                              <option value="Lunch + Dinner Excluded">Lunch + Dinner Excluded</option>
+                              <option value="Cook & Kitchen Facility Available">Cook &amp; Kitchen Facility Available</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1866,36 +1898,43 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
                       <div className="p-3 rounded-xl bg-[#fcfaf5] border border-[#e5dac4] space-y-2">
                         <label className="block text-[11px] font-black text-[#17324D]">
-                          🚦 Nearby Transport Available <span className="text-slate-400 font-semibold">(Optional)</span>
+                          📍 Nearby Market, Hospital, Station &amp; Bus Stop <span className="text-slate-400 font-semibold">(Optional)</span>
                         </label>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="space-y-2 text-xs">
                           {[
-                            { name: 'Auto', icon: '🛺' },
-                            { name: 'Bus', icon: '🚌' },
-                            { name: 'Metro', icon: '🚇' },
-                            { name: 'Train / Station', icon: '🚆' },
-                            { name: 'Toto / E-Rickshaw', icon: '🛞' },
-                            { name: 'Cab / Bike Taxi', icon: '🚕' },
-                          ].map((tr) => {
-                            const active = transportModes.includes(tr.name);
-                            return (
-                              <button
-                                key={tr.name}
-                                type="button"
-                                onClick={() =>
-                                  setTransportModes((prev) => (active ? prev.filter((x) => x !== tr.name) : [...prev, tr.name]))
-                                }
-                                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ${
-                                  active
-                                    ? 'bg-[#0b2545] text-white border-[#0b2545]'
-                                    : 'bg-white text-slate-700 border-[#d8cba9]'
-                                }`}
-                              >
-                                <span>{tr.icon}</span>
-                                <span>{tr.name}</span>
-                              </button>
-                            );
-                          })}
+                            { label: '🏪 Nearby Market', val: nearbyMarket, set: setNearbyMarket, ph: 'e.g. Sonarpur Bazar' },
+                            { label: '🏥 Nearby Hospital', val: nearbyHospital, set: setNearbyHospital, ph: 'e.g. Subhashgram Hospital' },
+                            { label: '🚆 Nearby Station / Metro', val: nearbyStation, set: setNearbyStation, ph: 'e.g. Sonarpur Station' },
+                            { label: '🚌 Nearby Bus Stop', val: nearbyBusStop, set: setNearbyBusStop, ph: 'e.g. Rakshiter More Bus Stop' },
+                          ].map((item) => (
+                            <div key={item.label}>
+                              <label className="block text-[10px] font-bold text-slate-600 mb-0.5">{item.label}</label>
+                              <div className="flex gap-1.5">
+                                <input
+                                  type="text"
+                                  value={item.val}
+                                  onChange={(e) => item.set(e.target.value)}
+                                  placeholder={item.ph}
+                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
+                                />
+                                {item.val.trim() && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      window.open(
+                                        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.val.trim()} ${locality} ${city}`)}`,
+                                        '_blank'
+                                      )
+                                    }
+                                    className="px-2.5 py-1.5 rounded-lg bg-[#1f2f6b] text-white text-[10px] font-bold cursor-pointer hover:opacity-90 shrink-0"
+                                    title="View on Google Maps"
+                                  >
+                                    🗺️ Map
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     </div>
@@ -2607,17 +2646,20 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         ))}
                         <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#fcfaf5] border border-[#e5dac4]">
                           <span className="font-semibold text-slate-700">Last entry time</span>
-                          <select
-                            value={lastEntryTime}
-                            onChange={(e) => setLastEntryTime(e.target.value)}
-                            className="bg-transparent text-xs font-bold text-[#0b2545] outline-none"
-                          >
-                            <option value="No Curfew">No Curfew</option>
-                            <option value="10:00 PM">10:00 PM</option>
-                            <option value="10:30 PM">10:30 PM</option>
-                            <option value="11:00 PM">11:00 PM</option>
-                            <option value="12:00 AM">12:00 AM</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={lastEntryTime}
+                              onChange={(e) => setLastEntryTime(e.target.value)}
+                              className="appearance-none px-3 py-1 pr-7 rounded-lg border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] text-xs font-bold text-[#0b2545] outline-none cursor-pointer"
+                            >
+                              <option value="No Curfew">No Curfew</option>
+                              <option value="10:00 PM">10:00 PM</option>
+                              <option value="10:30 PM">10:30 PM</option>
+                              <option value="11:00 PM">11:00 PM</option>
+                              <option value="12:00 AM">12:00 AM</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-[10px]">▼</span>
+                          </div>
                         </div>
                       </div>
 
@@ -2858,14 +2900,17 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         <div>
                           <label className="text-[11px] font-bold text-slate-600 block mb-1">Select ID Type:</label>
-                          <select
-                            value={idProofType === 'Voter Card' ? 'Voter Card' : 'Aadhar Card'}
-                            onChange={(e) => setIdProofType(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#d8cba9] bg-white font-semibold"
-                          >
-                            <option value="Aadhar Card">Aadhar Card</option>
-                            <option value="Voter Card">Voter Card</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={idProofType === 'Voter Card' ? 'Voter Card' : 'Aadhar Card'}
+                              onChange={(e) => setIdProofType(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
+                              <option value="Aadhar Card">Aadhar Card</option>
+                              <option value="Voter Card">Voter Card</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
                         </div>
 
                         <div>

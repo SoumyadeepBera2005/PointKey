@@ -1829,22 +1829,6 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                 </button>
                               )}
                             </div>
-                            <div className="grid grid-cols-2 gap-1.5">
-                              <input
-                                type="text"
-                                value={nearbyDistances[item.key]?.distance || ''}
-                                onChange={(e) => updateNearbyDistance(item.key, 'distance', e.target.value)}
-                                placeholder="Distance from room (e.g. 500 m / 1.2 km)"
-                                className="px-2.5 py-1 rounded-lg border border-[#e5dac4] bg-white text-[11px] font-medium"
-                              />
-                              <input
-                                type="text"
-                                value={nearbyDistances[item.key]?.minutes || ''}
-                                onChange={(e) => updateNearbyDistance(item.key, 'minutes', e.target.value)}
-                                placeholder="Time from room (e.g. 5 min)"
-                                className="px-2.5 py-1 rounded-lg border border-[#e5dac4] bg-white text-[11px] font-medium"
-                              />
-                            </div>
                           </div>
                         ))}
                       </div>

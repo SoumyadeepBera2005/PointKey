@@ -820,8 +820,12 @@ export default function PropertyVerificationModal({ property: initialProperty, i
               </div>
 
               <div className="p-2.5 rounded-xl bg-sky-50/60 border border-sky-200 text-sky-950 space-y-1">
-                <span className="text-[11px] font-black block">📍 Nearby Market, Hospital, Station &amp; Bus Stop:</span>
+                <span className="text-[11px] font-black block">📍 Nearby Locations (More, Bazaar, School, College, Market, Hospital, Station, Bus Stop):</span>
                 {[
+                  { label: 'More / Crossing', val: property.more || lm.more },
+                  { label: 'Bazaar', val: property.bazaar || lm.bazaar },
+                  { label: 'School', val: property.school || lm.school },
+                  { label: 'College', val: property.college || lm.college },
                   { label: 'Market', val: property.market || lm.market },
                   { label: 'Hospital', val: property.hospital || lm.hospital },
                   { label: 'Station', val: property.station || lm.station },

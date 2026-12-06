@@ -100,6 +100,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [nearbyInput, setNearbyInput] = useState('');
   const [hasQuickDelivery, setHasQuickDelivery] = useState('no');
   const [deliveryServices, setDeliveryServices] = useState([]);
+  const [nearbyMore, setNearbyMore] = useState('');
+  const [nearbyBazaar, setNearbyBazaar] = useState('');
+  const [nearbySchool, setNearbySchool] = useState('');
+  const [nearbyCollege, setNearbyCollege] = useState('');
   const [nearbyMarket, setNearbyMarket] = useState('');
   const [nearbyHospital, setNearbyHospital] = useState('');
   const [nearbyStation, setNearbyStation] = useState('');
@@ -856,8 +860,12 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       locality: locality.trim(),
       landmark: landmark.trim(),
       extra_nearby_locations: extraNearbyLocations,
-      nearby_places: [landmark.trim(), ...extraNearbyLocations, nearbyMarket.trim(), nearbyHospital.trim(), nearbyStation.trim(), nearbyBusStop.trim()].filter(Boolean).join(', '),
-      keywords: [propertyTitle.trim(), locality.trim(), city.trim(), ...allNearbySpots, nearbyMarket.trim(), nearbyHospital.trim(), nearbyStation.trim(), nearbyBusStop.trim(), ...deliveryServices].filter(Boolean).join(', '),
+      nearby_places: [landmark.trim(), nearbyMore.trim(), nearbyBazaar.trim(), nearbySchool.trim(), nearbyCollege.trim(), ...extraNearbyLocations, nearbyMarket.trim(), nearbyHospital.trim(), nearbyStation.trim(), nearbyBusStop.trim()].filter(Boolean).join(', '),
+      keywords: [propertyTitle.trim(), locality.trim(), city.trim(), ...allNearbySpots, nearbyMore.trim(), nearbyBazaar.trim(), nearbySchool.trim(), nearbyCollege.trim(), nearbyMarket.trim(), nearbyHospital.trim(), nearbyStation.trim(), nearbyBusStop.trim(), ...deliveryServices].filter(Boolean).join(', '),
+      more: nearbyMore.trim() || null,
+      bazaar: nearbyBazaar.trim() || null,
+      school: nearbySchool.trim() || null,
+      college: nearbyCollege.trim() || null,
       market: nearbyMarket.trim() || null,
       hospital: nearbyHospital.trim() || null,
       station: nearbyStation.trim() || null,
@@ -981,6 +989,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         has_quick_delivery: hasQuickDelivery,
         delivery_services: hasQuickDelivery === 'yes' ? deliveryServices : [],
         room_sharing_capacity: isSharedOccupancySelected() && sharedMembersCount ? `${sharedMembersCount} Members` : null,
+        more: nearbyMore.trim() || null,
+        bazaar: nearbyBazaar.trim() || null,
+        school: nearbySchool.trim() || null,
+        college: nearbyCollege.trim() || null,
         market: nearbyMarket.trim() || null,
         hospital: nearbyHospital.trim() || null,
         station: nearbyStation.trim() || null,
@@ -1770,62 +1782,115 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </div>
                     </div>
 
-                    {/* Add More Nearby Locations (More, Bazaar, School, College) */}
+                    {/* Nearby Locations (More, Bazaar, School, College) right after Nearby Landmark with Google Maps */}
                     <div className="p-3 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-2">
                       <label className="block text-[11px] font-black text-[#17324D]">
-                        Add More Nearby Locations (More, Bazaar, School, College)
-                        <FieldInfoTip text="Add multiple nearby landmarks so tenants searching these names find your property." example="Rakshiter More, Boral High School, Sonarpur Bazar" />
+                        📍 Nearby Locations (More, Bazaar, School, College)
+                        <FieldInfoTip text="Enter nearby More, Bazaar, School & College names with Google Maps location links so tenants can easily locate your property." example="Rakshiter More, Boral Bazaar, Boral High School, Sonarpur College" />
                       </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={nearbyInput}
-                          onChange={(e) => setNearbyInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && nearbyInput.trim()) {
-                              e.preventDefault();
+                      <div className="space-y-2 text-xs">
+                        {[
+                          { label: '1. Nearby More / Crossing', val: nearbyMore, set: setNearbyMore, ph: 'e.g. Rakshiter More' },
+                          { label: '2. Nearby Bazaar', val: nearbyBazaar, set: setNearbyBazaar, ph: 'e.g. Boral Bazaar' },
+                          { label: '3. Nearby School', val: nearbySchool, set: setNearbySchool, ph: 'e.g. Boral High School' },
+                          { label: '4. Nearby College', val: nearbyCollege, set: setNearbyCollege, ph: 'e.g. Sonarpur Mahavidyalaya' },
+                        ].map((item) => (
+                          <div key={item.label}>
+                            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">{item.label}</label>
+                            <div className="flex gap-1.5">
+                              <input
+                                type="text"
+                                value={item.val}
+                                onChange={(e) => item.set(e.target.value)}
+                                placeholder={item.ph}
+                                className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
+                              />
+                              {item.val.trim() && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    window.open(
+                                      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.val.trim()} ${locality} ${city}`)}`,
+                                      '_blank'
+                                    )
+                                  }
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#1f2f6b] text-white text-[10px] font-bold cursor-pointer hover:opacity-90 shrink-0"
+                                  title="View on Google Maps"
+                                >
+                                  🗺️ Map
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="pt-1 border-t border-[#e5dac4]/70">
+                        <label className="block text-[10px] font-bold text-slate-600 mb-1">Add More Nearby Locations (Optional)</label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={nearbyInput}
+                            onChange={(e) => setNearbyInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && nearbyInput.trim()) {
+                                e.preventDefault();
+                                const val = nearbyInput.trim();
+                                if (!extraNearbyLocations.some((x) => x.toLowerCase() === val.toLowerCase())) {
+                                  setExtraNearbyLocations((prev) => [...prev, val]);
+                                }
+                                setNearbyInput('');
+                              }
+                            }}
+                            placeholder="e.g. Park, Temple, Gym..."
+                            className="flex-1 px-3 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
                               const val = nearbyInput.trim();
+                              if (!val) return;
                               if (!extraNearbyLocations.some((x) => x.toLowerCase() === val.toLowerCase())) {
                                 setExtraNearbyLocations((prev) => [...prev, val]);
                               }
                               setNearbyInput('');
-                            }
-                          }}
-                          placeholder="e.g. Rakshiter More, Boral Bazaar, School..."
-                          className="flex-1 px-3 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const val = nearbyInput.trim();
-                            if (!val) return;
-                            if (!extraNearbyLocations.some((x) => x.toLowerCase() === val.toLowerCase())) {
-                              setExtraNearbyLocations((prev) => [...prev, val]);
-                            }
-                            setNearbyInput('');
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-[#1f4d3f] text-white text-xs font-bold cursor-pointer hover:bg-[#15382e]"
-                        >
-                          + Add
-                        </button>
-                      </div>
-                      {extraNearbyLocations.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-0.5">
-                          {extraNearbyLocations.map((loc) => (
-                            <span key={loc} className="inline-flex items-center gap-1 rounded-full bg-white border border-[#d8cba9] px-2.5 py-1 text-[11px] font-bold text-[#0b2545]">
-                              <span>📍 {loc}</span>
-                              <button
-                                type="button"
-                                onClick={() => setExtraNearbyLocations((prev) => prev.filter((x) => x !== loc))}
-                                className="text-rose-600 font-black ml-0.5 cursor-pointer"
-                                aria-label={`Remove ${loc}`}
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#1f4d3f] text-white text-xs font-bold cursor-pointer hover:bg-[#15382e]"
+                          >
+                            + Add
+                          </button>
                         </div>
-                      )}
+                        {extraNearbyLocations.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1.5">
+                            {extraNearbyLocations.map((loc) => (
+                              <span key={loc} className="inline-flex items-center gap-1 rounded-full bg-white border border-[#d8cba9] px-2.5 py-1 text-[11px] font-bold text-[#0b2545]">
+                                <span>📍 {loc}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    window.open(
+                                      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${loc} ${locality} ${city}`)}`,
+                                      '_blank'
+                                    )
+                                  }
+                                  className="text-[#1f2f6b] font-bold ml-0.5 cursor-pointer hover:underline text-[10px]"
+                                  title="View on Google Maps"
+                                >
+                                  🗺️
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setExtraNearbyLocations((prev) => prev.filter((x) => x !== loc))}
+                                  className="text-rose-600 font-black ml-0.5 cursor-pointer"
+                                  aria-label={`Remove ${loc}`}
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     {/* Current Location inside Unified Address */}

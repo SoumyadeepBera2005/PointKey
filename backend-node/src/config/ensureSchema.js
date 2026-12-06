@@ -75,6 +75,22 @@ async function applySchemaMigrations() {
     console.warn('[Schema] visit_bookings.owner_note migration notice:', err.message);
   }
 
+  // 3b. Ensure properties & property_media columns support long sub_type strings and large Data URLs
+  const propAlters = [
+    "ALTER TABLE properties MODIFY COLUMN sub_type VARCHAR(255) NOT NULL DEFAULT '2 BHK'",
+    'ALTER TABLE properties MODIFY COLUMN cover_url LONGTEXT NULL',
+    'ALTER TABLE properties MODIFY COLUMN video_url LONGTEXT NULL',
+    'ALTER TABLE properties MODIFY COLUMN electricity_bill_url LONGTEXT NULL',
+    'ALTER TABLE property_media MODIFY COLUMN media_url LONGTEXT NOT NULL',
+  ];
+  for (const sql of propAlters) {
+    try {
+      await db.query(sql);
+    } catch (err) {
+      console.warn('[Schema] properties media/sub_type migration notice:', err.message);
+    }
+  }
+
   // 4. Performance indexes for fast queries on cloud MySQL
   await Promise.all([
     createIndexIfMissing('properties', 'idx_prop_verify_book', 'verification_status, booking_status, created_at'),

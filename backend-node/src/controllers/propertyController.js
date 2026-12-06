@@ -349,7 +349,7 @@ async function createProperty(req, res, next) {
 
     const lat = Number(b.lat || 22.5726);
     const lng = Number(b.lng || 88.3639);
-    const sub_type = b.sub_type || b.subtype || (category === 'PG' ? 'Single Sharing Bed' : category === 'ROOM' ? 'Single Room' : '2 BHK');
+    const sub_type = String(b.sub_type || b.subtype || (category === 'PG' ? 'Single Sharing Bed' : category === 'ROOM' ? 'Single Room' : '2 BHK')).slice(0, 250);
     const lister_type = b.lister_type || (b.is_builder ? 'Builder' : 'Owner');
     const furnishing_status = b.furnishing_status || b.furnishing || 'Semi-furnished';
     const rawPhotos = Array.isArray(b.photos) ? b.photos : (typeof b.photos === 'string' ? parseJson(b.photos) || [] : []);

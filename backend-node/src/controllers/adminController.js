@@ -183,20 +183,31 @@ function formatAdminPropertyRow(req, r) {
     return item;
   });
 
+  const resolvedLandmarks = {
+    ...propertyContact,
+    id_proof_url: toAbs(propertyContact.id_proof_url),
+    tax_receipt_url: toAbs(propertyContact.tax_receipt_url),
+    ownership_doc_url: toAbs(propertyContact.ownership_doc_url),
+    electricity_bill_url: toAbs(propertyContact.electricity_bill_url),
+  };
+
   return {
     ...r,
     photos,
-    nearby_landmarks: propertyContact,
-    owner_name: propertyContact.owner_name || null,
-    owner_phone: propertyContact.owner_phone || null,
-    owner_whatsapp: propertyContact.owner_whatsapp || null,
-    owner_email: propertyContact.owner_email || null,
+    nearby_landmarks: resolvedLandmarks,
+    owner_name: propertyContact.owner_name || r.owner_name || null,
+    owner_phone: propertyContact.owner_phone || r.owner_phone || null,
+    owner_whatsapp: propertyContact.owner_whatsapp || r.owner_whatsapp || null,
+    owner_email: propertyContact.owner_email || r.owner_email || null,
     owner_alt_phone: propertyContact.owner_alt_phone || r.alternate_phone || null,
     contact_time_preference: propertyContact.contact_time_preference || null,
     owner_contact_address: propertyContact.owner_address || null,
     cover_url: toAbs(r.cover_url),
     video_url: toAbs(r.video_url),
-    electricity_bill_url: toAbs(r.electricity_bill_url),
+    electricity_bill_url: toAbs(r.electricity_bill_url || propertyContact.electricity_bill_url),
+    tax_receipt_url: toAbs(r.tax_receipt_url || propertyContact.tax_receipt_url),
+    id_proof_url: toAbs(r.id_proof_url || propertyContact.id_proof_url),
+    ownership_doc_url: toAbs(r.ownership_doc_url || propertyContact.ownership_doc_url),
     location: [r.locality, r.city].filter(Boolean).join(', ') || 'Kolkata',
   };
 }

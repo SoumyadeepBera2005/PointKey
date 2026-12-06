@@ -224,27 +224,35 @@ export default function PropertyVerificationModal({ property: initialProperty, i
     };
   });
 
+  // Parse nearby_landmarks safely (object or JSON string)
+  let lm = {};
+  try {
+    const rawLm = property.nearby_landmarks;
+    if (typeof rawLm === 'string') lm = JSON.parse(rawLm) || {};
+    else if (rawLm && typeof rawLm === 'object' && !Array.isArray(rawLm)) lm = rawLm;
+  } catch { lm = {}; }
+
   // Safe electricity bill URL (resolves relative paths to Render backend host)
-  let rawBillUrl = localBillUrl || property.electricity_bill_url || property.electricity_bill_preview || property.nearby_landmarks?.electricity_bill_url;
+  let rawBillUrl = localBillUrl || property.electricity_bill_url || property.electricity_bill_preview || lm.electricity_bill_url;
   let billUrl = resolveMediaUrl(rawBillUrl);
   if (!billUrl || billUrl.includes('undefined')) {
     billUrl = SAMPLE_BILL_PREVIEW;
   }
-  const billName = property.electricity_bill_name || property.nearby_landmarks?.electricity_bill_name || 'Electricity_Bill.png';
+  const billName = property.electricity_bill_name || lm.electricity_bill_name || 'Electricity_Bill.png';
 
   // Safe Government ID Proof
-  const idProofUrl = resolveMediaUrl(property.id_proof_url || property.nearby_landmarks?.id_proof_url);
-  const idProofType = property.id_proof_type || property.nearby_landmarks?.id_proof || 'Government ID Proof (Aadhar/Voter)';
-  const idProofName = property.id_proof_name || property.nearby_landmarks?.id_proof_name || 'Owner_ID_Proof.jpg';
+  const idProofUrl = resolveMediaUrl(property.id_proof_url || lm.id_proof_url);
+  const idProofType = property.id_proof_type || lm.id_proof || 'Government ID Proof (Aadhar/Voter)';
+  const idProofName = property.id_proof_name || lm.id_proof_name || 'Owner_ID_Proof.jpg';
 
-  // Safe Ownership Document
-  const ownershipDocUrl = resolveMediaUrl(property.ownership_doc_url || property.nearby_landmarks?.ownership_doc_url);
-  const ownershipDocType = property.ownership_doc_type || property.nearby_landmarks?.ownership_doc || 'Registered Sale Deed / Title Deed';
-  const ownershipDocName = property.ownership_doc_name || property.nearby_landmarks?.ownership_doc_name || 'Ownership_Title_Deed.pdf';
+  // Safe Ownership Document (legacy/optional)
+  const ownershipDocUrl = resolveMediaUrl(property.ownership_doc_url || lm.ownership_doc_url);
+  const ownershipDocType = property.ownership_doc_type || lm.ownership_doc || 'Registered Sale Deed / Title Deed';
+  const ownershipDocName = property.ownership_doc_name || lm.ownership_doc_name;
 
   // Safe Property Tax Receipt
-  const taxReceiptUrl = resolveMediaUrl(property.tax_receipt_url || property.nearby_landmarks?.tax_receipt_url);
-  const taxReceiptName = property.tax_receipt_name || property.nearby_landmarks?.tax_receipt_name;
+  const taxReceiptUrl = resolveMediaUrl(property.tax_receipt_url || lm.tax_receipt_url);
+  const taxReceiptName = property.tax_receipt_name || lm.tax_receipt_name;
 
   // Safe video URL (resolves relative paths to Render backend host)
   // Prefer the durable backend URL. IndexedDB object URLs are only a legacy
@@ -344,15 +352,17 @@ export default function PropertyVerificationModal({ property: initialProperty, i
               </span>
             </div>
             <div className="p-3 bg-white rounded-xl border border-[#ebe1c9]">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Advance Deposit</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block">Security Deposit</span>
               <span className="text-base font-black text-[#17324D] block mt-0.5">
-                ₹{Number(property.advance_amount || property.deposit || 0)}
+                {lm.deposit_option === 'none' || Number(property.advance_amount || property.deposit || lm.deposit_amount || 0) === 0
+                  ? 'No Deposit'
+                  : formatINR(Number(property.advance_amount || property.deposit || lm.deposit_amount || 0))}
               </span>
             </div>
             <div className="p-3 bg-white rounded-xl border border-[#ebe1c9]">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Lister Type</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block">Lister Role</span>
               <span className="text-sm font-black text-amber-700 block mt-0.5">
-                {property.lister_type || property.owner_role || 'Owner'}
+                {property.lister_type || lm.owner_role || property.owner_role || 'Owner'}
               </span>
             </div>
             <div className="p-3 bg-white rounded-xl border border-[#ebe1c9]">
@@ -467,60 +477,62 @@ export default function PropertyVerificationModal({ property: initialProperty, i
                 </div>
               </div>
 
-              {/* 2. Ownership Document Card */}
-              <div className="p-3 bg-gradient-to-br from-emerald-50/40 to-white rounded-xl border border-emerald-200 flex flex-col justify-between space-y-2">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black text-emerald-950 flex items-center gap-1.5 truncate max-w-[150px]">
-                      <Home size={13} className="text-emerald-600 shrink-0" />
-                      <span className="truncate">{ownershipDocType}</span>
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-black shrink-0">
-                      Ownership
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-slate-500 mt-1 truncate">
-                    File: {ownershipDocName}
-                  </p>
+              {/* 2. Ownership Document Card (only shown if uploaded/present) */}
+              {(ownershipDocUrl || ownershipDocName) && (
+                <div className="p-3 bg-gradient-to-br from-emerald-50/40 to-white rounded-xl border border-emerald-200 flex flex-col justify-between space-y-2">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-black text-emerald-950 flex items-center gap-1.5 truncate max-w-[150px]">
+                        <Home size={13} className="text-emerald-600 shrink-0" />
+                        <span className="truncate">{ownershipDocType}</span>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-black shrink-0">
+                        Ownership
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 mt-1 truncate">
+                      File: {ownershipDocName || 'Ownership_Doc'}
+                    </p>
 
-                  {ownershipDocUrl ? (
-                    <div 
-                      className="mt-2 rounded-lg overflow-hidden border border-emerald-200 h-28 bg-white cursor-pointer relative group"
-                      onClick={() => setSelectedPreview({ url: ownershipDocUrl, title: `Ownership Document: ${ownershipDocType}`, type: 'OWNERSHIP' })}
-                    >
-                      <SafeImage 
-                        src={ownershipDocUrl} 
-                        fallback="/assets/images/electric-bill-sample.png"
-                        alt="Ownership Document" 
-                        className="w-full h-full object-cover group-hover:scale-105 transition"
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-[11px] font-bold">
-                        <Maximize2 size={13} />
-                        <span>Inspect Ownership</span>
+                    {ownershipDocUrl ? (
+                      <div 
+                        className="mt-2 rounded-lg overflow-hidden border border-emerald-200 h-28 bg-white cursor-pointer relative group"
+                        onClick={() => setSelectedPreview({ url: ownershipDocUrl, title: `Ownership Document: ${ownershipDocType}`, type: 'OWNERSHIP' })}
+                      >
+                        <SafeImage 
+                          src={ownershipDocUrl} 
+                          fallback="/assets/images/electric-bill-sample.png"
+                          alt="Ownership Document" 
+                          className="w-full h-full object-cover group-hover:scale-105 transition"
+                        />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 text-white text-[11px] font-bold">
+                          <Maximize2 size={13} />
+                          <span>Inspect Ownership</span>
+                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="mt-2 rounded-lg border border-dashed border-emerald-200 h-28 flex flex-col items-center justify-center text-slate-400 p-2 text-center bg-emerald-50/20">
-                      <FileText size={20} className="text-emerald-400 mb-1" />
-                      <span className="text-[10px] font-bold text-slate-600">{ownershipDocType}</span>
-                      <span className="text-[9px] text-slate-400 truncate max-w-[150px]">File: {ownershipDocName}</span>
-                    </div>
-                  )}
-                </div>
+                    ) : (
+                      <div className="mt-2 rounded-lg border border-dashed border-emerald-200 h-28 flex flex-col items-center justify-center text-slate-400 p-2 text-center bg-emerald-50/20">
+                        <FileText size={20} className="text-emerald-400 mb-1" />
+                        <span className="text-[10px] font-bold text-slate-600">{ownershipDocType}</span>
+                        <span className="text-[9px] text-slate-400 truncate max-w-[150px]">File: {ownershipDocName}</span>
+                      </div>
+                    )}
+                  </div>
 
-                <div className="pt-2 border-t border-emerald-100 flex items-center justify-between text-[10px]">
-                  <span className="text-emerald-700 font-bold">✓ Title Deed Record</span>
-                  {ownershipDocUrl && (
-                    <button 
-                      type="button" 
-                      onClick={() => setSelectedPreview({ url: ownershipDocUrl, title: `Ownership Document: ${ownershipDocType}`, type: 'OWNERSHIP' })}
-                      className="text-emerald-700 hover:text-emerald-900 font-bold underline cursor-pointer"
-                    >
-                      Inspect Doc
-                    </button>
-                  )}
+                  <div className="pt-2 border-t border-emerald-100 flex items-center justify-between text-[10px]">
+                    <span className="text-emerald-700 font-bold">✓ Title Deed Record</span>
+                    {ownershipDocUrl && (
+                      <button 
+                        type="button" 
+                        onClick={() => setSelectedPreview({ url: ownershipDocUrl, title: `Ownership Document: ${ownershipDocType}`, type: 'OWNERSHIP' })}
+                        className="text-emerald-700 hover:text-emerald-900 font-bold underline cursor-pointer"
+                      >
+                        Inspect Doc
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* 3. Electricity Bill Card */}
               <div className="p-3 bg-gradient-to-br from-amber-50/40 to-white rounded-xl border border-amber-200 flex flex-col justify-between space-y-2">
@@ -683,31 +695,47 @@ export default function PropertyVerificationModal({ property: initialProperty, i
             </div>
           </div>
 
-          {/* Lister & Location Details */}
+          {/* Step 1 & Step 2: Lister Identification & Full Location */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="p-3.5 bg-white rounded-2xl border border-[#e5dac4] space-y-1.5">
-              <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs">
+              <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs border-b border-[#f0e7d5] pb-1.5">
                 <User size={13} className="text-[#FF9A1F]" />
-                <span>Owner &amp; Contact Details</span>
+                <span>1. Owner / Builder Identification</span>
               </h4>
-              <p><strong>Name:</strong> {property.owner_name || 'N/A'}</p>
-              {(property.owner_gender || property.ownerGender) && (
-                <p><strong>Gender:</strong> {property.owner_gender || property.ownerGender}</p>
+              <p><strong>Role:</strong> {property.lister_type || lm.owner_role || property.owner_role || 'Owner'}</p>
+              <p><strong>Full Name:</strong> {property.owner_name || lm.owner_name || 'N/A'}</p>
+              <p><strong>Primary Mobile:</strong> 📞 +91 {property.owner_phone || lm.owner_phone || 'N/A'}</p>
+              <p><strong>WhatsApp:</strong> 💬 +91 {property.owner_whatsapp || lm.owner_whatsapp || property.owner_phone || 'N/A'}</p>
+              <p><strong>Email:</strong> ✉️ {property.owner_email || lm.owner_email || 'N/A'}</p>
+              {(property.owner_alt_phone || property.alternate_phone || lm.owner_alt_phone) && (
+                <p><strong>Alt / Emergency Phone:</strong> 📞 +91 {property.owner_alt_phone || property.alternate_phone || lm.owner_alt_phone}</p>
               )}
-              <p><strong>Phone:</strong> 📞 +91 {property.owner_phone || 'N/A'}</p>
-              {property.alternate_phone && <p><strong>Alt Phone:</strong> 📞 +91 {property.alternate_phone}</p>}
-              {property.owner_whatsapp && <p><strong>WhatsApp:</strong> 💬 +91 {property.owner_whatsapp}</p>}
-              {property.owner_email && <p><strong>Email:</strong> ✉️ {property.owner_email}</p>}
+              {(property.contact_time_preference || lm.contact_time_preference) && (
+                <p><strong>Contact Time:</strong> {property.contact_time_preference || lm.contact_time_preference}</p>
+              )}
             </div>
 
             <div className="p-3.5 bg-white rounded-2xl border border-[#e5dac4] space-y-1.5">
-              <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs">
+              <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs border-b border-[#f0e7d5] pb-1.5">
                 <MapPin size={13} className="text-emerald-700" />
-                <span>Address &amp; GPS Location</span>
+                <span>2. Full Address &amp; GPS Location</span>
               </h4>
-              <p><strong>Locality:</strong> {property.locality || 'N/A'}</p>
-              <p><strong>City:</strong> {property.city || 'Kolkata'}</p>
-              <p><strong>Exact Address:</strong> {property.exact_address || `Near ${property.locality}`}</p>
+              {lm.house_flat_no && <p><strong>House / Flat / Room No.:</strong> {lm.house_flat_no}</p>}
+              {lm.building_name && <p><strong>Building / Apartment:</strong> {lm.building_name}</p>}
+              {lm.street_road && <p><strong>Street / Road / Lane:</strong> {lm.street_road}</p>}
+              <p><strong>Locality / Area:</strong> {property.locality || 'N/A'}</p>
+              <p>
+                <strong>City / State / PIN:</strong> {property.city || lm.city || 'Kolkata'}
+                {(property.state || lm.state) ? `, ${property.state || lm.state}` : ''}
+                {(property.pincode || lm.pincode) ? ` - ${property.pincode || lm.pincode}` : ''}
+              </p>
+              {(property.landmark || lm.landmark) && <p><strong>Nearby Landmark:</strong> {property.landmark || lm.landmark}</p>}
+              <p><strong>Full Formatted Address:</strong> {property.exact_address || `Near ${property.locality}`}</p>
+              {Array.isArray(lm.extra_nearby_locations || property.extra_nearby_locations) && (lm.extra_nearby_locations || property.extra_nearby_locations).length > 0 && (
+                <p>
+                  <strong>More Nearby Locations:</strong> {(lm.extra_nearby_locations || property.extra_nearby_locations).join(', ')}
+                </p>
+              )}
               {property.lat && property.lng && (
                 <div className="pt-1">
                   <a
@@ -717,7 +745,7 @@ export default function PropertyVerificationModal({ property: initialProperty, i
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 font-bold hover:bg-emerald-100 transition border border-emerald-300 text-xs shadow-2xs"
                   >
                     <MapPin size={13} className="text-emerald-700" />
-                    <span>Open Live GPS: {property.lat}, {property.lng}</span>
+                    <span>Open Live GPS: {Number(property.lat).toFixed(5)}, {Number(property.lng).toFixed(5)}</span>
                     <ExternalLink size={11} />
                   </a>
                 </div>
@@ -725,41 +753,151 @@ export default function PropertyVerificationModal({ property: initialProperty, i
             </div>
           </div>
 
-          {/* House Specifications */}
-          <div className="p-3.5 bg-white rounded-2xl border border-[#e5dac4] space-y-2">
-            <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs">
+          {/* Step 2 Continued: Complete Property Specs, Delivery & Nearby Places */}
+          <div className="p-3.5 bg-white rounded-2xl border border-[#e5dac4] space-y-2.5">
+            <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs border-b border-[#f0e7d5] pb-1.5">
               <Home size={13} className="text-indigo-600" />
-              <span>Property Specifications &amp; Terms</span>
+              <span>3. Complete Property Specifications</span>
             </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-600">
-              <p><strong>Room Size:</strong> {property.roomSize || (property.size_sqft ? `${property.size_sqft} sq ft` : '450 sq ft')}</p>
-              <p><strong>Floor:</strong> {property.floor || property.roof_floor_type || '2nd floor'}</p>
-              <p><strong>Roof:</strong> {property.roof || 'RCC roof'}</p>
-              <p><strong>Bathroom:</strong> {property.bathroom_type || property.bathroom || 'Private'}</p>
-              <p><strong>Furnishing:</strong> {property.furnishing_status || property.furnishing || 'Semi-Furnished'}</p>
-              <p><strong>Kitchen:</strong> {property.kitchen_type || property.kitchen || 'Private'}</p>
-              <p><strong>Electricity:</strong> {property.electric || (property.electricity_bill_included ? 'Included' : '₹8/unit')}</p>
-              <p><strong>Water:</strong> {property.water || 'Free building water'}</p>
-              <p><strong>Contract:</strong> {property.contract || `Min ${property.contract_months || 6} mo`}</p>
-              <p><strong>Rent Due:</strong> {property.rentDue || 'By 5th'}</p>
-              <p><strong>Missed Rent:</strong> {property.missedRent || 'Max 1 mo'}</p>
-              <p><strong>Occupancy:</strong> {property.roommate || property.occupancy || 'Private'}</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-[11px] text-slate-700">
+              <p><strong>Property Title:</strong> {property.title || 'N/A'}</p>
+              <p><strong>Property Type:</strong> {property.property_type || lm.property_type || property.category || 'N/A'}</p>
+              <p><strong>Type Details:</strong> {property.sub_type || lm.type_details || 'N/A'}</p>
+              <p><strong>Gender Preference:</strong> {property.gender_specification || lm.gender_spec || property.allowed_gender || 'Any'}</p>
+              {(lm.room_sharing_capacity || (property.room_sharing_capacity && String(property.room_sharing_capacity).includes('Member'))) && (
+                <p><strong>Shared Room Members:</strong> {lm.room_sharing_capacity || property.room_sharing_capacity}</p>
+              )}
+              {(lm.food_plan || property.food_plan) && (
+                <p><strong>Food Plan:</strong> {lm.food_plan || property.food_plan}</p>
+              )}
+              <p><strong>Furnishing:</strong> {property.furnishing_status || lm.furnishing || property.furnishing || 'N/A'}</p>
+              <p><strong>Property Area:</strong> {(property.size_sqft || lm.area_sqft) ? `${property.size_sqft || lm.area_sqft} sq ft` : 'N/A'}</p>
+              <p><strong>Property Age:</strong> {property.property_age || lm.age || 'N/A'}</p>
+              <p><strong>Floor:</strong> {property.floor || lm.floor || 'N/A'}</p>
+              <p><strong>Roof Type:</strong> {property.roof_type || property.roof_floor_type || lm.roof || 'N/A'}</p>
             </div>
-            {property.furniture && (
-              <p className="text-[11px] bg-emerald-50/70 p-2 rounded-xl border border-emerald-200 text-emerald-950">
-                <strong>🛋️ Furniture &amp; Inventory:</strong> {property.furniture}
-              </p>
+
+            {Array.isArray(lm.furnishing_items) && lm.furnishing_items.length > 0 && (
+              <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950">
+                <span className="text-[11px] font-black block mb-1">🛋️ Furnishing Amenities Included:</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {lm.furnishing_items.map((item) => (
+                    <span key={item} className="px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-[10px] font-bold text-emerald-900">
+                      ✓ {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
             )}
-            {property.environment && (
-              <p className="text-[11px] bg-sky-50/70 p-2 rounded-xl border border-sky-200 text-sky-950">
-                <strong>🌳 Environment:</strong> {property.environment}
+
+            {/* Quick Delivery & Nearby Market/Hospital/Station/Bus Stop */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <div className="p-2.5 rounded-xl bg-amber-50/60 border border-amber-200 text-amber-950">
+                <span className="text-[11px] font-black block mb-1">⚡ 10-Min &amp; Quick Delivery Available:</span>
+                {Array.isArray(lm.delivery_services || property.delivery_services) && (lm.delivery_services || property.delivery_services).length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {(lm.delivery_services || property.delivery_services).map((app) => (
+                      <span key={app} className="px-2 py-0.5 rounded-full bg-white border border-amber-300 text-[10px] font-bold text-amber-900">
+                        {app}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-[11px] font-semibold text-slate-600">
+                    {lm.has_quick_delivery === 'no' ? 'No (Not Available)' : 'Not specified / No'}
+                  </span>
+                )}
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-sky-50/60 border border-sky-200 text-sky-950 space-y-1">
+                <span className="text-[11px] font-black block">📍 Nearby Market, Hospital, Station &amp; Bus Stop:</span>
+                {[
+                  { label: 'Market', val: property.market || lm.market },
+                  { label: 'Hospital', val: property.hospital || lm.hospital },
+                  { label: 'Station', val: property.station || lm.station },
+                  { label: 'Bus Stop', val: property.bus_stop || lm.bus_stop },
+                ].map(({ label, val }) => (
+                  <div key={label} className="flex items-center justify-between gap-2 text-[11px]">
+                    <span>
+                      <strong>{label}:</strong> {val || 'Not provided'}
+                    </span>
+                    {val && (
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${val}, ${property.locality || ''}, ${property.city || 'Kolkata'}`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sky-700 hover:underline font-bold inline-flex items-center gap-0.5 shrink-0"
+                      >
+                        <span>Map</span>
+                        <ExternalLink size={10} />
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Step 3: Complete Pricing, Utilities & Rules */}
+          <div className="p-3.5 bg-white rounded-2xl border border-[#e5dac4] space-y-2.5">
+            <h4 className="font-black text-slate-800 flex items-center gap-1.5 text-xs border-b border-[#f0e7d5] pb-1.5">
+              <FileCheck size={13} className="text-[#1f4d3f]" />
+              <span>4. Pricing, Utilities, Rules &amp; Declaration</span>
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-700">
+              <p><strong>Monthly Rent:</strong> {formatINR(property.rent_amount || property.price || 0)}</p>
+              <p>
+                <strong>Security Deposit:</strong>{' '}
+                {lm.deposit_option === 'none' || Number(property.advance_amount || property.deposit || lm.deposit_amount || 0) === 0
+                  ? 'No Deposit'
+                  : formatINR(Number(property.advance_amount || property.deposit || lm.deposit_amount || 0))}
               </p>
+              <p>
+                <strong>Maintenance:</strong>{' '}
+                {(property.maintenance_option || lm.maintenance) === 'Extra'
+                  ? `Extra (₹${property.maintenance_amount || lm.maintenance_amount || 0}/mo)`
+                  : (property.maintenance_option || lm.maintenance || 'Included in Rent')}
+              </p>
+              <p>
+                <strong>Electricity:</strong>{' '}
+                {(property.electricity_option || lm.electricity) === 'Excluded'
+                  ? `Excluded (₹${lm.electricity_rate || property.electricity_rate || '—'}/unit)`
+                  : (property.electricity_option || lm.electricity || (property.electricity_bill_included ? 'Included' : 'Excluded'))}
+              </p>
+              <p><strong>Water Charges:</strong> {property.water_charges || lm.water || (property.water_bill_included ? 'Included' : 'N/A')}</p>
+              <p><strong>WiFi Charges:</strong> {property.wifi_charges || lm.wifi || 'N/A'}</p>
+              <p><strong>Minimum Stay:</strong> {property.minimum_stay_months ?? property.contract_months ?? lm.minimum_stay ?? 0} Months</p>
+              <p><strong>Consideration Limit:</strong> {property.consideration_limit || lm.grace_period || 'N/A'}</p>
+            </div>
+
+            {(lm.house_rules_map || lm.last_entry_time) && (
+              <div className="p-2.5 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-1.5">
+                <span className="text-[11px] font-black text-amber-950 block">📜 Some Rules &amp; Gate Timing:</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {lm.house_rules_map && Object.entries(lm.house_rules_map).map(([ruleKey, ruleVal]) => (
+                    <span key={ruleKey} className="px-2.5 py-0.5 rounded-full bg-white border border-amber-300 text-[10px] font-bold text-amber-950">
+                      {ruleKey}: {ruleVal}
+                    </span>
+                  ))}
+                  {lm.last_entry_time && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-amber-300 text-[10px] font-bold text-amber-950">
+                      Last Entry Time: {lm.last_entry_time}
+                    </span>
+                  )}
+                </div>
+              </div>
             )}
+
             {property.rules_and_regulations && (
-              <p className="text-[11px] bg-amber-50/60 p-2 rounded-xl border border-amber-200/80 text-amber-950">
-                <strong>House Rules:</strong> {property.rules_and_regulations}
+              <p className="text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-slate-800">
+                <strong>Additional Rules (Owner Note):</strong> {property.rules_and_regulations}
               </p>
             )}
+
+            <p className="text-[11px] font-bold text-emerald-800 flex items-center gap-1.5 pt-0.5">
+              <CheckCircle2 size={13} className="text-emerald-600" />
+              <span>Owner / Builder Declaration: All 6 declarations confirmed &amp; agreed by lister.</span>
+            </p>
           </div>
 
           {/* Rejection input box if triggered */}

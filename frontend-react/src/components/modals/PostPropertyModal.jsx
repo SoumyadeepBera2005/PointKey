@@ -258,6 +258,17 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [declTerms, setDeclTerms] = useState(false);
   const [declAllAgreed, setDeclAllAgreed] = useState(false);
   const videoUploadPromiseRef = useRef(null);
+  const mediaUploadPromisesRef = useRef({});
+
+  const startBackgroundUpload = (key, file) => {
+    if (!key || !file) return;
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    mediaUploadPromisesRef.current[key] = api
+      .post('/upload', formData, { timeout: 60000 })
+      .then((res) => res.data?.relativeUrl || res.data?.url || null)
+      .catch(() => null);
+  };
 
   // Submission State
   const [stepErrors, setStepErrors] = useState({});
@@ -386,12 +397,13 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     );
   };
 
-  // Image compressor helper
-  const handlePhotoSelect = async (e, setPhotoState, label) => {
+  // Image compressor helper + background upload
+  const handlePhotoSelect = async (e, setPhotoState, label, uploadKey) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (uploadKey) startBackgroundUpload(uploadKey, file);
     try {
-      const dataUrl = await compressImageToDataUrl(file, 1280, 0.85);
+      const dataUrl = await compressImageToDataUrl(file, 1024, 0.72);
       setPhotoState({
         file,
         name: file.name,
@@ -405,14 +417,31 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     }
   };
 
-  // Document file helper
-  const handleDocSelect = (e, setDocState) => {
+  // Document file helper + background upload
+  const handleDocSelect = async (e, setDocState, uploadKey) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 15 * 1024 * 1024) {
       alert('File size exceeds 15MB limit. Please upload a smaller document.');
       return;
+    }
+
+    if (uploadKey) startBackgroundUpload(uploadKey, file);
+
+    if (file.type && file.type.startsWith('image/')) {
+      try {
+        const dataUrl = await compressImageToDataUrl(file, 1280, 0.78);
+        setDocState({
+          file,
+          name: file.name,
+          sizeKB: Math.round(file.size / 1024),
+          dataUrl,
+        });
+        return;
+      } catch {
+        // fallback to FileReader below
+      }
     }
 
     const reader = new FileReader();
@@ -724,13 +753,47 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       foodPlanDetail = messFoodPlan;
     }
 
+    // Resolve all background media/doc uploads in parallel so POST /properties stays tiny & fast
+    const resolveUploadedUrl = async (key, fallbackDataUrl) => {
+      try {
+        const p = mediaUploadPromisesRef.current[key];
+        if (p) {
+          const uploaded = await p;
+          if (uploaded) return uploaded;
+        }
+      } catch {}
+      return fallbackDataUrl || null;
+    };
+
+    const [
+      bedroomUrl,
+      bathroomUrl,
+      kitchenUrl,
+      livingUrl,
+      outsideUrl,
+      taxReceiptUrl,
+      electricityBillUrl,
+      idProofUrl,
+      ownershipDocUrl,
+    ] = await Promise.all([
+      photoBedroom ? resolveUploadedUrl('photoBedroom', photoBedroom.dataUrl) : Promise.resolve(null),
+      photoBathroom ? resolveUploadedUrl('photoBathroom', photoBathroom.dataUrl) : Promise.resolve(null),
+      photoKitchen ? resolveUploadedUrl('photoKitchen', photoKitchen.dataUrl) : Promise.resolve(null),
+      photoLiving ? resolveUploadedUrl('photoLiving', photoLiving.dataUrl) : Promise.resolve(null),
+      photoOutside ? resolveUploadedUrl('photoOutside', photoOutside.dataUrl) : Promise.resolve(null),
+      taxReceipt ? resolveUploadedUrl('taxReceipt', taxReceipt.dataUrl) : Promise.resolve(null),
+      electricityBill ? resolveUploadedUrl('electricityBill', electricityBill.dataUrl) : Promise.resolve(null),
+      idProof ? resolveUploadedUrl('idProof', idProof.dataUrl) : Promise.resolve(null),
+      ownershipDoc ? resolveUploadedUrl('ownershipDoc', ownershipDoc.dataUrl) : Promise.resolve(null),
+    ]);
+
     // Compile all 5 photos
     const compiledPhotos = [
-      photoBedroom && { label: 'Bedroom', name: photoBedroom.name, url: photoBedroom.dataUrl, preview: photoBedroom.dataUrl },
-      photoBathroom && { label: 'Bathroom', name: photoBathroom.name, url: photoBathroom.dataUrl, preview: photoBathroom.dataUrl },
-      photoKitchen && { label: 'Kitchen', name: photoKitchen.name, url: photoKitchen.dataUrl, preview: photoKitchen.dataUrl },
-      photoLiving && { label: 'Balcony / Living Dining', name: photoLiving.name, url: photoLiving.dataUrl, preview: photoLiving.dataUrl },
-      photoOutside && { label: 'Outside of House', name: photoOutside.name, url: photoOutside.dataUrl, preview: photoOutside.dataUrl },
+      photoBedroom && { label: 'Bedroom', name: photoBedroom.name, url: bedroomUrl, preview: bedroomUrl },
+      photoBathroom && { label: 'Bathroom', name: photoBathroom.name, url: bathroomUrl, preview: bathroomUrl },
+      photoKitchen && { label: 'Kitchen', name: photoKitchen.name, url: kitchenUrl, preview: kitchenUrl },
+      photoLiving && { label: 'Balcony / Living Dining', name: photoLiving.name, url: livingUrl, preview: livingUrl },
+      photoOutside && { label: 'Outside of House', name: photoOutside.name, url: outsideUrl, preview: outsideUrl },
     ].filter(Boolean);
 
     // Fallback cover url
@@ -838,17 +901,17 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
       ownership_doc_type: ownershipDocType,
       ownership_doc_name: ownershipDoc?.name || null,
-      ownership_doc_url: ownershipDoc?.dataUrl || null,
+      ownership_doc_url: ownershipDocUrl,
 
       electricity_bill_name: electricityBill?.name || null,
-      electricity_bill_url: electricityBill?.dataUrl || null,
+      electricity_bill_url: electricityBillUrl,
 
       tax_receipt_name: taxReceipt?.name || null,
-      tax_receipt_url: taxReceipt?.dataUrl || null,
+      tax_receipt_url: taxReceiptUrl,
 
       id_proof_type: idProofType,
       id_proof_name: idProof?.name || null,
-      id_proof_url: idProof?.dataUrl || null,
+      id_proof_url: idProofUrl,
 
       // Status
       verification_status: 'PENDING',
@@ -891,6 +954,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         deposit_option: depositOption,
         deposit_amount: depositNum,
         maintenance: maintenanceOption,
+        maintenance_amount: maintenanceOption === 'Extra' ? Number(extraMaintenanceAmount) || 0 : 0,
         electricity: electricityOption,
         electricity_rate: electricityUnitRate,
         water: waterOption,
@@ -906,7 +970,15 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         early_leaving_charges: earlyLeavingCharges,
         house_rules_map: houseRulesMap,
         last_entry_time: lastEntryTime,
+        house_flat_no: houseFlatNo.trim() || null,
+        building_name: buildingName.trim() || null,
+        street_road: streetRoad.trim() || null,
+        city: city.trim() || null,
+        state: state.trim() || null,
+        pincode: pincode.trim() || null,
+        landmark: landmark.trim() || null,
         extra_nearby_locations: extraNearbyLocations,
+        has_quick_delivery: hasQuickDelivery,
         delivery_services: hasQuickDelivery === 'yes' ? deliveryServices : [],
         room_sharing_capacity: isSharedOccupancySelected() && sharedMembersCount ? `${sharedMembersCount} Members` : null,
         market: nearbyMarket.trim() || null,
@@ -916,14 +988,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         youtube_link: null,
         ownership_doc: ownershipDocType,
         ownership_doc_name: ownershipDoc?.name || null,
-        ownership_doc_url: ownershipDoc?.dataUrl || null,
+        ownership_doc_url: ownershipDocUrl,
         id_proof: idProofType,
         id_proof_name: idProof?.name || null,
-        id_proof_url: idProof?.dataUrl || null,
+        id_proof_url: idProofUrl,
         tax_receipt_name: taxReceipt?.name || null,
-        tax_receipt_url: taxReceipt?.dataUrl || null,
+        tax_receipt_url: taxReceiptUrl,
         electricity_bill_name: electricityBill?.name || null,
-        electricity_bill_url: electricityBill?.dataUrl || null,
+        electricity_bill_url: electricityBillUrl,
       }
     };
 
@@ -961,7 +1033,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     } catch (err) {
       if (err?.response) {
         const msg = err.response.data?.message || 'Could not submit property. Please check your details and try again.';
-        setStepError(msg);
+        setStepErrors((prev) => ({ ...prev, submit: msg }));
         setIsSubmitting(false);
         return;
       }
@@ -2724,7 +2796,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                 />
                                 <button
                                   type="button"
-                                  onClick={() => slot.setter(null)}
+                                  onClick={() => {
+                                    slot.setter(null);
+                                    delete mediaUploadPromisesRef.current[slot.errorKey];
+                                  }}
                                   className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs shadow-xs"
                                   title="Remove photo"
                                 >
@@ -2740,7 +2815,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                 <input
                                   type="file"
                                   accept="image/*"
-                                  onChange={(e) => handlePhotoSelect(e, slot.setter, slot.label)}
+                                  onChange={(e) => handlePhotoSelect(e, slot.setter, slot.label, slot.errorKey)}
                                   className="hidden"
                                 />
                               </label>
@@ -2841,7 +2916,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                             <input
                               type="file"
                               accept="image/*,.pdf"
-                              onChange={(e) => handleDocSelect(e, setTaxReceipt)}
+                              onChange={(e) => handleDocSelect(e, setTaxReceipt, 'taxReceipt')}
                               className="hidden"
                             />
                           </label>
@@ -2878,7 +2953,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                             <input
                               type="file"
                               accept="image/*,.pdf"
-                              onChange={(e) => handleDocSelect(e, setElectricityBill)}
+                              onChange={(e) => handleDocSelect(e, setElectricityBill, 'electricityBill')}
                               className="hidden"
                             />
                           </label>
@@ -2935,7 +3010,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                               <input
                                 type="file"
                                 accept="image/*,.pdf"
-                                onChange={(e) => handleDocSelect(e, setIdProof)}
+                                onChange={(e) => handleDocSelect(e, setIdProof, 'idProof')}
                                 className="hidden"
                               />
                             </label>
@@ -3007,6 +3082,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
               )}
               </div>
             </div>
+
+            {stepErrors.submit && (
+              <p className="text-xs font-bold text-rose-600 pt-2 text-right">⚠️ {stepErrors.submit}</p>
+            )}
 
             {/* Bottom Actions Footer */}
             <div className="shrink-0 pt-3 border-t border-[#e8e0d3] flex items-center justify-between">

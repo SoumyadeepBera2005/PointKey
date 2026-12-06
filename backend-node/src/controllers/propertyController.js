@@ -377,7 +377,7 @@ async function createProperty(req, res, next) {
         sub_type,
         b.allowed_gender || 'ANY',
         b.allowed_tenant_type || 'ANY',
-        Number(b.room_sharing_capacity || 1),
+        parseInt(b.room_sharing_capacity, 10) || 1,
         b.bathroom_type || b.bathroom || 'PRIVATE',
         b.kitchen_available !== false,
         Boolean(b.food_included),
@@ -409,22 +409,21 @@ async function createProperty(req, res, next) {
       ]
     );
 
-    // Insert owner's uploaded angle photos into property_media with Bedroom marked as cover
+    // Insert owner's uploaded angle photos into property_media in parallel with Bedroom marked as cover
     try {
       if (Array.isArray(rawPhotos)) {
-        for (let idx = 0; idx < rawPhotos.length; idx++) {
-          const ph = rawPhotos[idx];
+        const mediaQueries = rawPhotos.map((ph, idx) => {
           const mediaUrl = ph?.url || ph?.preview || (typeof ph === 'string' ? ph : '');
-          if (mediaUrl) {
-            const roomTag = mapMediaRoomTag(ph?.label || ph?.room_tag, idx);
-            const isCover = roomTag === 'BEDROOM' || idx === 0;
-            await db.query(
-              `INSERT INTO property_media (id, property_id, room_tag, media_type, media_url, captured_date, is_cover)
-               VALUES (?, ?, ?, 'IMAGE', ?, NOW(), ?)`,
-              [require('crypto').randomUUID(), propId, roomTag, mediaUrl, isCover]
-            );
-          }
-        }
+          if (!mediaUrl) return null;
+          const roomTag = mapMediaRoomTag(ph?.label || ph?.room_tag, idx);
+          const isCover = roomTag === 'BEDROOM' || idx === 0;
+          return db.query(
+            `INSERT INTO property_media (id, property_id, room_tag, media_type, media_url, captured_date, is_cover)
+             VALUES (?, ?, ?, 'IMAGE', ?, NOW(), ?)`,
+            [require('crypto').randomUUID(), propId, roomTag, mediaUrl, isCover]
+          );
+        }).filter(Boolean);
+        if (mediaQueries.length > 0) await Promise.all(mediaQueries);
       }
     } catch (mediaErr) {
       console.warn('Could not insert into property_media:', mediaErr);

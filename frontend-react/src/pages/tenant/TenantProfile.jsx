@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ChevronRight, Undo2, History, MapPin, Heart, Star, Receipt, Settings, ShieldCheck, LifeBuoy, Info, FileText, LogOut, CalendarClock, Loader2,
+  ChevronRight, Undo2, History, MapPin, Heart, Star, Receipt, Settings, ShieldCheck, LifeBuoy, Info, FileText, LogOut, CalendarClock, Loader2, Camera, Pencil, Mail, PlusCircle,
 } from 'lucide-react';
 import Navbar from '../../components/common/Navbar';
 import BottomNav from '../../components/common/BottomNav';
@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { formatINR } from '../../utils/currencyFormatter';
 import { formatDate } from '../../utils/dateTimestampHelper';
+import { compressImageToDataUrl } from '../../utils/mediaStorage';
 
 export default function TenantProfile() {
   const { user, logout, refreshUser } = useAuth();
@@ -33,10 +34,131 @@ export default function TenantProfile() {
   const [emailStage, setEmailStage] = useState('');
   const [emailDevOtp, setEmailDevOtp] = useState('');
 
+  const extStorageKey = user?.id ? `pk_profile_ext:${user.id}` : 'pk_profile_ext:guest';
+  const loadExtProfile = () => {
+    try {
+      return JSON.parse(localStorage.getItem(extStorageKey) || '{}') || {};
+    } catch {
+      return {};
+    }
+  };
+  const [profilePhoto, setProfilePhoto] = useState(() => loadExtProfile().profilePhoto || '');
+  const [fullNameInput, setFullNameInput] = useState(user?.full_name || '');
+  const [usernameInput, setUsernameInput] = useState(() => loadExtProfile().username || '');
+  const [bioInput, setBioInput] = useState(() => loadExtProfile().bio || '');
+  const [altPhoneInput, setAltPhoneInput] = useState(() => loadExtProfile().altPhone || '');
+  const [whatsappInput, setWhatsappInput] = useState(user?.whatsapp_number || user?.phone || '');
+  const [sameWhatsapp, setSameWhatsapp] = useState(() => {
+    const ext = loadExtProfile();
+    return ext.sameWhatsapp !== undefined ? Boolean(ext.sameWhatsapp) : true;
+  });
+  const [dobInput, setDobInput] = useState(() => loadExtProfile().dob || '');
+  const [ageInput, setAgeInput] = useState(() => loadExtProfile().age || '');
+  const [genderInput, setGenderInput] = useState(user?.tenant_gender || '');
+  const [addressLine1, setAddressLine1] = useState(() => loadExtProfile().addressLine1 || '');
+  const [addressLine2, setAddressLine2] = useState(() => loadExtProfile().addressLine2 || '');
+
   useEffect(() => {
     if (user?.phone) setPhoneInput(user.phone);
     if (user?.email) setEmailInput(user.email);
-  }, [user?.id, user?.phone, user?.email]);
+    if (user?.full_name) setFullNameInput(user.full_name);
+    if (user?.whatsapp_number) setWhatsappInput(user.whatsapp_number);
+    else if (user?.phone && sameWhatsapp) setWhatsappInput(user.phone);
+    if (user?.tenant_gender) setGenderInput(user.tenant_gender);
+    const ext = loadExtProfile();
+    if (ext.profilePhoto) setProfilePhoto(ext.profilePhoto);
+    if (ext.username) setUsernameInput(ext.username);
+    if (ext.bio) setBioInput(ext.bio);
+    if (ext.altPhone) setAltPhoneInput(ext.altPhone);
+    if (ext.dob) setDobInput(ext.dob);
+    if (ext.age) setAgeInput(ext.age);
+    if (ext.addressLine1) setAddressLine1(ext.addressLine1);
+    if (ext.addressLine2) setAddressLine2(ext.addressLine2);
+  }, [user?.id, user?.phone, user?.email, user?.full_name, user?.whatsapp_number, user?.tenant_gender]);
+
+  const handleProfilePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 400, 0.82);
+      setProfilePhoto(dataUrl);
+    } catch {
+      setToast({ type: 'error', message: 'Could not process image. Please choose JPG or PNG.' });
+    }
+  };
+
+  const handleDobChange = (val) => {
+    setDobInput(val);
+    if (val) {
+      const birth = new Date(val);
+      if (!Number.isNaN(birth.getTime())) {
+        const today = new Date();
+        let years = today.getFullYear() - birth.getFullYear();
+        const m = today.getMonth() - birth.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) years -= 1;
+        if (years >= 0 && years <= 120) setAgeInput(String(years));
+      }
+    }
+  };
+
+  const handleResetProfileForm = () => {
+    const ext = loadExtProfile();
+    setProfilePhoto(ext.profilePhoto || '');
+    setFullNameInput(user?.full_name || '');
+    setUsernameInput(ext.username || '');
+    setBioInput(ext.bio || '');
+    setEmailInput(user?.email || '');
+    setPhoneInput(user?.phone || '');
+    setAltPhoneInput(ext.altPhone || '');
+    setWhatsappInput(user?.whatsapp_number || user?.phone || '');
+    setSameWhatsapp(ext.sameWhatsapp !== undefined ? Boolean(ext.sameWhatsapp) : true);
+    setDobInput(ext.dob || '');
+    setAgeInput(ext.age || '');
+    setGenderInput(user?.tenant_gender || '');
+    setAddressLine1(ext.addressLine1 || '');
+    setAddressLine2(ext.addressLine2 || '');
+    setToast({ type: 'info', message: 'Form reset to saved profile.' });
+  };
+
+  const handleSaveProfileForm = async (e) => {
+    e.preventDefault();
+    if (!fullNameInput.trim()) {
+      setToast({ type: 'error', message: 'Please enter your full name.' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const finalWhatsapp = sameWhatsapp ? phoneInput : whatsappInput;
+      try {
+        localStorage.setItem(
+          extStorageKey,
+          JSON.stringify({
+            profilePhoto,
+            username: usernameInput.trim(),
+            bio: bioInput.trim(),
+            altPhone: altPhoneInput.trim(),
+            sameWhatsapp,
+            dob: dobInput,
+            age: ageInput,
+            addressLine1: addressLine1.trim(),
+            addressLine2: addressLine2.trim(),
+          })
+        );
+      } catch {}
+
+      await api.patch('/auth/profile', {
+        full_name: fullNameInput.trim(),
+        whatsapp_number: finalWhatsapp.trim(),
+        tenant_gender: genderInput || undefined,
+      });
+      await refreshUser();
+      setToast({ type: 'success', message: 'Profile changes saved successfully!' });
+    } catch (error) {
+      setToast({ type: 'error', message: error.response?.data?.message || 'Could not save profile changes.' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const open = async (key) => {
     setModal(key);
@@ -202,9 +324,13 @@ export default function TenantProfile() {
       <Navbar />
       <main className="mx-auto max-w-2xl px-3 sm:px-4 py-5 sm:py-6">
         <div className="glass-card flex items-center gap-3 sm:gap-4 p-4 sm:p-5">
-          <div className="flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl bg-trust text-xl sm:text-2xl font-black text-white">
-            {user?.full_name?.[0]?.toUpperCase() || 'U'}
-          </div>
+          {profilePhoto ? (
+            <img src={profilePhoto} alt={user?.full_name || 'Profile'} className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 rounded-2xl object-cover border border-slate-200" />
+          ) : (
+            <div className="flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl bg-trust text-xl sm:text-2xl font-black text-white">
+              {user?.full_name?.[0]?.toUpperCase() || 'U'}
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base sm:text-lg font-extrabold text-slate-800">{user?.full_name}</h1>
             <p className="truncate text-xs text-slate-500">{user?.email}</p>
@@ -217,36 +343,294 @@ export default function TenantProfile() {
           </div>
         </div>
 
-        <section className="glass-card mt-4 space-y-5 p-5">
+        <form onSubmit={handleSaveProfileForm} className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-6">
           <div>
-            <h2 className="text-base font-extrabold text-slate-800">Manage Profile</h2>
-            <p className="mt-1 text-xs text-slate-500">Update your phone and email after verifying each change with OTP.</p>
+            <span className="text-[11px] font-black tracking-wider uppercase text-blue-600 block">
+              PERSONAL INFORMATION
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">Edit your profile</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Keep your details up to date so tenants, owners and property partners can connect with you easily.
+            </p>
           </div>
-          <form onSubmit={phoneOtpSent ? verifyPhoneOtp : requestPhoneOtp} className="space-y-2 border-b border-slate-100 pb-5">
-            <label className="block text-xs font-bold text-slate-600" htmlFor="profile-phone">Phone number</label>
-            <div className="flex flex-wrap gap-2">
-              <input id="profile-phone" type="tel" value={phoneInput} onChange={(event) => setPhoneInput(event.target.value)} className="input min-w-0 w-full sm:w-auto sm:flex-1" required readOnly={phoneOtpSent} />
-              {phoneOtpSent && <input aria-label="Phone update OTP" inputMode="numeric" maxLength={6} value={phoneCode} onChange={(event) => setPhoneCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit OTP" className="input w-full sm:w-32" required />}
-              <button type="submit" disabled={busy} className="btn-primary w-full sm:w-auto justify-center">{busy ? 'Please wait…' : phoneOtpSent ? 'Verify phone' : 'Send OTP'}</button>
-              {phoneOtpSent && <button type="button" disabled={busy} onClick={() => requestPhoneOtp()} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">Resend OTP</button>}
-            </div>
-            {phoneOtpSent && <p className="text-xs text-slate-500">The code was sent to your current email: {user?.email}</p>}
-            {phoneDevOtp && <p className="text-xs font-bold text-amber-700">Development OTP: {phoneDevOtp}</p>}
-          </form>
 
-          <form onSubmit={emailStage ? verifyEmailOtp : requestEmailOtp} className="space-y-2">
-            <label className="block text-xs font-bold text-slate-600" htmlFor="profile-email">Email address</label>
-            <div className="flex flex-wrap gap-2">
-              <input id="profile-email" type="email" value={emailInput} onChange={(event) => setEmailInput(event.target.value)} className="input min-w-0 w-full sm:w-auto sm:flex-1" required readOnly={Boolean(emailStage)} />
-              {emailStage && <input aria-label="Email update OTP" inputMode="numeric" maxLength={6} value={emailCode} onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit OTP" className="input w-full sm:w-32" required />}
-              <button type="submit" disabled={busy} className="btn-primary w-full sm:w-auto justify-center">{busy ? 'Please wait…' : emailStage ? 'Verify OTP' : 'Change email'}</button>
-              {emailStage && <button type="button" disabled={busy} onClick={() => { setEmailStage(''); setEmailCode(''); setEmailDevOtp(''); }} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">Start over</button>}
+          {/* 1. Profile picture */}
+          <div className="border-t border-slate-100 pt-5 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-black text-slate-800">
+              <span className="w-6 h-6 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                <Camera size={13} />
+              </span>
+              <span>Profile picture</span>
             </div>
-            {emailStage === 'current' && <p className="text-xs text-slate-500">First verify the code sent to your current email: {user?.email}</p>}
-            {emailStage === 'new' && <p className="text-xs text-slate-500">Now verify the code sent to the new email: {emailInput}</p>}
-            {emailDevOtp && <p className="text-xs font-bold text-amber-700">Development OTP: {emailDevOtp}</p>}
-          </form>
-        </section>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-wrap items-center gap-4">
+              {profilePhoto ? (
+                <img src={profilePhoto} alt="Profile preview" className="w-20 h-20 rounded-2xl object-cover border border-slate-200 bg-white shrink-0" />
+              ) : (
+                <div className="w-20 h-20 rounded-2xl border border-slate-200 bg-white flex items-center justify-center text-slate-400 shrink-0">
+                  <Camera size={28} />
+                </div>
+              )}
+              <div className="flex-1 min-w-[200px] space-y-2">
+                <div>
+                  <p className="text-xs font-bold text-slate-800">Choose a profile photo</p>
+                  <p className="text-[11px] text-slate-500">
+                    Use a clear image so people can recognise your profile. JPG or PNG recommended.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition shadow-xs">
+                    Upload photo
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleProfilePhotoChange} className="hidden" />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setProfilePhoto('')}
+                    className="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer transition"
+                  >
+                    Remove photo
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Basic information */}
+          <div className="border-t border-slate-100 pt-5 space-y-4">
+            <div className="flex items-center gap-2 text-sm font-black text-slate-800">
+              <span className="w-6 h-6 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                <Pencil size={13} />
+              </span>
+              <span>Basic information</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-full-name">Full name</label>
+                <input
+                  id="edit-full-name"
+                  type="text"
+                  required
+                  value={fullNameInput}
+                  onChange={(e) => setFullNameInput(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-username">Username / Handle</label>
+                <input
+                  id="edit-username"
+                  type="text"
+                  value={usernameInput}
+                  onChange={(e) => setUsernameInput(e.target.value)}
+                  placeholder="@yourusername"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+                />
+                <p className="text-[10px] text-slate-400 mt-1">Your unique public profile handle.</p>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-bio">Bio / About</label>
+              <textarea
+                id="edit-bio"
+                rows={3}
+                maxLength={240}
+                value={bioInput}
+                onChange={(e) => setBioInput(e.target.value)}
+                placeholder="Write a short introduction about yourself..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none resize-y"
+              />
+              <p className="text-[10px] text-slate-400 mt-1">{bioInput.length}/240 characters</p>
+            </div>
+          </div>
+
+          {/* 3. Contact details */}
+          <div className="border-t border-slate-100 pt-5 space-y-4">
+            <div className="flex items-center gap-2 text-sm font-black text-slate-800">
+              <span className="w-6 h-6 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                <Mail size={13} />
+              </span>
+              <span>Contact details</span>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="profile-email">Email address</label>
+              <div className="relative flex items-center">
+                <input
+                  id="profile-email"
+                  type="email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full px-3.5 py-2.5 pr-24 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+                />
+                <span className={`absolute right-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${user?.email ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                  • {user?.email ? 'Verified' : 'Unverified'}
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="profile-phone">Primary phone number</label>
+                <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden bg-white focus-within:border-blue-500">
+                  <span className="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs font-bold text-slate-600">+91</span>
+                  <input
+                    id="profile-phone"
+                    type="tel"
+                    value={phoneInput}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setPhoneInput(v);
+                      if (sameWhatsapp) setWhatsappInput(v);
+                    }}
+                    placeholder="10-digit number"
+                    className="w-full px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-alt-phone">Alternative phone number</label>
+                <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden bg-white focus-within:border-blue-500">
+                  <span className="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs font-bold text-slate-600">+91</span>
+                  <input
+                    id="edit-alt-phone"
+                    type="tel"
+                    value={altPhoneInput}
+                    onChange={(e) => setAltPhoneInput(e.target.value)}
+                    placeholder="Optional number"
+                    className="w-full px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-whatsapp">WhatsApp number</label>
+              <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden bg-white focus-within:border-blue-500">
+                <span className="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs font-bold text-slate-600">+91</span>
+                <input
+                  id="edit-whatsapp"
+                  type="tel"
+                  disabled={sameWhatsapp}
+                  value={sameWhatsapp ? phoneInput : whatsappInput}
+                  onChange={(e) => setWhatsappInput(e.target.value)}
+                  placeholder="Enter WhatsApp number"
+                  className="w-full px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500"
+                />
+              </div>
+              <label className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sameWhatsapp}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setSameWhatsapp(checked);
+                    if (checked) setWhatsappInput(phoneInput);
+                  }}
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>WhatsApp number is the same as my primary phone number</span>
+              </label>
+            </div>
+          </div>
+
+          {/* 4. Other details */}
+          <div className="border-t border-slate-100 pt-5 space-y-4">
+            <div className="flex items-center gap-2 text-sm font-black text-slate-800">
+              <span className="w-6 h-6 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                <PlusCircle size={13} />
+              </span>
+              <span>Other details</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-dob">Date of birth</label>
+                <input
+                  id="edit-dob"
+                  type="date"
+                  value={dobInput}
+                  onChange={(e) => handleDobChange(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-age">Enter age</label>
+                <input
+                  id="edit-age"
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={ageInput}
+                  onChange={(e) => setAgeInput(e.target.value)}
+                  placeholder="Enter age"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-gender">Gender</label>
+                <select
+                  id="edit-gender"
+                  value={genderInput}
+                  onChange={(e) => setGenderInput(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="">Select gender</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                  <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-addr1">
+                Address line 1 <span className="font-normal text-slate-400">(House/Flat No., Building Name, Street/Road)</span>
+              </label>
+              <input
+                id="edit-addr1"
+                type="text"
+                value={addressLine1}
+                onChange={(e) => setAddressLine1(e.target.value)}
+                placeholder="e.g. 42/3, Sunrise Apartment, Station Road"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="edit-addr2">
+                Address line 2 <span className="font-normal text-slate-400">(Area/Locality, Landmark, Post Office, City, PIN Code)</span>
+              </label>
+              <input
+                id="edit-addr2"
+                type="text"
+                value={addressLine2}
+                onChange={(e) => setAddressLine2(e.target.value)}
+                placeholder="e.g. Rajpur, near Sonarpur Station, Kolkata - 700150"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="border-t border-slate-100 pt-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+              <ShieldCheck size={14} className="text-amber-600 shrink-0" />
+              <span>Your personal information is handled securely and used according to the platform&apos;s privacy policy.</span>
+            </p>
+            <div className="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onClick={handleResetProfileForm}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer transition"
+              >
+                Reset
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm cursor-pointer transition disabled:opacity-50"
+              >
+                {busy ? 'Saving...' : 'Save changes →'}
+              </button>
+            </div>
+          </div>
+        </form>
 
         <div className="glass-card mt-4 divide-y divide-slate-100 overflow-hidden">
           {MENU.map(({ key, label, sub, icon: Icon, tone }) => (

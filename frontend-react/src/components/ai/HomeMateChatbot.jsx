@@ -1723,8 +1723,8 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
           transform-origin: 84px 65px;
           transition: transform 0.2s ease;
         }
-        .is-welcoming .robot-arm-right {
-          animation: robotWaveRight 0.55s ease-in-out infinite alternate;
+        .is-welcoming .robot-arm-left {
+          animation: robotWaveLeft 0.55s ease-in-out infinite alternate;
         }
         .is-dragging .robot-arm-left {
           animation: robotArmDragLeft 0.32s ease-in-out infinite alternate;
@@ -1780,9 +1780,9 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
           0% { transform: rotate(0deg); }
           100% { transform: rotate(360deg); }
         }
-        @keyframes robotWaveRight {
-          0% { transform: rotate(-45deg); }
-          100% { transform: rotate(-95deg); }
+        @keyframes robotWaveLeft {
+          0% { transform: rotate(45deg); }
+          100% { transform: rotate(95deg); }
         }
         @keyframes robotArmDragLeft {
           0% { transform: rotate(12deg); }

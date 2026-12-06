@@ -181,18 +181,13 @@ export default function Navbar({
     return () => window.clearTimeout(timer);
   }, [user?.id]);
 
-  const isOwnerOrHasPosted = Boolean(
-    (user?.role || '').toUpperCase() === 'OWNER' ||
-    (user?.role || '').toUpperCase().includes('OWNER') ||
-    (user?.role || '').toUpperCase().includes('BUILDER') ||
-    user?.is_owner ||
-    hasPostedProps
-  );
+  const userRoleUpper = (user?.role || '').toUpperCase();
   const isOwnerOrBuilder = Boolean(
-    ['OWNER', 'BUILDER', 'TENANT+OWNER', 'TENANT+BUILDER'].includes((user?.role || '').toUpperCase()) ||
-    user?.is_owner ||
-    hasPostedProps
+    userRoleUpper.includes('OWNER') ||
+    userRoleUpper.includes('BUILDER') ||
+    user?.is_owner
   );
+  const isOwnerOrHasPosted = isOwnerOrBuilder;
   const [showServiceDrawer, setShowServiceDrawer] = useState(false);
   const [serviceCartCount, setServiceCartCount] = useState(() => {
     try {

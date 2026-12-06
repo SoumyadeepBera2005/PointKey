@@ -33,6 +33,7 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
   const [tourTimeSec, setTourTimeSec] = useState(0);
   const [showRealVideo, setShowRealVideo] = useState(false);
   const [localVideoUrl, setLocalVideoUrl] = useState(null);
+  const [portraitMap, setPortraitMap] = useState({});
   const galleryContainerRef = useRef(null);
 
   // Retrieve persistent video blob from IndexedDB if stored client-side
@@ -168,28 +169,43 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
 
       {/* Main Showcase Player and angle rail */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_220px]">
-      <div className="relative h-64 sm:h-[480px] w-full overflow-hidden rounded-2xl bg-black shadow-xl flex items-center justify-center">
-        {/* Automated Video Tour / Verified Photos (Owner's raw walkthrough video is Admin-only) */}
-        <div className="relative h-full w-full overflow-hidden">
-          {items.map((m, idx) => (
-            <img
-              key={m.id || idx}
-              src={m.media_url}
-              alt={m.room_tag}
-              className={`absolute inset-0 h-full w-full object-contain transition-all duration-1000 ease-in-out ${
-                idx === active
-                  ? 'opacity-100 scale-100'
-                  : 'opacity-0 scale-95 pointer-events-none'
-              }`}
-              onError={(e) => {
-                if (m.preview && e.currentTarget.src !== m.preview) {
-                  e.currentTarget.src = m.preview;
-                } else {
-                  e.currentTarget.src = ROOM_ANGLE_FALLBACKS[idx % 3];
-                }
-              }}
-            />
-          ))}
+      <div className="relative min-h-[260px] sm:min-h-[480px] w-full overflow-hidden rounded-2xl bg-slate-950 shadow-xl flex items-center justify-center">
+        {/* Soft blurred ambient backdrop so portrait side margins look natural */}
+        <img
+          src={current.media_url}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover blur-2xl scale-110 opacity-45 pointer-events-none"
+        />
+        {/* Automated Video Tour / Verified Photos */}
+        <div className="relative w-full flex items-center justify-center overflow-hidden">
+          {items.map((m, idx) => {
+            const isPortrait = Boolean(portraitMap[idx]);
+            return (
+              <img
+                key={m.id || idx}
+                src={m.media_url}
+                alt={m.room_tag}
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  const p = img.naturalHeight > img.naturalWidth;
+                  setPortraitMap((prev) => (prev[idx] === p ? prev : { ...prev, [idx]: p }));
+                }}
+                className={`${idx === active ? 'relative z-10' : 'absolute inset-0 pointer-events-none'} ${
+                  isPortrait ? 'w-[80%] max-h-[680px]' : 'w-full max-h-[520px]'
+                } h-auto mx-auto object-contain transition-all duration-700 ease-in-out ${
+                  idx === active ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+                }`}
+                onError={(e) => {
+                  if (m.preview && e.currentTarget.src !== m.preview) {
+                    e.currentTarget.src = m.preview;
+                  } else {
+                    e.currentTarget.src = ROOM_ANGLE_FALLBACKS[idx % 3];
+                  }
+                }}
+              />
+            );
+          })}
         </div>
 
         {/* Top Badges */}

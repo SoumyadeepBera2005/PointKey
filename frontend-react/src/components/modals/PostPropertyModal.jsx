@@ -260,6 +260,23 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const videoUploadPromiseRef = useRef(null);
   const mediaUploadPromisesRef = useRef({});
 
+  const startBackgroundUpload = (key, file) => {
+    if (!key || !file) return;
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    mediaUploadPromisesRef.current[key] = api
+      .post('/upload', formData, { timeout: 60000 })
+      .then((res) => res.data?.relativeUrl || res.data?.url || null)
+      .catch(() => null);
+  };
+
+  // Submission State
+  const [stepErrors, setStepErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [createdProperty, setCreatedProperty] = useState(null);
+  const [showSubmittedSummary, setShowSubmittedSummary] = useState(false);
+
   // Expose live PostPropertyModal state & auto-fill listener for HomeMateChatbot
   useEffect(() => {
     if (!isOpen) {
@@ -391,23 +408,6 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     window.addEventListener('prent_chatbot_fill_field', onChatFillField);
     return () => window.removeEventListener('prent_chatbot_fill_field', onChatFillField);
   }, [isOpen, sameAsPhone]);
-
-  const startBackgroundUpload = (key, file) => {
-    if (!key || !file) return;
-    const formData = new FormData();
-    formData.append('file', file, file.name);
-    mediaUploadPromisesRef.current[key] = api
-      .post('/upload', formData, { timeout: 60000 })
-      .then((res) => res.data?.relativeUrl || res.data?.url || null)
-      .catch(() => null);
-  };
-
-  // Submission State
-  const [stepErrors, setStepErrors] = useState({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [createdProperty, setCreatedProperty] = useState(null);
-  const [showSubmittedSummary, setShowSubmittedSummary] = useState(false);
 
   // Live Property Score (0% - 100%) — reaches 100% when all essential (*) fields are filled
   const propertyScore = (() => {

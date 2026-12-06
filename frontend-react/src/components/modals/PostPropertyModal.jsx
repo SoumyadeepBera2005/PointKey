@@ -137,6 +137,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
   // --- Type-Specific Conditional Fields (Step 1) ---
   // When Room
+  const [roomType, setRoomType] = useState('Students & Working Bachelors Room');
   const [roomOccupancy, setRoomOccupancy] = useState('Single Room + Attached Bathroom + Private Kitchen');
   // When Flat
   const [flatConfig, setFlatConfig] = useState('2 BHK');
@@ -754,7 +755,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     let foodPlanDetail = 'Not Included';
 
     if (propertyType === 'Room') {
-      typeConfigDetail = roomOccupancy;
+      typeConfigDetail = `${roomType} • ${roomOccupancy}`;
     } else if (propertyType === 'Flat') {
       typeConfigDetail = flatConfig;
     } else if (propertyType === 'PG') {
@@ -1447,6 +1448,26 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                     {/* === ROOM SPECIFIC === */}
                     {propertyType === 'Room' && (
                       <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[#17324D] mb-1">
+                            Room Type <span className="text-rose-500">*</span>
+                            <span className="ml-1.5 text-[10px] font-semibold text-[#1f4d3f]">(Click to choose)</span>
+                          </label>
+                          <div className="relative">
+                            <select
+                              value={roomType}
+                              onChange={(e) => setRoomType(e.target.value)}
+                              className="w-full appearance-none px-3.5 py-2.5 pr-9 rounded-xl border-2 border-[#1f4d3f]/45 bg-[#fbf7ee] hover:border-[#1f4d3f] focus:border-[#1f4d3f] focus:outline-none text-xs font-bold text-[#0b2545] cursor-pointer shadow-xs"
+                            >
+                              <option value="Students & Working Bachelors Room">Students &amp; Working Bachelors Room</option>
+                              <option value="Students Room">Students Room</option>
+                              <option value="Working Bachelors Room">Working Bachelors Room</option>
+                              <option value="Family Room">Family Room</option>
+                            </select>
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#1f4d3f] font-black text-xs">▼</span>
+                          </div>
+                        </div>
+
                         <div>
                           <label className="block text-xs font-bold text-[#17324D] mb-1">
                             Room Occupancy &amp; Facilities <span className="text-rose-500">*</span>

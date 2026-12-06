@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../../components/common/Navbar';
 import BottomNav from '../../components/common/BottomNav';
-import HomeMateChatbot from '../../components/ai/HomeMateChatbot';
 import { SAMPLE_PROPERTIES } from '../../data/sampleProperties';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -1185,6 +1184,19 @@ export default function TenantHome() {
     }
     scrollToListings();
   };
+
+  useEffect(() => {
+    const onChatSearch = (e) => {
+      if (e?.detail) handleChatbotSearchFilters(e.detail);
+    };
+    const onChatServices = () => setActivePillar('FacilityKart');
+    window.addEventListener('prent_chatbot_search_filters', onChatSearch);
+    window.addEventListener('prent_chatbot_open_services', onChatServices);
+    return () => {
+      window.removeEventListener('prent_chatbot_search_filters', onChatSearch);
+      window.removeEventListener('prent_chatbot_open_services', onChatServices);
+    };
+  });
 
   // Reset all filters
   const resetFilters = () => {
@@ -4331,13 +4343,6 @@ export default function TenantHome() {
           setIsServiceDrawerOpen(false);
           window.setTimeout(() => document.getElementById('services')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
         }}
-      />
-
-      {/* FLOATING NESTAI / HOMEMATE CHATBOT (BOTTOM RIGHT) */}
-      <HomeMateChatbot
-        onOpenSearchFilters={handleChatbotSearchFilters}
-        onOpenServices={() => setActivePillar('FacilityKart')}
-        properties={properties}
       />
 
       {/* NON-BLOCKING TOAST NOTIFICATION */}

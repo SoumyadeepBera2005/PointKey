@@ -260,6 +260,138 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const videoUploadPromiseRef = useRef(null);
   const mediaUploadPromisesRef = useRef({});
 
+  // Expose live PostPropertyModal state & auto-fill listener for HomeMateChatbot
+  useEffect(() => {
+    if (!isOpen) {
+      window.__pointkeyPostPropertyState = null;
+      return;
+    }
+    const missing = [];
+    if (!ownerFullName.trim()) missing.push('Owner / Builder Full Name (Step 1)');
+    if (ownerPhone.replace(/\D/g, '').length < 10) missing.push('Primary Mobile Number (Step 1)');
+    if (!ownerEmail.trim() || !ownerEmail.includes('@')) missing.push('Email Address (Step 1)');
+    if (!propertyTitle.trim()) missing.push('Property Title (Step 2)');
+    if (!houseFlatNo.trim()) missing.push('House / Flat / Room No. (Step 2)');
+    if (!buildingName.trim()) missing.push('Building / Apartment Name (Step 2)');
+    if (!streetRoad.trim()) missing.push('Street / Road / Lane (Step 2)');
+    if (!locality.trim()) missing.push('Locality / Area Name (Step 2)');
+    if (!landmark.trim()) missing.push('Nearby Landmark (Step 2)');
+    if (!city.trim()) missing.push('City (Step 2)');
+    if (!state.trim()) missing.push('State (Step 2)');
+    if (!pincode.trim()) missing.push('Pincode (Step 2)');
+    if (!propertyArea || Number(propertyArea) <= 0) missing.push('Property Area sq.ft. (Step 2)');
+    if (!monthlyRent || Number(monthlyRent) <= 0) missing.push('Monthly Rent (Step 3)');
+    if (depositOption === 'amount' && (!depositAmount || Number(depositAmount) <= 0)) missing.push('Security Deposit Amount (Step 3)');
+
+    window.__pointkeyPostPropertyState = {
+      isOpen: true,
+      currentStep,
+      stepErrors,
+      missingFields: missing,
+      values: {
+        ownerFullName,
+        ownerPhone,
+        ownerEmail,
+        propertyTitle,
+        propertyType,
+        houseFlatNo,
+        buildingName,
+        streetRoad,
+        locality,
+        landmark,
+        city,
+        state,
+        pincode,
+        propertyArea,
+        monthlyRent,
+        depositAmount,
+        minimumStayMonths,
+        dueGraceLimit,
+        nearbyMarket,
+        nearbyHospital,
+        nearbyStation,
+        nearbyBusStop,
+      },
+    };
+  }, [
+    isOpen,
+    currentStep,
+    stepErrors,
+    ownerFullName,
+    ownerPhone,
+    ownerEmail,
+    propertyTitle,
+    propertyType,
+    houseFlatNo,
+    buildingName,
+    streetRoad,
+    locality,
+    landmark,
+    city,
+    state,
+    pincode,
+    propertyArea,
+    monthlyRent,
+    depositOption,
+    depositAmount,
+    minimumStayMonths,
+    dueGraceLimit,
+    nearbyMarket,
+    nearbyHospital,
+    nearbyStation,
+    nearbyBusStop,
+  ]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onChatFillField = (e) => {
+      const { field, value } = e?.detail || {};
+      if (!field) return;
+      const val = value == null ? '' : String(value);
+      const setters = {
+        ownerFullName: setOwnerFullName,
+        ownerPhone: (v) => {
+          setOwnerPhone(v);
+          if (sameAsPhone) setOwnerWhatsapp(v);
+        },
+        ownerEmail: setOwnerEmail,
+        propertyTitle: setPropertyTitle,
+        propertyType: setPropertyType,
+        houseFlatNo: setHouseFlatNo,
+        buildingName: setBuildingName,
+        streetRoad: setStreetRoad,
+        locality: setLocality,
+        landmark: setLandmark,
+        city: setCity,
+        state: setState,
+        pincode: setPincode,
+        propertyArea: setPropertyArea,
+        monthlyRent: setMonthlyRent,
+        depositAmount: (v) => {
+          if (String(v).toLowerCase() === 'none' || v === '0') {
+            setDepositOption('none');
+            setDepositAmount('0');
+          } else {
+            setDepositOption('amount');
+            setDepositAmount(v);
+          }
+        },
+        minimumStayMonths: setMinimumStayMonths,
+        dueGraceLimit: setDueGraceLimit,
+        nearbyMarket: setNearbyMarket,
+        nearbyHospital: setNearbyHospital,
+        nearbyStation: setNearbyStation,
+        nearbyBusStop: setNearbyBusStop,
+      };
+      if (setters[field]) {
+        setters[field](val);
+        setStepErrors((prev) => ({ ...prev, [field]: '' }));
+      }
+    };
+    window.addEventListener('prent_chatbot_fill_field', onChatFillField);
+    return () => window.removeEventListener('prent_chatbot_fill_field', onChatFillField);
+  }, [isOpen, sameAsPhone]);
+
   const startBackgroundUpload = (key, file) => {
     if (!key || !file) return;
     const formData = new FormData();

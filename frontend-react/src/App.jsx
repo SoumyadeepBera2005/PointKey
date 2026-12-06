@@ -1,6 +1,7 @@
 import { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
+import HomeMateChatbot from './components/ai/HomeMateChatbot';
 
 import TenantHome from './pages/tenant/TenantHome';
 import {
@@ -81,6 +82,9 @@ function AdminLoginRedirect() {
 }
 
 export default function App() {
+  const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith('/admin');
+
   useEffect(() => {
     if ('requestIdleCallback' in window) {
       const idleId = window.requestIdleCallback(warmTenantRoutes, { timeout: 2000 });
@@ -134,6 +138,7 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    {!isAdminRoute && <HomeMateChatbot />}
     </Suspense>
   );
 }

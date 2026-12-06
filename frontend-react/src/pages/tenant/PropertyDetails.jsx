@@ -418,14 +418,15 @@ export default function PropertyDetails() {
       const localVisits = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
       if (Array.isArray(localVisits)) {
         const matchingLocal = localVisits.filter((v) => {
-          const propMatches =
-            String(v.property_id) === String(id) ||
-            (property?.property_code && String(v.property_code) === String(property.property_code));
+          const propMatches = String(v.property_id) === String(id);
           if (!propMatches) return false;
-          if (user?.id && v.tenant_id && String(v.tenant_id) === String(user.id)) return true;
-          if (user?.email && v.tenant_email && v.tenant_email.toLowerCase() === user.email.toLowerCase()) return true;
-          if (user?.phone && v.tenant_phone && v.tenant_phone === user.phone) return true;
-          return !user?.id || !v.tenant_id;
+          if (user?.id) {
+            if (v.tenant_id && String(v.tenant_id) === String(user.id)) return true;
+            if (user?.email && v.tenant_email && v.tenant_email.toLowerCase() === user.email.toLowerCase()) return true;
+            if (user?.phone && v.tenant_phone && v.tenant_phone === user.phone) return true;
+            return false;
+          }
+          return false;
         });
         localFound = pickBestVisit(matchingLocal);
         if (localFound) {
@@ -435,6 +436,8 @@ export default function PropertyDetails() {
             }
             return localFound;
           });
+        } else {
+          setActiveVisit(null);
         }
       }
     } catch {}
@@ -445,11 +448,7 @@ export default function PropertyDetails() {
         .get('/visits/mine')
         .then(({ data }) => {
           if (data?.visits && Array.isArray(data.visits)) {
-            const matchingApi = data.visits.filter(
-              (v) =>
-                String(v.property_id) === String(id) ||
-                (property?.property_code && String(v.property_code) === String(property.property_code))
-            );
+            const matchingApi = data.visits.filter((v) => String(v.property_id) === String(id));
             const apiFound = pickBestVisit(matchingApi);
             if (apiFound) {
               // Sync backend visit into localStorage so local cache stays fresh
@@ -462,15 +461,24 @@ export default function PropertyDetails() {
                 localStorage.setItem('prent_visit_requests', JSON.stringify(updatedLocal));
               } catch {}
 
-              const best = pickBestVisit([localFound, apiFound].filter(Boolean));
-              if (best) {
-                setActiveVisit((prev) => {
-                  if (prev && prev.id === best.id && prev.status === best.status && prev.visit_date === best.visit_date && prev.time_slot === best.time_slot) {
-                    return prev;
-                  }
-                  return best;
-                });
-              }
+              setActiveVisit((prev) => {
+                if (prev && prev.id === apiFound.id && prev.status === apiFound.status && prev.visit_date === apiFound.visit_date && prev.time_slot === apiFound.time_slot) {
+                  return prev;
+                }
+                return apiFound;
+              });
+            } else {
+              // Backend has no visit for this user + property -> clear any stale cached visit
+              setActiveVisit(null);
+              try {
+                const raw = JSON.parse(localStorage.getItem('prent_visit_requests') || '[]');
+                if (Array.isArray(raw)) {
+                  const cleaned = raw.filter(
+                    (r) => !(String(r.property_id) === String(id) && (!r.tenant_id || String(r.tenant_id) === String(user.id)))
+                  );
+                  localStorage.setItem('prent_visit_requests', JSON.stringify(cleaned));
+                }
+              } catch {}
             }
           }
         })

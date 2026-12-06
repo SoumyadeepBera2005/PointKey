@@ -184,6 +184,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
         }
 
         if (resOwnerVisits.status === 'fulfilled' && Array.isArray(resOwnerVisits.value.data?.requests)) {
+          // Backend is authoritative for owner visit requests; clear stale cached requests for this owner
+          reqMap.clear();
           resOwnerVisits.value.data.requests.forEach((av) => {
             if (av?.id) {
               reqMap.set(String(av.id), av);
@@ -967,10 +969,16 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                       propRequests.map((req) => {
                         const isRescheduling = reschedulingId === req.id;
                         const isBusy = actionBusyId === req.id;
-                        const isConfirmed = req.status === 'CONFIRMED';
-                        const isBooked = req.status === 'BOOKED';
-                        const isUnbooked = req.status === 'UNBOOKED';
-                        const canManageRequest = Boolean(user?.id && String(req.owner_id || property.owner_id) === String(user.id));
+                        const reqStatus = String(req.status || 'REQUESTED').toUpperCase();
+                        const isConfirmed = reqStatus === 'CONFIRMED';
+                        const isBooked = reqStatus === 'BOOKED';
+                        const isUnbooked = reqStatus === 'UNBOOKED';
+                        const canManageRequest = Boolean(
+                          user?.id &&
+                            (!req.owner_id ||
+                              String(req.owner_id) === String(user.id) ||
+                              String(property.owner_id) === String(user.id))
+                        );
 
                         return (
                           <div
@@ -1042,12 +1050,12 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                                     <CheckCircle2 size={13} className="text-emerald-600" /> Visit Confirmed
                                   </span>
                                 )}
-                                {req.status === 'RESCHEDULED' && (
+                                {reqStatus === 'RESCHEDULED' && (
                                   <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-blue-100 text-blue-800 border border-blue-300 shadow-xs">
                                     <RotateCcw size={13} className="text-blue-600" /> Rescheduled
                                   </span>
                                 )}
-                                {req.status === 'REQUESTED' && (
+                                {(reqStatus === 'REQUESTED' || reqStatus === 'PENDING') && (
                                   <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300 shadow-xs">
                                     <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
                                     Pending Confirmation
@@ -1149,8 +1157,8 @@ export default function OwnerVisitRequestsModal({ isOpen, onClose }) {
                                 </span>
 
                                 <div className="flex flex-wrap items-center gap-2">
-                                  {/* 1. BEFORE CONFIRMATION (REQUESTED or RESCHEDULED): Show Confirm Visit & Reschedule */}
-                                  {canManageRequest && (req.status === 'REQUESTED' || req.status === 'RESCHEDULED') && (
+                                  {/* 1. BEFORE CONFIRMATION (REQUESTED, PENDING, or RESCHEDULED): Show Confirm Visit & Reschedule */}
+                                  {canManageRequest && (reqStatus === 'REQUESTED' || reqStatus === 'PENDING' || reqStatus === 'RESCHEDULED') && (
                                     <>
                                       <button
                                         type="button"

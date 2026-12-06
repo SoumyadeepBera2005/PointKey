@@ -800,6 +800,10 @@ export default function PropertyDetails() {
     return '📍';
   };
 
+  const nearbyDetails = (landmarks.nearby_details && typeof landmarks.nearby_details === 'object')
+    ? landmarks.nearby_details
+    : (p.nearby_details && typeof p.nearby_details === 'object' ? p.nearby_details : {});
+
   const nearbyPlaces = [
     ...[
       ['more', 'More / Crossing'], ['bazaar', 'Bazaar'], ['school', 'School'], ['college', 'College'],
@@ -810,6 +814,8 @@ export default function PropertyDetails() {
         name: firstProvided(p[key], landmarks[key]),
         desc: label,
         icon: getPlaceIcon(label),
+        distance: nearbyDetails[key]?.distance || null,
+        minutes: nearbyDetails[key]?.minutes || null,
       }))
       .filter((item) => hasDisplayValue(item.name)),
     ...extraNearbyList
@@ -1324,23 +1330,50 @@ export default function PropertyDetails() {
                     </div>
                     <div>
                       <h4 className="text-xs font-black text-slate-800 leading-tight">{pl.name}</h4>
-                      {pl.distance && (
-                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-white border border-[#ebe1c9] text-[10px] font-bold text-[#1f2f6b]">
-                          📍 {pl.distance} away
-                        </span>
+                      {(pl.distance || pl.minutes) && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {pl.distance && (
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-white border border-[#ebe1c9] text-[10px] font-bold text-[#1f2f6b]">
+                              📏 {pl.distance}
+                            </span>
+                          )}
+                          {pl.minutes && (
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-white border border-[#ebe1c9] text-[10px] font-bold text-[#1f4d3f]">
+                              ⏱️ {pl.minutes} from room
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
                   {pl.desc && <p className="mt-2 text-[11px] text-[#5b5547] leading-relaxed">{pl.desc}</p>}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${pl.name} ${p.locality || ''} ${p.city || 'Kolkata'}`)}`, '_blank')}
-                  className="mt-3 w-full rounded-xl py-2 px-3 bg-gradient-to-r from-[#1f2f6b] to-[#1f4d3f] text-white text-[11px] font-black hover:opacity-90 shadow-sm transition flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <ExternalLink size={12} />
-                  <span>🗺️ View on Google Maps</span>
-                </button>
+                {unlockedForCurrentProperty ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const origin = p.lat && p.lng
+                        ? `${p.lat},${p.lng}`
+                        : encodeURIComponent(p.exact_address || `${p.locality || ''}, ${p.city || 'Kolkata'}`);
+                      const dest = encodeURIComponent(`${pl.name}, ${p.locality || ''}, ${p.city || 'Kolkata'}`);
+                      window.open(`https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}`, '_blank');
+                    }}
+                    className="mt-3 w-full rounded-xl py-2 px-3 bg-gradient-to-r from-[#1f2f6b] to-[#1f4d3f] text-white text-[11px] font-black hover:opacity-90 shadow-sm transition flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <ExternalLink size={12} />
+                    <span>🗺️ Route from Room (Maps)</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/tenant/property/${encodeURIComponent(p.id || id)}/checkout`)}
+                    className="mt-3 w-full rounded-xl py-2 px-3 bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                    title="Pay ₹100 Visit Pass to unlock room location & route on Google Maps"
+                  >
+                    <Lock size={11} />
+                    <span>Unlock ₹100 to View Route</span>
+                  </button>
+                )}
               </div>
             ))}
           </div>

@@ -108,6 +108,13 @@ export default function PostPropertyModal({ isOpen, onClose }) {
   const [nearbyHospital, setNearbyHospital] = useState('');
   const [nearbyStation, setNearbyStation] = useState('');
   const [nearbyBusStop, setNearbyBusStop] = useState('');
+  const [nearbyDistances, setNearbyDistances] = useState({});
+  const updateNearbyDistance = (key, field, value) => {
+    setNearbyDistances((prev) => ({
+      ...prev,
+      [key]: { ...(prev[key] || {}), [field]: value },
+    }));
+  };
   const [sharedMembersCount, setSharedMembersCount] = useState('2');
 
   // 6. Property Area
@@ -997,6 +1004,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         hospital: nearbyHospital.trim() || null,
         station: nearbyStation.trim() || null,
         bus_stop: nearbyBusStop.trim() || null,
+        nearby_details: nearbyDistances,
         youtube_link: null,
         ownership_doc: ownershipDocType,
         ownership_doc_name: ownershipDoc?.name || null,
@@ -1790,13 +1798,13 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </label>
                       <div className="space-y-2 text-xs">
                         {[
-                          { label: '1. Nearby More / Crossing', val: nearbyMore, set: setNearbyMore, ph: 'e.g. Rakshiter More' },
-                          { label: '2. Nearby Bazaar', val: nearbyBazaar, set: setNearbyBazaar, ph: 'e.g. Boral Bazaar' },
-                          { label: '3. Nearby School', val: nearbySchool, set: setNearbySchool, ph: 'e.g. Boral High School' },
-                          { label: '4. Nearby College', val: nearbyCollege, set: setNearbyCollege, ph: 'e.g. Sonarpur Mahavidyalaya' },
+                          { key: 'more', label: '1. Nearby More / Crossing', val: nearbyMore, set: setNearbyMore, ph: 'e.g. Rakshiter More' },
+                          { key: 'bazaar', label: '2. Nearby Bazaar', val: nearbyBazaar, set: setNearbyBazaar, ph: 'e.g. Boral Bazaar' },
+                          { key: 'school', label: '3. Nearby School', val: nearbySchool, set: setNearbySchool, ph: 'e.g. Boral High School' },
+                          { key: 'college', label: '4. Nearby College', val: nearbyCollege, set: setNearbyCollege, ph: 'e.g. Sonarpur Mahavidyalaya' },
                         ].map((item) => (
-                          <div key={item.label}>
-                            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">{item.label}</label>
+                          <div key={item.label} className="space-y-1">
+                            <label className="block text-[10px] font-bold text-slate-600">{item.label}</label>
                             <div className="flex gap-1.5">
                               <input
                                 type="text"
@@ -1820,6 +1828,22 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                   🗺️ Map
                                 </button>
                               )}
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <input
+                                type="text"
+                                value={nearbyDistances[item.key]?.distance || ''}
+                                onChange={(e) => updateNearbyDistance(item.key, 'distance', e.target.value)}
+                                placeholder="Distance from room (e.g. 500 m / 1.2 km)"
+                                className="px-2.5 py-1 rounded-lg border border-[#e5dac4] bg-white text-[11px] font-medium"
+                              />
+                              <input
+                                type="text"
+                                value={nearbyDistances[item.key]?.minutes || ''}
+                                onChange={(e) => updateNearbyDistance(item.key, 'minutes', e.target.value)}
+                                placeholder="Time from room (e.g. 5 min)"
+                                className="px-2.5 py-1 rounded-lg border border-[#e5dac4] bg-white text-[11px] font-medium"
+                              />
                             </div>
                           </div>
                         ))}
@@ -2047,13 +2071,13 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                         </label>
                         <div className="space-y-2 text-xs">
                           {[
-                            { label: '🏪 Nearby Market', val: nearbyMarket, set: setNearbyMarket, ph: 'e.g. Sonarpur Bazar' },
-                            { label: '🏥 Nearby Hospital', val: nearbyHospital, set: setNearbyHospital, ph: 'e.g. Subhashgram Hospital' },
-                            { label: '🚆 Nearby Station / Metro', val: nearbyStation, set: setNearbyStation, ph: 'e.g. Sonarpur Station' },
-                            { label: '🚌 Nearby Bus Stop', val: nearbyBusStop, set: setNearbyBusStop, ph: 'e.g. Rakshiter More Bus Stop' },
+                            { key: 'market', label: '🏪 Nearby Market', val: nearbyMarket, set: setNearbyMarket, ph: 'e.g. Sonarpur Bazar' },
+                            { key: 'hospital', label: '🏥 Nearby Hospital', val: nearbyHospital, set: setNearbyHospital, ph: 'e.g. Subhashgram Hospital' },
+                            { key: 'station', label: '🚆 Nearby Station / Metro', val: nearbyStation, set: setNearbyStation, ph: 'e.g. Sonarpur Station' },
+                            { key: 'bus_stop', label: '🚌 Nearby Bus Stop', val: nearbyBusStop, set: setNearbyBusStop, ph: 'e.g. Rakshiter More Bus Stop' },
                           ].map((item) => (
-                            <div key={item.label}>
-                              <label className="block text-[10px] font-bold text-slate-600 mb-0.5">{item.label}</label>
+                            <div key={item.label} className="space-y-1">
+                              <label className="block text-[10px] font-bold text-slate-600">{item.label}</label>
                               <div className="flex gap-1.5">
                                 <input
                                   type="text"
@@ -2077,6 +2101,22 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                     🗺️ Map
                                   </button>
                                 )}
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <input
+                                  type="text"
+                                  value={nearbyDistances[item.key]?.distance || ''}
+                                  onChange={(e) => updateNearbyDistance(item.key, 'distance', e.target.value)}
+                                  placeholder="Distance (e.g. 500 m)"
+                                  className="px-2.5 py-1 rounded-lg border border-[#e5dac4] bg-white text-[11px] font-medium"
+                                />
+                                <input
+                                  type="text"
+                                  value={nearbyDistances[item.key]?.minutes || ''}
+                                  onChange={(e) => updateNearbyDistance(item.key, 'minutes', e.target.value)}
+                                  placeholder="Time (e.g. 5 min)"
+                                  className="px-2.5 py-1 rounded-lg border border-[#e5dac4] bg-white text-[11px] font-medium"
+                                />
                               </div>
                             </div>
                           ))}

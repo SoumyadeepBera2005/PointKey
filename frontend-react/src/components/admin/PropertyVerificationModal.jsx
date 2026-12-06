@@ -822,32 +822,37 @@ export default function PropertyVerificationModal({ property: initialProperty, i
               <div className="p-2.5 rounded-xl bg-sky-50/60 border border-sky-200 text-sky-950 space-y-1">
                 <span className="text-[11px] font-black block">📍 Nearby Locations (More, Bazaar, School, College, Market, Hospital, Station, Bus Stop):</span>
                 {[
-                  { label: 'More / Crossing', val: property.more || lm.more },
-                  { label: 'Bazaar', val: property.bazaar || lm.bazaar },
-                  { label: 'School', val: property.school || lm.school },
-                  { label: 'College', val: property.college || lm.college },
-                  { label: 'Market', val: property.market || lm.market },
-                  { label: 'Hospital', val: property.hospital || lm.hospital },
-                  { label: 'Station', val: property.station || lm.station },
-                  { label: 'Bus Stop', val: property.bus_stop || lm.bus_stop },
-                ].map(({ label, val }) => (
-                  <div key={label} className="flex items-center justify-between gap-2 text-[11px]">
-                    <span>
-                      <strong>{label}:</strong> {val || 'Not provided'}
-                    </span>
-                    {val && (
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${val}, ${property.locality || ''}, ${property.city || 'Kolkata'}`)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-sky-700 hover:underline font-bold inline-flex items-center gap-0.5 shrink-0"
-                      >
-                        <span>Map</span>
-                        <ExternalLink size={10} />
-                      </a>
-                    )}
-                  </div>
-                ))}
+                  { key: 'more', label: 'More / Crossing', val: property.more || lm.more },
+                  { key: 'bazaar', label: 'Bazaar', val: property.bazaar || lm.bazaar },
+                  { key: 'school', label: 'School', val: property.school || lm.school },
+                  { key: 'college', label: 'College', val: property.college || lm.college },
+                  { key: 'market', label: 'Market', val: property.market || lm.market },
+                  { key: 'hospital', label: 'Hospital', val: property.hospital || lm.hospital },
+                  { key: 'station', label: 'Station', val: property.station || lm.station },
+                  { key: 'bus_stop', label: 'Bus Stop', val: property.bus_stop || lm.bus_stop },
+                ].map(({ key, label, val }) => {
+                  const meta = lm.nearby_details?.[key] || {};
+                  const extraInfo = [meta.distance, meta.minutes ? `${meta.minutes} from room` : ''].filter(Boolean).join(' • ');
+                  return (
+                    <div key={label} className="flex items-center justify-between gap-2 text-[11px]">
+                      <span>
+                        <strong>{label}:</strong> {val || 'Not provided'}
+                        {extraInfo ? <span className="text-slate-500"> ({extraInfo})</span> : ''}
+                      </span>
+                      {val && (
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${val}, ${property.locality || ''}, ${property.city || 'Kolkata'}`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sky-700 hover:underline font-bold inline-flex items-center gap-0.5 shrink-0"
+                        >
+                          <span>Map</span>
+                          <ExternalLink size={10} />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

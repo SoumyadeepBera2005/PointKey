@@ -17,7 +17,8 @@ function getOwnerPhotos(property, fallback) {
     .filter((photo) => String(photo?.media_type || photo?.type || '').toUpperCase() !== 'VIDEO')
     .map((photo) => {
       const raw = typeof photo === 'string' ? photo : photo?.src || photo?.url || photo?.media_url || photo?.preview || photo?.dataUrl;
-      return { src: resolveMediaUrl(raw), label: String(photo?.label || photo?.room_tag || '') };
+      const backup = typeof photo === 'object' ? photo?.preview || photo?.dataUrl : '';
+      return { src: resolveMediaUrl(raw), backup: resolveMediaUrl(backup), label: String(photo?.label || photo?.room_tag || '') };
     })
     .filter((photo) => photo.src && !isStockFallbackImageUrl(photo.src));
 
@@ -79,7 +80,15 @@ export default function OwnerPhotoTour({ property, fallback, className = 'h-full
         key={`${photo.src}-${index}`}
         src={photo.src}
         alt={`${property?.title || 'Rental property'} ${photo.label || 'photo'}`}
-        onError={(event) => { event.currentTarget.src = fallback; }}
+        onError={(event) => {
+          const image = event.currentTarget;
+          if (photo.backup && image.dataset.backupTried !== 'true' && image.src !== photo.backup) {
+            image.dataset.backupTried = 'true';
+            image.src = photo.backup;
+            return;
+          }
+          image.src = fallback;
+        }}
         loading={index === 0 ? 'eager' : 'lazy'}
         style={isPlaying && index === activeIndex ? { '--tour-shift': index % 2 === 0 ? '12px' : '-12px' } : undefined}
         className={`absolute inset-0 ${imageClassName} transition-[opacity,transform,filter] duration-700 ease-in-out ${index === activeIndex ? `scale-100 opacity-100 ${isPlaying ? 'animate-[propertyPhotoTour_1800ms_ease-in-out_infinite_alternate]' : 'group-hover/owner-photo-tour:scale-105'}` : 'scale-105 opacity-0'}`}

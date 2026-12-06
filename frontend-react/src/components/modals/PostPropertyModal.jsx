@@ -802,11 +802,11 @@ export default function PostPropertyModal({ isOpen, onClose }) {
 
     // Compile all 5 photos
     const compiledPhotos = [
-      photoBedroom && { label: 'Bedroom', name: photoBedroom.name, url: bedroomUrl, preview: bedroomUrl },
-      photoBathroom && { label: 'Bathroom', name: photoBathroom.name, url: bathroomUrl, preview: bathroomUrl },
-      photoKitchen && { label: 'Kitchen', name: photoKitchen.name, url: kitchenUrl, preview: kitchenUrl },
-      photoLiving && { label: 'Balcony / Living Dining', name: photoLiving.name, url: livingUrl, preview: livingUrl },
-      photoOutside && { label: 'Outside of House', name: photoOutside.name, url: outsideUrl, preview: outsideUrl },
+      photoBedroom && { label: 'Bedroom', name: photoBedroom.name, url: bedroomUrl, preview: photoBedroom.dataUrl },
+      photoBathroom && { label: 'Bathroom', name: photoBathroom.name, url: bathroomUrl, preview: photoBathroom.dataUrl },
+      photoKitchen && { label: 'Kitchen', name: photoKitchen.name, url: kitchenUrl, preview: photoKitchen.dataUrl },
+      photoLiving && { label: 'Balcony / Living Dining', name: photoLiving.name, url: livingUrl, preview: photoLiving.dataUrl },
+      photoOutside && { label: 'Outside of House', name: photoOutside.name, url: outsideUrl, preview: photoOutside.dataUrl },
     ].filter(Boolean);
 
     // Fallback cover url

@@ -410,13 +410,12 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     );
   };
 
-  // Image compressor helper + background upload
-  const handlePhotoSelect = async (e, setPhotoState, label, uploadKey) => {
+  // Image compressor helper (stored durably as compact JPEG dataUrl so Render redeploys never wipe photos)
+  const handlePhotoSelect = async (e, setPhotoState, label) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (uploadKey) startBackgroundUpload(uploadKey, file);
     try {
-      const dataUrl = await compressImageToDataUrl(file, 1024, 0.72);
+      const dataUrl = await compressImageToDataUrl(file, 900, 0.68);
       setPhotoState({
         file,
         name: file.name,
@@ -430,7 +429,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
     }
   };
 
-  // Document file helper + background upload
+  // Document file helper (compresses images durably; uploads PDFs in background)
   const handleDocSelect = async (e, setDocState, uploadKey) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -440,11 +439,9 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       return;
     }
 
-    if (uploadKey) startBackgroundUpload(uploadKey, file);
-
     if (file.type && file.type.startsWith('image/')) {
       try {
-        const dataUrl = await compressImageToDataUrl(file, 1280, 0.78);
+        const dataUrl = await compressImageToDataUrl(file, 1000, 0.72);
         setDocState({
           file,
           name: file.name,
@@ -453,9 +450,11 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         });
         return;
       } catch {
-        // fallback to FileReader below
+        // fallback to FileReader + upload below
       }
     }
+
+    if (uploadKey) startBackgroundUpload(uploadKey, file);
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -766,8 +765,10 @@ export default function PostPropertyModal({ isOpen, onClose }) {
       foodPlanDetail = messFoodPlan;
     }
 
-    // Resolve all background media/doc uploads in parallel so POST /properties stays tiny & fast
-    const resolveUploadedUrl = async (key, fallbackDataUrl) => {
+    // Resolve any background PDF doc uploads in parallel; compressed images stay durable in DB
+    const resolveDocUrl = async (key, docObj) => {
+      if (!docObj) return null;
+      if (docObj.dataUrl && docObj.dataUrl.length <= 350000) return docObj.dataUrl;
       try {
         const p = mediaUploadPromisesRef.current[key];
         if (p) {
@@ -775,38 +776,28 @@ export default function PostPropertyModal({ isOpen, onClose }) {
           if (uploaded) return uploaded;
         }
       } catch {}
-      return fallbackDataUrl || null;
+      return docObj.dataUrl || null;
     };
 
     const [
-      bedroomUrl,
-      bathroomUrl,
-      kitchenUrl,
-      livingUrl,
-      outsideUrl,
       taxReceiptUrl,
       electricityBillUrl,
       idProofUrl,
       ownershipDocUrl,
     ] = await Promise.all([
-      photoBedroom ? resolveUploadedUrl('photoBedroom', photoBedroom.dataUrl) : Promise.resolve(null),
-      photoBathroom ? resolveUploadedUrl('photoBathroom', photoBathroom.dataUrl) : Promise.resolve(null),
-      photoKitchen ? resolveUploadedUrl('photoKitchen', photoKitchen.dataUrl) : Promise.resolve(null),
-      photoLiving ? resolveUploadedUrl('photoLiving', photoLiving.dataUrl) : Promise.resolve(null),
-      photoOutside ? resolveUploadedUrl('photoOutside', photoOutside.dataUrl) : Promise.resolve(null),
-      taxReceipt ? resolveUploadedUrl('taxReceipt', taxReceipt.dataUrl) : Promise.resolve(null),
-      electricityBill ? resolveUploadedUrl('electricityBill', electricityBill.dataUrl) : Promise.resolve(null),
-      idProof ? resolveUploadedUrl('idProof', idProof.dataUrl) : Promise.resolve(null),
-      ownershipDoc ? resolveUploadedUrl('ownershipDoc', ownershipDoc.dataUrl) : Promise.resolve(null),
+      resolveDocUrl('taxReceipt', taxReceipt),
+      resolveDocUrl('electricityBill', electricityBill),
+      resolveDocUrl('idProof', idProof),
+      resolveDocUrl('ownershipDoc', ownershipDoc),
     ]);
 
-    // Compile all 5 photos
+    // Compile all 5 photos using durable compressed dataUrls so Render redeploys never wipe them
     const compiledPhotos = [
-      photoBedroom && { label: 'Bedroom', name: photoBedroom.name, url: bedroomUrl, preview: photoBedroom.dataUrl },
-      photoBathroom && { label: 'Bathroom', name: photoBathroom.name, url: bathroomUrl, preview: photoBathroom.dataUrl },
-      photoKitchen && { label: 'Kitchen', name: photoKitchen.name, url: kitchenUrl, preview: photoKitchen.dataUrl },
-      photoLiving && { label: 'Balcony / Living Dining', name: photoLiving.name, url: livingUrl, preview: photoLiving.dataUrl },
-      photoOutside && { label: 'Outside of House', name: photoOutside.name, url: outsideUrl, preview: photoOutside.dataUrl },
+      photoBedroom && { label: 'Bedroom', name: photoBedroom.name, url: photoBedroom.dataUrl, preview: photoBedroom.dataUrl },
+      photoBathroom && { label: 'Bathroom', name: photoBathroom.name, url: photoBathroom.dataUrl, preview: photoBathroom.dataUrl },
+      photoKitchen && { label: 'Kitchen', name: photoKitchen.name, url: photoKitchen.dataUrl, preview: photoKitchen.dataUrl },
+      photoLiving && { label: 'Balcony / Living Dining', name: photoLiving.name, url: photoLiving.dataUrl, preview: photoLiving.dataUrl },
+      photoOutside && { label: 'Outside of House', name: photoOutside.name, url: photoOutside.dataUrl, preview: photoOutside.dataUrl },
     ].filter(Boolean);
 
     // Fallback cover url

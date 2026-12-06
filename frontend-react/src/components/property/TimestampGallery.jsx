@@ -176,9 +176,9 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
               key={m.id || idx}
               src={m.media_url}
               alt={m.room_tag}
-              className={`absolute inset-0 h-full w-full object-cover transition-all duration-1000 ease-in-out ${
+              className={`absolute inset-0 h-full w-full object-contain transition-all duration-1000 ease-in-out ${
                 idx === active
-                  ? `opacity-100 ${isTourMode ? (active % 2 === 0 ? 'scale-110 translate-x-2' : 'scale-110 -translate-x-2') : 'scale-100'}`
+                  ? 'opacity-100 scale-100'
                   : 'opacity-0 scale-95 pointer-events-none'
               }`}
               onError={(e) => {

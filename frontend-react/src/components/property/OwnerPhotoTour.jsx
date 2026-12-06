@@ -33,7 +33,7 @@ function getOwnerPhotos(property, fallback) {
   return uniquePhotos.length ? uniquePhotos : [{ src: fallback, label: 'Property photo' }];
 }
 
-export default function OwnerPhotoTour({ property, fallback, className = 'h-full w-full', imageClassName = 'h-full w-full object-cover' }) {
+export default function OwnerPhotoTour({ property, fallback, className = 'h-full w-full', imageClassName = 'h-full w-full object-contain' }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [extraPhotos, setExtraPhotos] = useState([]);
@@ -91,7 +91,7 @@ export default function OwnerPhotoTour({ property, fallback, className = 'h-full
         }}
         loading={index === 0 ? 'eager' : 'lazy'}
         style={isPlaying && index === activeIndex ? { '--tour-shift': index % 2 === 0 ? '12px' : '-12px' } : undefined}
-        className={`absolute inset-0 ${imageClassName} transition-[opacity,transform,filter] duration-700 ease-in-out ${index === activeIndex ? `scale-100 opacity-100 ${isPlaying ? 'animate-[propertyPhotoTour_1800ms_ease-in-out_infinite_alternate]' : 'group-hover/owner-photo-tour:scale-105'}` : 'scale-105 opacity-0'}`}
+        className={`absolute inset-0 ${imageClassName} transition-[opacity,transform,filter] duration-700 ease-in-out ${index === activeIndex ? `scale-100 opacity-100 ${isPlaying ? 'animate-[propertyPhotoTour_1800ms_ease-in-out_infinite_alternate]' : ''}` : 'scale-95 opacity-0'}`}
       />)}
     </div>
   );

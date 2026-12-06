@@ -417,14 +417,14 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-full bg-[#e0ece6] text-[#1f4d3f] text-[10px] font-extrabold uppercase tracking-wide">
-                  {initialView === 'PENDING' ? 'UNDER REVIEW' : initialView === 'UNBOOKED' ? 'MY LISTINGS' : initialView === 'BOOKED' ? 'MY BOOKINGS' : 'MY LISTINGS & VERIFICATION TRACKER'}
+                  {initialView === 'PENDING' ? 'PENDING APPROVALS' : initialView === 'UNBOOKED' ? 'ACTIVE LISTINGS' : initialView === 'BOOKED' ? 'BOOKED PROPERTIES' : 'MY LISTINGS & VERIFICATION TRACKER'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black">
                   {properties.length} {properties.length === 1 ? 'Property' : 'Properties'}
                 </span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black text-[#17324D] mt-1 flex items-center gap-2">
-                <span>{initialView === 'UNBOOKED' ? 'My Listings' : initialView === 'BOOKED' ? 'My Bookings' : '🏠 My Posted Properties'}</span>
+                <span>{initialView === 'PENDING' ? 'Pending Approvals' : initialView === 'UNBOOKED' ? 'Active Listings' : initialView === 'BOOKED' ? 'Booked Properties' : '🏠 My Posted Properties'}</span>
               </h2>
               <p className="text-xs text-slate-600 mt-0.5">
                 Track real-time admin review status, electricity bill verification, and live tenant visibility.
@@ -432,6 +432,28 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
             </div>
 
             <div className="flex items-center gap-2 shrink-0 ml-3">
+              {properties.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm('Clear all properties in this view?')) return;
+                    const idsToClear = properties.map((p) => String(p.id));
+                    setProperties([]);
+                    for (const key of ['prent_user_posted_properties', 'prent_pending_admin_properties', 'prent_verified_admin_properties']) {
+                      try {
+                        const raw = JSON.parse(localStorage.getItem(key) || '[]');
+                        if (Array.isArray(raw)) {
+                          localStorage.setItem(key, JSON.stringify(raw.filter((item) => !idsToClear.includes(String(item.id)))));
+                        }
+                      } catch {}
+                    }
+                    idsToClear.forEach((pid) => { api.delete(`/properties/${encodeURIComponent(pid)}`).catch(() => {}); });
+                  }}
+                  className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer"
+                >
+                  Clear All
+                </button>
+              )}
               {onOpenVisitRequests && (
                 <button
                   type="button"
@@ -677,16 +699,39 @@ export default function MyPropertiesModal({ isOpen, onClose, onOpenPostProperty,
                       )}
                     </div>
 
-                    {/* Collapsible Details */}
+                    {/* Collapsible Details & Individual Remove */}
                     <div className="pt-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(prop.id)}
-                        className="text-xs font-bold text-slate-600 hover:text-[#17324D] flex items-center gap-1 transition cursor-pointer"
-                      >
-                        <span>{isExpanded ? 'Hide Details' : 'View Full Details & Documents'}</span>
-                        {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleExpand(prop.id)}
+                          className="text-xs font-bold text-slate-600 hover:text-[#17324D] flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <span>{isExpanded ? 'Hide Details' : 'View Full Details & Documents'}</span>
+                          {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!window.confirm(`Remove "${prop.title || 'this property'}"?`)) return;
+                            const pid = String(prop.id);
+                            setProperties((prev) => prev.filter((item) => String(item.id) !== pid));
+                            for (const key of ['prent_user_posted_properties', 'prent_pending_admin_properties', 'prent_verified_admin_properties']) {
+                              try {
+                                const raw = JSON.parse(localStorage.getItem(key) || '[]');
+                                if (Array.isArray(raw)) {
+                                  localStorage.setItem(key, JSON.stringify(raw.filter((item) => String(item.id) !== pid)));
+                                }
+                              } catch {}
+                            }
+                            api.delete(`/properties/${encodeURIComponent(pid)}`).catch(() => {});
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold transition cursor-pointer"
+                          title="Remove this property"
+                        >
+                          Remove
+                        </button>
+                      </div>
 
                       {isExpanded && (
                         <div className="mt-3 pt-3 border-t border-slate-100 space-y-3 text-xs">

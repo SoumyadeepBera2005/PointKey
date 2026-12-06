@@ -1990,8 +1990,8 @@ export default function Navbar({
                         My Enquiries
                       </button>
                     ) : (
-                      <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowBookedPropertiesModal(true); }}>
-                        View Responses &amp; Visit Schedule
+                      <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('contacted'); }}>
+                        My Enquiries
                       </button>
                     )}
                     <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); navigate('/tenant/profile?tab=payments'); }}>
@@ -2015,9 +2015,6 @@ export default function Navbar({
                           </button>
                           <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('saved'); }}>
                             My Favourites
-                          </button>
-                          <button type="button" className="nav-mega-btn" style={{ padding: '6px 12px 6px 28px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActivityModalMode('contacted'); }}>
-                            Contacted Properties
                           </button>
                           {isOwnerOrBuilder && (
                             <>

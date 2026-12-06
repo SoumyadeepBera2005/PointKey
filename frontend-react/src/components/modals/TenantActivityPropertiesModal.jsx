@@ -7,9 +7,9 @@ import { getUserScopedStorageKey, readUserScopedStorage, writeUserScopedStorage 
 import { getCachedProperty } from '../../utils/propertyCache';
 
 const MODES = {
-  saved: { title: 'Saved Properties', empty: 'No saved properties are available right now.' },
-  recent: { title: 'Recent Searches', empty: 'No recent property views yet.' },
-  contacted: { title: 'Contacted Properties', empty: 'No paid or booked properties yet.' },
+  saved: { title: 'My Favourites', empty: 'No favourite properties are available right now.' },
+  recent: { title: 'Search History', empty: 'No search history yet.' },
+  contacted: { title: 'My Enquiries', empty: 'No enquiries, unlocked, or booked properties yet.' },
 };
 
 export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 'saved', availableProperties = [] }) {
@@ -102,7 +102,11 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
             }
           });
 
-          const contactedList = Array.from(byProperty.values());
+          const clearedKey = `pk_cleared_enquiries:${user?.id || 'guest'}`;
+          let clearedIds = [];
+          try { clearedIds = JSON.parse(localStorage.getItem(clearedKey) || '[]'); } catch {}
+          const clearedSet = new Set(Array.isArray(clearedIds) ? clearedIds.map(String) : []);
+          const contactedList = Array.from(byProperty.values()).filter((it) => !clearedSet.has(String(it.id)));
           try { sessionStorage.setItem(contactedCacheKey, JSON.stringify(contactedList)); } catch {}
           if (!cancelled) setItems(contactedList);
           return;
@@ -226,12 +230,66 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
     }
   };
 
+  const removeSingleItem = (targetId) => {
+    const idStr = String(targetId);
+    setItems((prev) => prev.filter((it) => String(it.id) !== idStr));
+    if (mode === 'saved' || mode === 'recent') {
+      const baseKey = mode === 'recent' ? 'prent_recent_homes' : 'prent_favorites';
+      try {
+        const stored = JSON.parse(readUserScopedStorage(baseKey, user?.id));
+        const next = (Array.isArray(stored) ? stored : []).filter(
+          (entry) => String(typeof entry === 'object' ? entry?.id : entry) !== idStr
+        );
+        writeUserScopedStorage(baseKey, user?.id, next);
+        if (mode === 'saved') {
+          window.dispatchEvent(new Event('prent_fav_change'));
+        }
+      } catch {}
+    } else if (mode === 'contacted') {
+      try {
+        const clearedKey = `pk_cleared_enquiries:${user?.id || 'guest'}`;
+        const prevCleared = JSON.parse(localStorage.getItem(clearedKey) || '[]');
+        const nextCleared = [...new Set([...(Array.isArray(prevCleared) ? prevCleared.map(String) : []), idStr])];
+        localStorage.setItem(clearedKey, JSON.stringify(nextCleared));
+      } catch {}
+    }
+  };
+
+  const clearAllItems = () => {
+    if (mode === 'saved' || mode === 'recent') {
+      const baseKey = mode === 'recent' ? 'prent_recent_homes' : 'prent_favorites';
+      writeUserScopedStorage(baseKey, user?.id, []);
+      if (mode === 'saved') {
+        window.dispatchEvent(new Event('prent_fav_change'));
+      }
+    } else if (mode === 'contacted') {
+      try {
+        const clearedKey = `pk_cleared_enquiries:${user?.id || 'guest'}`;
+        const prevCleared = JSON.parse(localStorage.getItem(clearedKey) || '[]');
+        const allIds = items.map((it) => String(it.id));
+        localStorage.setItem(clearedKey, JSON.stringify([...new Set([...(Array.isArray(prevCleared) ? prevCleared.map(String) : []), ...allIds])]));
+      } catch {}
+    }
+    setItems([]);
+  };
+
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-3 sm:p-6" onClick={onClose}>
       <section className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-        <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4 gap-2">
           <h2 className="text-lg font-extrabold text-[#0b2545]">{config.title}</h2>
-          <button type="button" onClick={onClose} className="rounded-full p-2 text-slate-500 hover:bg-slate-100" aria-label="Close"><X size={19} /></button>
+          <div className="flex items-center gap-2">
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={clearAllItems}
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+              >
+                Clear All
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="rounded-full p-2 text-slate-500 hover:bg-slate-100 cursor-pointer" aria-label="Close"><X size={19} /></button>
+          </div>
         </header>
         <div className="overflow-y-auto p-4 sm:p-5">
           {loading ? <p className="py-10 text-center text-sm text-slate-500">Loading…</p> : items.length === 0 ? (
@@ -240,10 +298,17 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
             <ul className="space-y-3">
               {items.map((item) => (
                 <li key={`${mode}-${item.id}`} className="flex flex-wrap sm:flex-nowrap items-center gap-3 rounded-xl border border-slate-200 p-3">
-                  {item.cover_url ? <img src={item.cover_url} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" /> : (
+                  {item.cover_url ? (
+                    <img
+                      src={item.cover_url}
+                      alt=""
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      className="h-16 w-20 shrink-0 rounded-lg object-cover bg-slate-100"
+                    />
+                  ) : (
                     <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100">{mode === 'contacted' ? <Clock3 size={19} /> : mode === 'recent' ? <Search size={19} /> : <Heart size={19} />}</div>
                   )}
-                  <button type="button" onClick={() => openProperty(item.id)} className="min-w-0 flex-1 text-left">
+                  <button type="button" onClick={() => openProperty(item.id)} className="min-w-0 flex-1 text-left cursor-pointer">
                     <span className="block truncate text-sm font-bold text-slate-800">{item.property_title || item.title || 'Rental property'}</span>
                     <span className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500"><MapPin size={12} />{item.locality || item.city || 'Location'}{item.locality && item.city ? `, ${item.city}` : ''}</span>
                     {mode === 'contacted' && (
@@ -267,6 +332,27 @@ export default function TenantActivityPropertiesModal({ isOpen, onClose, mode = 
                         {refundBusyId === String(item.id) ? 'Sending…' : 'Request Refund'}
                       </button>
                     ) : null
+                  )}
+                  {mode === 'saved' ? (
+                    <button
+                      type="button"
+                      onClick={() => removeSingleItem(item.id)}
+                      className="shrink-0 rounded-full p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition cursor-pointer"
+                      title="Unlike / Remove from My Favourites"
+                      aria-label="Unlike property"
+                    >
+                      <Heart size={16} className="fill-rose-600 text-rose-600" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => removeSingleItem(item.id)}
+                      className="shrink-0 rounded-full p-1.5 bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 transition cursor-pointer"
+                      title="Remove item"
+                      aria-label="Remove item"
+                    >
+                      <X size={15} />
+                    </button>
                   )}
                 </li>
               ))}

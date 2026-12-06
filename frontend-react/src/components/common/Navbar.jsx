@@ -1949,9 +1949,8 @@ export default function Navbar({
                       }}
                     >
                       <b style={{ fontSize: '13px', color: '#0b2545', display: 'block' }}>
-                        Profile
+                        Hi {profileDisplayName}
                       </b>
-                      <small style={{ color: '#64748b', fontSize: '11px' }}>Hi {profileDisplayName}</small>
                     </div>
 
                     {user.role === 'ADMIN' && (
@@ -1985,6 +1984,21 @@ export default function Navbar({
                     </button>
                     <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); navigate('/tenant/profile'); }}>
                       Manage Profile
+                    </button>
+                    {isOwnerOrBuilder ? (
+                      <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowVisitRequestsModal(true); }}>
+                        View Tenant Responses
+                      </button>
+                    ) : (
+                      <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowBookedPropertiesModal(true); }}>
+                        View Responses &amp; Visit Schedule
+                      </button>
+                    )}
+                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); navigate('/tenant/profile?tab=payments'); }}>
+                      My Payments &amp; Refunds
+                    </button>
+                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActiveModal('support'); }}>
+                      Help and Support
                     </button>
                     <div
                       style={{ borderTop: '1px solid #e8e0d3', marginTop: '6px', paddingTop: '6px' }}
@@ -2021,21 +2035,6 @@ export default function Navbar({
                         </div>
                       )}
                     </div>
-                    {isOwnerOrBuilder ? (
-                      <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowVisitRequestsModal(true); }}>
-                        View Tenant Responses
-                      </button>
-                    ) : (
-                      <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setShowBookedPropertiesModal(true); }}>
-                        View Responses &amp; Visit Schedule
-                      </button>
-                    )}
-                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); navigate('/tenant/profile?tab=payments'); }}>
-                      My Payments &amp; Refunds
-                    </button>
-                    <button type="button" className="nav-mega-btn" style={{ padding: '8px 12px', borderRadius: '8px' }} onClick={() => { setProfileOpen(false); setActiveModal('support'); }}>
-                      Help and Support
-                    </button>
                     <div style={{ height: '1px', background: '#e8e0d3', margin: '6px 0' }} />
 
                     <button

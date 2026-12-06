@@ -26,7 +26,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { publishRealtime } from '../../services/realtimeSync';
-import { compressImageToDataUrl } from '../../utils/mediaStorage';
+import { compressImageToDataUrl, storeMediaBlob } from '../../utils/mediaStorage';
 
 function FieldInfoTip({ text, example }) {
   return (
@@ -1038,6 +1038,14 @@ export default function PostPropertyModal({ isOpen, onClose }) {
         return;
       }
       console.warn('Backend API submission saved to local queue:', err);
+    }
+
+    // Save video blob to IndexedDB (non-blocking) as a same-browser fallback if backend /uploads is unavailable
+    if (videoFile?.file) {
+      storeMediaBlob(`video_${result.id}`, videoFile.file).catch(() => {});
+      if (result.property_code) {
+        storeMediaBlob(`video_${result.property_code}`, videoFile.file).catch(() => {});
+      }
     }
 
     // Save to localStorage so Admin (/admin/properties) & Owner (/owner/my-listings) see it immediately

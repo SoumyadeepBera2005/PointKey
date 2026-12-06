@@ -131,12 +131,15 @@ export default function PropertyVerificationModal({ property: initialProperty, i
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState('');
   const [videoPlayError, setVideoPlayError] = useState(false);
+  const [useLocalVideoFallback, setUseLocalVideoFallback] = useState(false);
   const [localVideoUrl, setLocalVideoUrl] = useState(null);
   const [localBillUrl, setLocalBillUrl] = useState(null);
   const [viewMode, setViewMode] = useState('REAL_VIDEO'); // 'REAL_VIDEO' | 'AUTOMATED_TOUR'
 
   useEffect(() => {
     setHydratedProp(initialProperty);
+    setVideoPlayError(false);
+    setUseLocalVideoFallback(false);
   }, [initialProperty]);
 
   // Hydrate full media (raw video, all 5 photos, verification docs) on demand when Inspect opens
@@ -258,8 +261,10 @@ export default function PropertyVerificationModal({ property: initialProperty, i
   // Prefer the durable backend URL. IndexedDB object URLs are only a legacy
   // fallback and must not shadow the server copy with a stale local blob.
   const persistedVideoUrl = property.video_url || property.video_preview || '';
-  let rawVideoSrc = persistedVideoUrl.startsWith('blob:') ? (localVideoUrl || '') : (persistedVideoUrl || localVideoUrl || '');
-  let videoSrc = resolveMediaUrl(rawVideoSrc);
+  const resolvedPersistedVideo = persistedVideoUrl.startsWith('blob:') ? '' : resolveMediaUrl(persistedVideoUrl);
+  let videoSrc = useLocalVideoFallback && localVideoUrl
+    ? localVideoUrl
+    : (resolvedPersistedVideo || localVideoUrl || '');
   const hasRealPlayableVideo = Boolean(videoSrc);
 
 
@@ -667,6 +672,11 @@ export default function PropertyVerificationModal({ property: initialProperty, i
                       playsInline
                       className="w-full max-h-56 object-cover" 
                       onError={() => {
+                        if (!useLocalVideoFallback && localVideoUrl && videoSrc !== localVideoUrl) {
+                          setUseLocalVideoFallback(true);
+                          setVideoPlayError(false);
+                          return;
+                        }
                         setVideoPlayError(true);
                       }}
                       onLoadedMetadata={() => setVideoPlayError(false)}

@@ -163,85 +163,34 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
           </span>
         </div>
 
-        {/* Action Buttons: Automated Video Tour & Real Video */}
-        <div className="flex items-center gap-1.5">
-          {hasPlayableVideo && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowRealVideo(!showRealVideo);
-                setIsTourMode(false);
-              }}
-              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                showRealVideo
-                  ? 'bg-sky-700 text-white shadow-xs'
-                  : 'bg-sky-50 text-sky-800 border border-sky-300 hover:bg-sky-100'
-              }`}
-            >
-              <Video size={12} />
-              <span>{showRealVideo ? 'View Photos' : '📹 Walkthrough Video'}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowRealVideo(false);
-              setIsTourMode(!isTourMode);
-              setIsPlaying(true);
-              if (!isTourMode) {
-                setTourTimeSec(0);
-                setActive(0);
-              }
-            }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black shadow-xs transition cursor-pointer ${
-              isTourMode
-                ? 'bg-[#1f4d3f] text-white ring-2 ring-emerald-500/30'
-                : 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
-            }`}
-          >
-            <Sparkles size={13} className={isTourMode ? 'animate-spin text-[#FF9A1F]' : 'text-emerald-700'} />
-            <span>{isTourMode ? 'Exit Tour Mode' : '🎬 Play Automated Video Tour'}</span>
-          </button>
-        </div>
+        {/* Top controls removed per tenant view: Automated Video Tour is launched from the Video Tour tile */}
       </div>
 
       {/* Main Showcase Player and angle rail */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_220px]">
       <div className="relative h-64 sm:h-[480px] w-full overflow-hidden rounded-2xl bg-black shadow-xl flex items-center justify-center">
-        {showRealVideo ? (
-          // Real walkthrough video recorded by owner
-          <video
-            src={safeVideoUrl}
-            controls
-            autoPlay
-            playsInline
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          // Image / Automated Video Tour generated from owner's uploaded photos
-          <div className="relative h-full w-full overflow-hidden">
-            {items.map((m, idx) => (
-              <img
-                key={m.id || idx}
-                src={m.media_url}
-                alt={m.room_tag}
-                className={`absolute inset-0 h-full w-full object-cover transition-all duration-1000 ease-in-out ${
-                  idx === active
-                    ? `opacity-100 ${isTourMode ? (active % 2 === 0 ? 'scale-110 translate-x-2' : 'scale-110 -translate-x-2') : 'scale-100'}`
-                    : 'opacity-0 scale-95 pointer-events-none'
-                }`}
-                onError={(e) => {
-                  if (m.preview && e.currentTarget.src !== m.preview) {
-                    e.currentTarget.src = m.preview;
-                  } else {
-                    e.currentTarget.src = ROOM_ANGLE_FALLBACKS[idx % 3];
-                  }
-                }}
-              />
-            ))}
-          </div>
-        )}
+        {/* Automated Video Tour / Verified Photos (Owner's raw walkthrough video is Admin-only) */}
+        <div className="relative h-full w-full overflow-hidden">
+          {items.map((m, idx) => (
+            <img
+              key={m.id || idx}
+              src={m.media_url}
+              alt={m.room_tag}
+              className={`absolute inset-0 h-full w-full object-cover transition-all duration-1000 ease-in-out ${
+                idx === active
+                  ? `opacity-100 ${isTourMode ? (active % 2 === 0 ? 'scale-110 translate-x-2' : 'scale-110 -translate-x-2') : 'scale-100'}`
+                  : 'opacity-0 scale-95 pointer-events-none'
+              }`}
+              onError={(e) => {
+                if (m.preview && e.currentTarget.src !== m.preview) {
+                  e.currentTarget.src = m.preview;
+                } else {
+                  e.currentTarget.src = ROOM_ANGLE_FALLBACKS[idx % 3];
+                }
+              }}
+            />
+          ))}
+        </div>
 
         {/* Top Badges */}
         <div className="absolute top-3 inset-x-3 flex items-center justify-between pointer-events-none z-20">
@@ -437,23 +386,30 @@ export default function TimestampGallery({ media = [], videoUrl = null, property
           </button>
         ))}
 
-        {videoUrl && (
-          <button
-            type="button"
-            onClick={() => {
-              setShowRealVideo(true);
-              setIsTourMode(false);
-            }}
-            className={`relative h-16 w-24 sm:h-auto sm:w-full sm:flex-1 sm:min-h-0 shrink-0 sm:shrink overflow-hidden rounded-xl border-2 transition cursor-pointer flex flex-col items-center justify-center bg-slate-900 ${
-              showRealVideo
-                ? 'border-sky-500 ring-2 ring-sky-500/30 text-sky-400'
-                : 'border-slate-700 text-slate-300 hover:text-white'
-            }`}
-          >
-            <Video size={18} />
-            <span className="text-[9px] font-black mt-1 uppercase">Video Tour</span>
-          </button>
-        )}
+        {/* Automated Video Tour Tile (Tenant-safe automated tour only) */}
+        <button
+          type="button"
+          onClick={() => {
+            setShowRealVideo(false);
+            const nextTour = !isTourMode;
+            setIsTourMode(nextTour);
+            setIsPlaying(true);
+            if (nextTour) {
+              setTourTimeSec(0);
+              setActive(0);
+            }
+          }}
+          className={`relative h-16 w-24 sm:h-auto sm:w-full sm:flex-1 sm:min-h-0 shrink-0 sm:shrink overflow-hidden rounded-xl border-2 transition cursor-pointer flex flex-col items-center justify-center bg-slate-900 ${
+            isTourMode
+              ? 'border-emerald-500 ring-2 ring-emerald-500/30 text-emerald-400'
+              : 'border-slate-700 text-slate-300 hover:text-white'
+          }`}
+        >
+          <Video size={18} />
+          <span className="text-[9px] font-black mt-1 uppercase">
+            {isTourMode ? 'Exit Tour' : 'Video Tour'}
+          </span>
+        </button>
       </div>
       </div>
     </div>

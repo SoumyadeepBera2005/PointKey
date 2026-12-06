@@ -33,7 +33,7 @@ function getOwnerPhotos(property, fallback) {
   return uniquePhotos.length ? uniquePhotos : [{ src: fallback, label: 'Property photo' }];
 }
 
-export default function OwnerPhotoTour({ property, fallback, className = 'w-full', imageClassName = 'object-contain' }) {
+export default function OwnerPhotoTour({ property, fallback, className = 'h-full w-full', imageClassName = 'object-contain' }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [extraPhotos, setExtraPhotos] = useState([]);
@@ -78,7 +78,7 @@ export default function OwnerPhotoTour({ property, fallback, className = 'w-full
   const activePhoto = photos[activeIndex] || photos[0];
 
   return (
-    <div className={`group/owner-photo-tour relative overflow-hidden flex items-center justify-center min-h-[192px] bg-slate-950 ${className}`} onMouseEnter={startTour} onMouseLeave={stopTour} onFocus={startTour} onBlur={stopTour}>
+    <div className={`group/owner-photo-tour relative overflow-hidden bg-slate-950 ${className}`} onMouseEnter={startTour} onMouseLeave={stopTour} onFocus={startTour} onBlur={stopTour}>
       {activePhoto?.src && (
         <img
           src={activePhoto.src}
@@ -110,10 +110,10 @@ export default function OwnerPhotoTour({ property, fallback, className = 'w-full
             }}
             loading={index === 0 ? 'eager' : 'lazy'}
             style={isPlaying && index === activeIndex ? { '--tour-shift': index % 2 === 0 ? '12px' : '-12px' } : undefined}
-            className={`${index === activeIndex ? 'relative z-10' : 'absolute inset-0 pointer-events-none'} ${
-              isPortrait ? 'w-[80%] max-h-[360px]' : 'w-full max-h-[260px]'
-            } h-auto mx-auto ${imageClassName} transition-[opacity,transform,filter] duration-700 ease-in-out ${
-              index === activeIndex ? `scale-100 opacity-100 ${isPlaying ? 'animate-[propertyPhotoTour_1800ms_ease-in-out_infinite_alternate]' : ''}` : 'scale-95 opacity-0'
+            className={`absolute inset-y-0 ${
+              isPortrait ? 'w-[80%] left-[10%]' : 'w-full left-0'
+            } h-full ${imageClassName} transition-[opacity,transform,filter] duration-700 ease-in-out ${
+              index === activeIndex ? `scale-100 opacity-100 z-10 ${isPlaying ? 'animate-[propertyPhotoTour_1800ms_ease-in-out_infinite_alternate]' : ''}` : 'scale-95 opacity-0'
             }`}
           />
         );

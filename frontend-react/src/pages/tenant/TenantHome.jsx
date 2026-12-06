@@ -3350,11 +3350,11 @@ export default function TenantHome() {
                   >
                     <div>
                       {/* Image container */}
-                      <div className="relative min-h-[192px] bg-[#E6DEC9] overflow-hidden flex items-center justify-center">
+                      <div className="relative h-48 bg-[#E6DEC9] overflow-hidden">
                         <OwnerPhotoTour
                           property={prop}
                           fallback="https://housing-images.n7net.in/01c16c28/eeed79bf947f40eba111e6b8b2f6fc78/v0/medium/1_rk_apartment-for-rent-mohishgot-Kolkata-bedroom.jpg"
-                          className="w-full"
+                          className="absolute inset-0 h-full w-full"
                         />
 
                         {/* Top-left Badges */}

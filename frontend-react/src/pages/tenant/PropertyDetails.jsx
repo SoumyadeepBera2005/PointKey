@@ -806,7 +806,7 @@ export default function PropertyDetails() {
 
   const nearbyPlaces = [
     ...[
-      ['more', 'More / Crossing'], ['bazaar', 'Bazaar'], ['school', 'School'], ['college', 'College'],
+      ['more', 'More / Crossing'], ['bazaar', 'Bazaar'], ['school', 'School'], ['college', 'College / School'],
       ['market', 'Market'], ['atm', 'ATM'], ['station', 'Station'], ['metro', 'Metro'],
       ['bus_stop', 'Bus Stop'], ['hospital', 'Hospital'], ['landmark', 'Landmark'],
     ]

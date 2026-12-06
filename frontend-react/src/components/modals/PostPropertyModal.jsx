@@ -1792,16 +1792,17 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </div>
                     </div>
 
-                    {/* Nearby Locations (2 fields + Add More) right after Nearby Landmark with Google Maps */}
+                    {/* Nearby Locations (Market, Hospital, College/School & Add More) */}
                     <div className="p-3 rounded-xl bg-[#fbf7ee] border border-[#e5dac4] space-y-2">
                       <label className="block text-[11px] font-black text-[#17324D]">
-                        📍 Nearby Locations (More, Bazaar &amp; Add More)
-                        <FieldInfoTip text="Enter nearby More & Bazaar with distance & time from room, and use + Add to add School, College, Hospital or other landmarks." example="Rakshiter More, Boral Bazaar, Boral High School" />
+                        📍 Nearby Locations (Market, Hospital, College/School &amp; Add More)
+                        <FieldInfoTip text="Enter nearby Market, Hospital, College/School and use Add More for Station, Metro Station, Bus Stop, etc." example="Sonarpur Bazar, Subhashgram Hospital, Sonarpur College, Kavi Nazrul Metro" />
                       </label>
                       <div className="space-y-2 text-xs">
                         {[
-                          { key: 'more', label: '1. Nearby More / Crossing', val: nearbyMore, set: setNearbyMore, ph: 'e.g. Rakshiter More' },
-                          { key: 'bazaar', label: '2. Nearby Bazaar', val: nearbyBazaar, set: setNearbyBazaar, ph: 'e.g. Boral Bazaar' },
+                          { key: 'market', label: '1. Nearby Market', val: nearbyMarket, set: setNearbyMarket, ph: 'e.g. Boral Bazaar / Sonarpur Market' },
+                          { key: 'hospital', label: '2. Nearby Hospital', val: nearbyHospital, set: setNearbyHospital, ph: 'e.g. Subhashgram Hospital / Medica' },
+                          { key: 'college', label: '3. Nearby College / School', val: nearbyCollege, set: setNearbyCollege, ph: 'e.g. Future Institute / Boral High School' },
                         ].map((item) => (
                           <div key={item.label} className="space-y-1">
                             <label className="block text-[10px] font-bold text-slate-600">{item.label}</label>
@@ -1834,7 +1835,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                       </div>
 
                       <div className="pt-1 border-t border-[#e5dac4]/70">
-                        <label className="block text-[10px] font-bold text-slate-600 mb-1">Add More Nearby Locations (School, College, Hospital, Station, etc.)</label>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-1">4. Add More (Station, Metro Station, Bus Stop, etc.)</label>
                         <div className="flex gap-2">
                           <input
                             type="text"
@@ -1850,7 +1851,7 @@ export default function PostPropertyModal({ isOpen, onClose }) {
                                 setNearbyInput('');
                               }
                             }}
-                            placeholder="e.g. Boral High School, Sonarpur College, Metro..."
+                            placeholder="e.g. Sonarpur Station, Kavi Nazrul Metro, Bus Stop..."
                             className="flex-1 px-3 py-1.5 rounded-lg border border-[#d8cba9] bg-white text-xs font-semibold"
                           />
                           <button

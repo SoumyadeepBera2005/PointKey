@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { SAMPLE_PROPERTIES } from '../../data/sampleProperties';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -382,10 +382,6 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
 
   const bodyRef = useRef(null);
   const navigate = useNavigate();
-  const location = useLocation();
-  const isPostPropertyOpen = typeof window !== 'undefined' && Boolean(window.__pointkeyPostPropertyState?.isOpen);
-  const isHomePage = (location.pathname === '/' || location.pathname === '/tenant') && !isPostPropertyOpen;
-  const fillStateRef = useRef({ awaitingPermission: false, active: false, fieldIdx: 0, fields: [] });
   const { user, refreshUser } = useAuth();
 
   const isSuspended = user?.account_status === 'SUSPENDED';
@@ -799,18 +795,7 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
     });
   };
 
-  const checkIsHomePage = () => {
-    const modalOpen = typeof window !== 'undefined' && Boolean(window.__pointkeyPostPropertyState?.isOpen);
-    return (location.pathname === '/' || location.pathname === '/tenant') && !modalOpen;
-  };
-
   const showMainMenu = (langOverride) => {
-    if (!checkIsHomePage()) {
-      stateRef.current.step = 'assistant';
-      setShowBudgetSlider(false);
-      setCurrentOptions(null);
-      return;
-    }
     const activeLang = langOverride || langRef.current;
     const t = CHAT_I18N[activeLang] || CHAT_I18N.en;
     stateRef.current.step = 'menu';
@@ -863,13 +848,11 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
       onOpenServices();
     } else {
       window.dispatchEvent(new CustomEvent('prent_chatbot_open_services'));
-      if (location.pathname !== '/' && location.pathname !== '/tenant') {
-        navigate('/tenant');
-      }
+      navigate('/tenant');
     }
     window.setTimeout(() => {
       document.getElementById('facilitykart-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 150);
+    }, 120);
   };
 
   const showFacilityMenu = () => {
@@ -987,30 +970,6 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
     setMessages([]);
     setMatchedResults([]);
     setShowBudgetSlider(false);
-    fillStateRef.current = { awaitingPermission: false, active: false, fieldIdx: 0, fields: [] };
-    if (!checkIsHomePage()) {
-      stateRef.current = {
-        location: '',
-        sublocation: '',
-        person: '',
-        gender: '',
-        type: '',
-        subtype: '',
-        bathroom: '',
-        kitchen: '',
-        budget: 15000,
-        food: '',
-        step: 'assistant',
-      };
-      setCurrentOptions(null);
-      const modalOpen = typeof window !== 'undefined' && Boolean(window.__pointkeyPostPropertyState?.isOpen);
-      const greeting =
-        langRef.current === 'bn'
-          ? `${getTimeGreeting()}! 👋 আমি আপনাকে কীভাবে সাহায্য করতে পারি?${modalOpen ? ' (যেকোনো ফিল্ড বুঝতে সমস্যা হলে বা ফর্ম পূরণে সাহায্য চাইলে আমাকে বলুন।)' : ''}`
-          : `${getTimeGreeting()}! 👋 How can I help you?`;
-      addBotMessage(greeting);
-      return;
-    }
     stateRef.current = {
       location: '',
       sublocation: '',
@@ -1036,7 +995,6 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
     setMatchedResults([]);
     setInputText('');
     setBusy(false);
-    fillStateRef.current = { awaitingPermission: false, active: false, fieldIdx: 0, fields: [] };
     stateRef.current = {
       location: '',
       sublocation: '',
@@ -1542,285 +1500,6 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
     };
   };
 
-  const detectUserLanguage = (text) => {
-    if (!text) return langRef.current || 'en';
-    if (/[\u0980-\u09FF]/.test(text)) return 'bn';
-    if (/[\u0900-\u097F]/.test(text)) return 'hi';
-    if (
-      /\b(mane\s*ki|ki\s*likhbo|ki\s*korbo|ki\s*hobe|ki\s*baki|kothay|keno|kano|bujhiye|bujhte|parchi\s*na|fillup\s*kore|kore\s*daw|kore\s*dao|kon\s*field|somossa|amar|tumi|apni|ekhane|oi\s*khane|kivabe|ki\s*bhabe|jante\s*chai|bolo|bol|dabe|ache|hobe|na\s*parle|dorkar|kichu|sob|ei\s*ta|oi\s*ta|koto|kobe|kotha|ta\s*ki)\b/i.test(
-        text
-      )
-    ) {
-      return 'bn';
-    }
-    return 'en';
-  };
-
-  const GUIDED_FILL_FIELDS = [
-    { key: 'ownerFullName', bn: '১. ওনার / বিল্ডারের পুরো নাম লিখুন (যেমন: Rahul Das):', en: '1. Enter Owner / Builder Full Name (e.g. Rahul Das):' },
-    { key: 'ownerPhone', bn: '২. ১০ ডিজিটের মোবাইল নম্বর লিখুন (যেমন: 9876543210):', en: '2. Enter 10-digit Primary Mobile Number (e.g. 9876543210):' },
-    { key: 'ownerEmail', bn: '৩. ইমেইল আইডি লিখুন (যেমন: rahul@gmail.com):', en: '3. Enter Email Address (e.g. rahul@gmail.com):' },
-    { key: 'propertyTitle', bn: '৪. প্রপার্টির নাম / টাইটেল লিখুন (যেমন: Shanti Niketan PG):', en: '4. Enter Property Title (e.g. Shanti Niketan PG):' },
-    { key: 'houseFlatNo', bn: '৫. House / Flat / Room No. লিখুন (যেমন: Flat 2B বা Room 4):', en: '5. Enter House / Flat / Room No. (e.g. Flat 2B):' },
-    { key: 'buildingName', bn: '৬. Building / Apartment Name লিখুন (যেমন: Uttam Bhavan):', en: '6. Enter Building / Apartment Name (e.g. Uttam Bhavan):' },
-    { key: 'streetRoad', bn: '৭. Street / Road / Lane লিখুন (যেমন: Boral Main Road):', en: '7. Enter Street / Road / Lane (e.g. Boral Main Road):' },
-    { key: 'locality', bn: '৮. Locality / Area Name লিখুন (যেমন: Garia বা Salt Lake):', en: '8. Enter Locality / Area Name (e.g. Garia):' },
-    { key: 'landmark', bn: '৯. Nearby Landmark লিখুন (যেমন: Near Garia Metro):', en: '9. Enter Nearby Landmark (e.g. Near Garia Metro):' },
-    { key: 'city', bn: '১০. City / শহরের নাম লিখুন (যেমন: Kolkata):', en: '10. Enter City (e.g. Kolkata):' },
-    { key: 'state', bn: '১১. State / রাজ্যের নাম লিখুন (যেমন: West Bengal):', en: '11. Enter State (e.g. West Bengal):' },
-    { key: 'pincode', bn: '১২. ৬ ডিজিটের Pincode লিখুন (যেমন: 700084):', en: '12. Enter 6-digit Pincode (e.g. 700084):' },
-    { key: 'propertyArea', bn: '১৩. Property Area (sq. ft.) লিখুন (যেমন: 450):', en: '13. Enter Property Area in sq. ft. (e.g. 450):' },
-    { key: 'monthlyRent', bn: '১৪. Monthly Rent (মাসিক ভাড়া) কত টাকা লিখুন (যেমন: 8500):', en: '14. Enter Monthly Rent in ₹ (e.g. 8500):' },
-    { key: 'depositAmount', bn: '১৫. Security Deposit কত টাকা লিখুন (না থাকলে 0 লিখুন):', en: '15. Enter Security Deposit in ₹ (enter 0 for No Deposit):' },
-  ];
-
-  const handleContextualAssistant = (raw) => {
-    const q = raw.toLowerCase().trim();
-    const replyLang = detectUserLanguage(raw);
-    const isBn = replyLang === 'bn';
-    const postState = typeof window !== 'undefined' ? window.__pointkeyPostPropertyState : null;
-    const modalOpen = Boolean(postState?.isOpen);
-
-    const startGuidedFillup = () => {
-      const vals = postState?.values || {};
-      const pendingFields = GUIDED_FILL_FIELDS.filter((f) => {
-        const cur = vals[f.key];
-        return !cur || String(cur).trim() === '';
-      });
-      const list = pendingFields.length > 0 ? pendingFields : GUIDED_FILL_FIELDS;
-      fillStateRef.current = { awaitingPermission: false, active: true, fieldIdx: 0, fields: list };
-      setCurrentOptions(null);
-      addBotMessage(
-        isBn
-          ? `ঠিক আছে! আমি একটার পর একটা ফিল্ড পূরণ করে দিচ্ছি। প্রথমে:\n\n${list[0].bn}`
-          : `Sure! Let's fill the fields one by one. First:\n\n${list[0].en}`
-      );
-    };
-
-    // 1. If waiting for explicit permission before filling form fields
-    if (fillStateRef.current.awaitingPermission) {
-      if (/\b(yes|haan|ha|ok|okay|sure|allow|permission|koro|daw|dao|start|proceed)\b|হ্যাঁ|হাঁ|করো|দাও|দিন/i.test(q)) {
-        addUserMessage(raw);
-        startGuidedFillup();
-        return true;
-      }
-      if (/\b(no|cancel|stop|nope|na|dorkar nei)\b|না|থাক/i.test(q)) {
-        addUserMessage(raw);
-        fillStateRef.current.awaitingPermission = false;
-        setCurrentOptions(null);
-        addBotMessage(
-          isBn
-            ? 'ঠিক আছে, আমি আপনার অনুমতি ছাড়া কোনো ফিল্ড পূরণ করিনি। যেকোনো ফিল্ড সম্পর্কে জানতে চাইলে আমাকে জিজ্ঞাসা করতে পারেন।'
-            : 'Okay, I have not modified any fields. Feel free to ask if you need help understanding any field!'
-        );
-        return true;
-      }
-    }
-
-    // 2. If guided fillup is currently active, fill the current field & move to next
-    if (fillStateRef.current.active && modalOpen) {
-      if (/\b(stop|cancel|exit|bandho|bondho)\b|বন্ধ|থামো/i.test(q)) {
-        addUserMessage(raw);
-        fillStateRef.current = { awaitingPermission: false, active: false, fieldIdx: 0, fields: [] };
-        addBotMessage(isBn ? 'ফর্ম পূরণ করা এখানেই থামানো হলো।' : 'Guided form filling stopped.');
-        return true;
-      }
-      const { fields, fieldIdx } = fillStateRef.current;
-      const curField = fields[fieldIdx];
-      if (curField) {
-        addUserMessage(raw);
-        window.dispatchEvent(
-          new CustomEvent('prent_chatbot_fill_field', { detail: { field: curField.key, value: raw.trim() } })
-        );
-        const nextIdx = fieldIdx + 1;
-        if (nextIdx < fields.length) {
-          fillStateRef.current.fieldIdx = nextIdx;
-          addBotMessage(
-            isBn
-              ? `✓ সেভ হয়েছে! এরপর:\n\n${fields[nextIdx].bn}`
-              : `✓ Saved! Next:\n\n${fields[nextIdx].en}`
-          );
-        } else {
-          fillStateRef.current = { awaitingPermission: false, active: false, fieldIdx: 0, fields: [] };
-          addBotMessage(
-            isBn
-              ? '🎉 সবগুলো টেক্সট ফিল্ড পূরণ হয়ে গেছে! এখন আপনি Step 4-এ গিয়ে ছবি, ভিডিও ও ডকুমেন্টস আপলোড করে Submit করতে পারবেন।'
-              : '🎉 All text fields are now filled! You can now upload Photos, Video & Documents in Step 4 and click Submit.'
-          );
-        }
-        return true;
-      }
-    }
-
-    // 3. User asks the bot to fill the form -> MUST ask permission first!
-    if (
-      modalOpen &&
-      /(fill\s*up|fillup|fill\s*the\s*form|fill\s*form|form\s*fill|পূরণ\s*কর|ভরে\s*দা|kore\s*daw|kore\s*dao|parchi\s*na|fill\s*koro)/i.test(q)
-    ) {
-      addUserMessage(raw);
-      fillStateRef.current = { awaitingPermission: true, active: false, fieldIdx: 0, fields: [] };
-      addBotMessage(
-        isBn
-          ? 'আপনি কি আমাকে আপনার হয়ে ফর্মের বাকি ফিল্ডগুলো একে একে পূরণ করে দিতে অনুমতি দিচ্ছেন? (অনুমতি দিলে তবেই আমি শুরু করব)'
-          : 'Do I have your permission to fill out the form fields for you step by step? (I will only start after you confirm)'
-      );
-      setCurrentOptions({
-        items: isBn
-          ? ['✅ হ্যাঁ, পূরণ করে দিন (Yes)', '❌ না, দরকার নেই (No)']
-          : ['✅ Yes, please fill it', '❌ No, thanks'],
-        callback: (choice) => {
-          addUserMessage(choice);
-          if (/yes|হ্যাঁ/i.test(choice)) {
-            startGuidedFillup();
-          } else {
-            fillStateRef.current.awaitingPermission = false;
-            setCurrentOptions(null);
-            addBotMessage(isBn ? 'ঠিক আছে, কোনো পরিবর্তন করা হয়নি।' : 'Okay, no changes made.');
-          }
-        },
-      });
-      return true;
-    }
-
-    // 4. PostProperty live validation errors / missing fields check
-    if (
-      modalOpen &&
-      /(error|missing|baki|kon\s*field|next\s*step|jachche\s*na|jache\s*na|submit\s*hochche\s*na|keno|kano|কি\s*ভুল|বাকি|এরর)/i.test(q)
-    ) {
-      addUserMessage(raw);
-      const errList = Object.values(postState?.stepErrors || {}).filter(Boolean);
-      const missing = postState?.missingFields || [];
-      if (errList.length > 0) {
-        addBotMessage(
-          isBn
-            ? `এই ফিল্ডগুলোতে এরর দেখাচ্ছে:\n• ${errList.join('\n• ')}\n\nএগুলো পূরণ করলে পরের ধাপে যেতে পারবেন।`
-            : `Here are the current form errors:\n• ${errList.join('\n• ')}\n\nPlease complete these to continue.`
-        );
-      } else if (missing.length > 0) {
-        addBotMessage(
-          isBn
-            ? `আপনার এই আবশ্যিক (*) ফিল্ডগুলো এখনো বাকি আছে:\n• ${missing.slice(0, 6).join('\n• ')}`
-            : `These required (*) fields are still empty:\n• ${missing.slice(0, 6).join('\n• ')}`
-        );
-      } else {
-        addBotMessage(
-          isBn
-            ? 'এই ধাপের সব টেক্সট ফিল্ড ঠিকমতো পূরণ করা আছে! যদি Step 4-এ থাকেন, তাহলে ৪টি ছবি (Bedroom, Bathroom, Kitchen, Outside), ১টি ভিডিও এবং Tax Receipt, Electricity Bill ও ID Proof আপলোড করা আছে কিনা দেখে নিন।'
-            : 'All text fields look complete! If you are on Step 4, please make sure 4 mandatory photos, the walkthrough video, Tax Receipt, Electricity Bill, ID Proof, and the declaration checkboxes are completed.'
-        );
-      }
-      return true;
-    }
-
-    // 5. Rental terms & PostProperty field explanations (with examples!)
-    const knowledge = [
-      {
-        test: /notice\s*period|নোটিশ\s*পিরিয়ড/i,
-        bn: '📌 **Notice Period** মানে হলো—আপনি ঘর বা ফ্ল্যাট ছাড়ার কত দিন বা কত মাস আগে ওনারকে (বাড়ির মালিককে) জানাতে হবে। যেমন: ১ মাস আগে জানালে আপনার সিকিউরিটি ডিপোজিট ঠিকমতো ফেরত পাবেন।',
-        en: '📌 **Notice Period** is the advance time (e.g. 1 month) you must inform the owner before vacating the property so your security deposit is refunded smoothly.',
-      },
-      {
-        test: /consideration\s*limit|grace\s*period|বকেয়া|গ্রেস/i,
-        bn: '📌 **Consideration Limit (Grace Period)** মানে হলো—কোনো জরুরি কারণে মাসিক ভাড়া দিতে দেরি হলে ওনার সর্বোচ্চ কত মাস পর্যন্ত সময় দেবেন। যেমন: `1` লিখলে ১ মাস পর্যন্ত সময় পাওয়া যাবে।',
-        en: '📌 **Consideration Limit (Grace Period)** is the maximum number of months the owner allows as a grace period if rent payment is delayed (e.g. enter `1` for 1 Month).',
-      },
-      {
-        test: /minimum\s*stay|lock[\s-]*in|মিনিমাম\s*স্টে/i,
-        bn: '📌 **Minimum Stay (Months)** মানে হলো—ভাড়াটিয়াকে কমপক্ষে কত মাস থাকতে হবে। যেমন: `6` লিখলে কমপক্ষে ৬ মাস থাকতে হবে, আর কোনো বাধ্যবাধকতা না থাকলে `0` লিখুন।',
-        en: '📌 **Minimum Stay (Months)** is the minimum duration a tenant must stay (enter `0` for no minimum stay, or `6` for 6 months).',
-      },
-      {
-        test: /security\s*deposit|advance|ডিপোজিট|অ্যাডভান্স/i,
-        bn: '📌 **Security Deposit** হলো ওঠার সময় জমা দেওয়া অগ্রিম টাকা (যেমন ₹10,000 বা ১–২ মাসের ভাড়া)। ঘর ছাড়ার সময় কোনো বকেয়া বা ক্ষতি না থাকলে পুরো টাকা ফেরত পাওয়া যায়। ডিপোজিট না নিলে `No Deposit` সিলেক্ট করুন।',
-        en: '📌 **Security Deposit** is a refundable advance paid at move-in (returned when vacating after settling dues). Owners can also choose `No Deposit`.',
-      },
-      {
-        test: /street|road|lane|রাস্তা|লেন/i,
-        bn: '📍 **Street / Road / Lane** ফিল্ডে আপনার বাড়ির সামনের রাস্তা বা গলির নাম লিখুন।\n**উদাহরণ:** `Boral Main Road` অথবা `24, Rabindra Sarani` বা `Netaji Subhash Road`।',
-        en: '📍 In **Street / Road / Lane**, enter the street, road, or lane name of your property.\n**Example:** `Boral Main Road` or `24, Rabindra Sarani`.',
-      },
-      {
-        test: /house\s*\/?\s*flat|flat\s*no|room\s*no|হাউস|ফ্ল্যাট\s*নম্বর/i,
-        bn: '🏠 **House / Flat / Room No.** ফিল্ডে আপনার বাড়ি, ফ্ল্যাট বা রুমের নম্বর লিখুন।\n**উদাহরণ:** `Flat 2B`, `Room 4`, অথবা `House 12/A`।',
-        en: '🏠 In **House / Flat / Room No.**, enter your exact house, flat, or room number.\n**Example:** `Flat 2B`, `Room 4`, or `House 12/A`.',
-      },
-      {
-        test: /building|apartment|বিল্ডিং|অ্যাপার্টমেন্ট/i,
-        bn: '🏢 **Building / Apartment Name** ফিল্ডে বাড়ি বা আবাসনের নাম লিখুন।\n**উদাহরণ:** `Shanti Niketan`, `Uttam Bhavan`, বা `Green View Residency`।',
-        en: '🏢 In **Building / Apartment Name**, enter the name of your building or complex.\n**Example:** `Shanti Niketan` or `Uttam Bhavan`.',
-      },
-      {
-        test: /locality|area\s*name|এলাকা/i,
-        bn: '🗺️ **Locality / Area Name** ফিল্ডে আপনার পাড়া বা এলাকার নাম লিখুন।\n**উদাহরণ:** `Garia`, `Salt Lake Sector V`, বা `Rajpur Sonarpur`।',
-        en: '🗺️ In **Locality / Area Name**, enter your neighbourhood or area name.\n**Example:** `Garia`, `Salt Lake Sector V`, or `Rajpur Sonarpur`.',
-      },
-      {
-        test: /landmark|ল্যান্ডমার্ক/i,
-        bn: '🚩 **Nearby Landmark** ফিল্ডে প্রপার্টির কাছাকাছি কোনো পরিচিত জায়গার নাম লিখুন।\n**উদাহরণ:** `Near Garia Metro`, `Opposite City Centre`, বা `Near Boral More`।',
-        en: '🚩 In **Nearby Landmark**, enter a well-known place near the property.\n**Example:** `Near Garia Metro` or `Opposite City Centre`.',
-      },
-      {
-        test: /pincode|pin\s*code|পিন\s*কোড/i,
-        bn: '📮 **Pincode** ফিল্ডে ৬ সংখ্যার পোস্টাল পিন কোড লিখুন (অথবা Current Location বাটনে ক্লিক করলে অটোমেটিক চলে আসবে)।\n**উদাহরণ:** `700084` বা `700096`।',
-        en: '📮 In **Pincode**, enter the 6-digit postal code (or click Current Location to auto-fill).\n**Example:** `700084`.',
-      },
-      {
-        test: /property\s*area|sq\.?\s*ft|sqft|এরিয়া/i,
-        bn: '📐 **Property Area (sq. ft.)** ফিল্ডে রুম বা ফ্ল্যাটটি কত স্কয়ার ফুটের তা সংখ্যায় লিখুন।\n**উদাহরণ:** একটি সিঙ্গেল রুম হলে `150`–`250`, আর ২ BHK ফ্ল্যাট হলে `750`–`950` লিখুন।',
-        en: '📐 In **Property Area (sq. ft.)**, enter the approximate floor area in square feet.\n**Example:** `200` for a single room or `850` for a 2 BHK flat.',
-      },
-      {
-        test: /furnish|ফার্নিশ/i,
-        bn: '🛋️ **Furnishing** ৩ রকমের হয়:\n• **Unfurnished:** কোনো আসবাবপত্র নেই।\n• **Semi-furnished:** ফ্যান, লাইট, খাট বা ওয়ার্ডরোবের মতো বেসিক জিনিস আছে।\n• **Fully furnished:** খাট, আলমারি, AC, ফ্রিজ, গিজার ইত্যাদি সব রয়েছে।',
-        en: '🛋️ **Furnishing** options:\n• **Unfurnished:** No furniture.\n• **Semi-furnished:** Basic items like fan, light, or bed.\n• **Fully furnished:** Complete setup with bed, wardrobe, AC/fridge, etc.',
-      },
-      {
-        test: /sub[\s-]*meter|electricity|ইলেকট্রিসিটি|বিদ্যুৎ/i,
-        bn: '⚡ **Electricity**: `Included` মানে ভাড়ার মধ্যেই বিদ্যুৎ বিল ধরা আছে। আর `Excluded (Sub-meter)` মানে আপনার আলাদা মিটার অনুযায়ী প্রতি ইউনিট (যেমন ₹8/unit) হিসেবে আলাদা বিল দিতে হবে।',
-        en: '⚡ **Electricity**: `Included` means power is part of rent; `Excluded (Sub-meter)` means you pay separately per unit consumed (e.g., ₹8/unit).',
-      },
-      {
-        test: /10[\s-]*min|quick\s*delivery|blinkit|zepto|flipkart\s*min|amazon\s*now/i,
-        bn: '⚡ **10-Min & Quick Delivery** মানে আপনার এলাকায় Blinkit, Zepto, Flipkart Minutes, Amazon Now বা Instamart-এর মতো দ্রুত ডেলিভারি সার্ভিস চালু আছে কিনা।',
-        en: '⚡ **10-Min & Quick Delivery** indicates whether instant delivery apps like Blinkit, Zepto, Flipkart Minutes, or Amazon Now deliver to this address.',
-      },
-      {
-        test: /tax\s*receipt|electricity\s*bill|id\s*proof|verification\s*doc|ডকুমেন্ট/i,
-        bn: '📄 **Owner Verification Documents**-এ ৩টি ডকুমেন্ট আপলোড করতে হয় (শুধু অ্যাডমিন ভেরিফিকেশনের জন্য, টেন্যান্ট দেখতে পাবে না):\n১. Property Tax Receipt\n২. Electricity Bill Receipt\n৩. Owner ID Proof (Aadhar বা Voter Card)',
-        en: '📄 **Owner Verification Documents** requires 3 proofs (visible only to Admin for authenticity checks): Property Tax Receipt, Electricity Bill Receipt, and Aadhar/Voter ID Proof.',
-      },
-      {
-        test: /shared|members|roommate|শেয়ার/i,
-        bn: '👥 **Shared Room Members**: আপনি যদি Shared / Double / Triple রুম সিলেক্ট করেন, তাহলে ওই রুমে মোট কত জন মেম্বার থাকবে সেই সংখ্যাটি লিখুন (যেমন: `2` বা `3`)।',
-        en: '👥 **Shared Room Members**: When selecting a shared room, enter the total number of members sharing the room (e.g., `2` or `3`).',
-      },
-    ];
-
-    const hit = knowledge.find((k) => k.test.test(q));
-    if (hit) {
-      addUserMessage(raw);
-      addBotMessage(isBn ? hit.bn : hit.en);
-      return true;
-    }
-
-    // 6. On non-Home pages (Property Details, Post Property, etc.), never fall back to property-search NLU for general questions
-    if (!checkIsHomePage()) {
-      addUserMessage(raw);
-      addBotMessage(
-        isBn
-          ? modalOpen
-            ? 'আমি আপনাকে ফর্মের যেকোনো ফিল্ড উদাহরণসহ বুঝিয়ে দিতে পারি (যেমন: "Street / Road / Lane এ কী লিখব?", "Consideration Limit মানে কী?", "কি এরর আসছে?"), অথবা আপনার অনুমতি নিয়ে ফর্ম পূরণ করে দিতে পারি ("ফর্ম পূরণ করে দাও")।'
-            : 'আমি আপনাকে এই প্রপার্টির যেকোনো নিয়ম বা টার্ম বুঝিয়ে দিতে পারি (যেমন: "Notice period মানে কী?", "Security deposit কী?", "Sub-meter কী?")।'
-          : modalOpen
-          ? 'I can explain any form field with examples (e.g. "What should I write in Street / Road / Lane?", "What error is missing?"), or fill the form step-by-step if you ask me ("Help me fill the form").'
-          : 'I can explain any rental term on this property page (e.g. "What is Notice Period?", "What is Security Deposit?", "What is Consideration Limit?").'
-      );
-      return true;
-    }
-
-    return false;
-  };
-
   const handleSendTyped = async (e) => {
     if (e) e.preventDefault();
     const raw = inputText.trim();
@@ -1829,10 +1508,6 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
 
     if (isRestricted) {
       handleRestrictedChatQuery(raw);
-      return;
-    }
-
-    if (handleContextualAssistant(raw)) {
       return;
     }
 
@@ -2702,7 +2377,7 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
                   : (CHAT_I18N[language] || CHAT_I18N.en).subtitle}
               </small>
             </div>
-            {!isRestricted && checkIsHomePage() && (
+            {!isRestricted && (
               <button
                 type="button"
                 onClick={startDialogue}
@@ -2727,7 +2402,7 @@ export default function HomeMateChatbot({ onOpenSearchFilters, onOpenServices, p
               className="homemate-close"
               onClick={() => setIsOpen(false)}
               aria-label="Close HomeMate"
-              style={!isRestricted && checkIsHomePage() ? { marginLeft: 0 } : { marginLeft: 'auto' }}
+              style={isRestricted ? undefined : { marginLeft: 0 }}
             >
               ×
             </button>
